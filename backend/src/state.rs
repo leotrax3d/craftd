@@ -6,6 +6,7 @@ use sqlx::SqlitePool;
 
 use crate::{
     auth::{limiter::LoginLimiter, password::Passwords, totp::SecretBox},
+    backups::BackupManager,
     clientip::TrustedProxies,
     config::ServerPaths,
     docker::DockerApi,
@@ -41,6 +42,8 @@ pub struct AppState {
     pub max_upload_bytes: u64,
     /// Proxies whose forwarded client IP is believed (`CRAFTD_TRUSTED_PROXY`).
     pub trusted_proxies: TrustedProxies,
+    /// Running backup and restore jobs.
+    pub backups: BackupManager,
 }
 
 impl AppState {
@@ -72,6 +75,7 @@ impl AppState {
             profiles: ProfileCache::new(profiles),
             max_upload_bytes,
             trusted_proxies,
+            backups: BackupManager::default(),
         }))
     }
 }

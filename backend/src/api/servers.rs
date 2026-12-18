@@ -255,13 +255,16 @@ fn to_api(rec: ServerRecord, status: ServerStatus, perms: Permissions, can_delet
 }
 
 /// A server the current user may see, with their effective permissions.
-struct Visible {
-    id: Uuid,
-    rec: ServerRecord,
-    perms: Permissions,
+pub(super) struct Visible {
+    pub id: Uuid,
+    pub rec: ServerRecord,
+    pub perms: Permissions,
 }
 
-async fn visible_servers(state: &SharedState, user: &User) -> Result<Vec<Visible>, ApiError> {
+pub(super) async fn visible_servers(
+    state: &SharedState,
+    user: &User,
+) -> Result<Vec<Visible>, ApiError> {
     let rows = db::servers::list_candidates(&state.db, user.id, user.role == Role::Admin).await?;
     let mut servers = Vec::with_capacity(rows.len());
     for row in rows {
@@ -512,6 +515,14 @@ async fn lifecycle(
 ) -> Result<Json<Server>, ApiError> {
     let perms = require_server_permission(&state.db, &user, id, Permission::Control).await?;
     let rec = find(&state, id).await?;
+    // The files are being replaced: the server must stay stopped.
+    if matches!(op, Lifecycle::Start | Lifecycle::Restart) && state.backups.is_restoring(id) {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "server_restoring",
+            "the server is being restored from a backup",
+        ));
+    }
     let container = rec.container_id.as_deref().ok_or(DockerError::NotFound)?;
     let managed = docker::guard(&*state.docker, container, id).await?;
     let action = match op {
@@ -597,6 +608,13 @@ pub async fn remove(
     if user.role != Role::Admin && rec.owner_user_id != Some(user.id) {
         return Err(ApiError::forbidden());
     }
+    if state.backups.job(id).is_some() {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "backup_busy",
+            "a backup or restore of this server is running",
+        ));
+    }
     if !req.confirm {
         return Err(ApiError::bad_request(
             "confirmation_required",
@@ -619,6 +637,8 @@ pub async fn remove(
         }
     }
     if !req.keep_data {
+        // Its backups go with it; with `keep_data` they stay on disk.
+        crate::backups::job::purge_server(&state, id).await;
         // The path is built from the UUID only. remove_dir_all does not
         // follow symlinks.
         let dir = state.paths.server_dir(id);

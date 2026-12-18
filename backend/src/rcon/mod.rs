@@ -207,7 +207,17 @@ impl<S: AsyncRead + AsyncWrite + Unpin> RconClient<S> {
     /// [`validate_command`]). After an error the connection must not be
     /// reused.
     pub async fn exec(&mut self, command: &str) -> Result<Output, RconError> {
-        timeout(EXEC_TIMEOUT, self.exec_inner(command))
+        self.exec_within(command, EXEC_TIMEOUT).await
+    }
+
+    /// Like [`Self::exec`] with a custom timeout, for commands that
+    /// legitimately take long (`save-all flush` on a big world).
+    pub async fn exec_within(
+        &mut self,
+        command: &str,
+        limit: Duration,
+    ) -> Result<Output, RconError> {
+        timeout(limit, self.exec_inner(command))
             .await
             .map_err(|_| RconError::Timeout)?
     }

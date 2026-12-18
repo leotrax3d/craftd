@@ -22,6 +22,8 @@ pub struct Config {
     pub max_upload_bytes: u64,
     /// `CRAFTD_TRUSTED_PROXY`: reverse proxies whose `X-Forwarded-For` is trusted.
     pub trusted_proxies: TrustedProxies,
+    /// `CRAFTD_BACKUP_DIR`: where backups go (default `<data_dir>/backups`).
+    pub backup_dir: Option<PathBuf>,
 }
 
 /// Default for `CRAFTD_MAX_UPLOAD_MB`.
@@ -36,6 +38,11 @@ pub struct ServerPaths {
     pub data_dir: PathBuf,
     /// The same directory as seen by the Docker daemon (absolute).
     pub host_data_dir: PathBuf,
+    /// Backup directory from `CRAFTD_BACKUP_DIR` or the default. An admin
+    /// setting in the database overrides it, see `backups::target_dir`.
+    pub backup_dir: PathBuf,
+    /// Whether `backup_dir` was set through `CRAFTD_BACKUP_DIR`.
+    pub backup_dir_from_env: bool,
 }
 
 impl ServerPaths {
@@ -51,6 +58,11 @@ impl ServerPaths {
         Ok(Self {
             data_dir: config.data_dir.clone(),
             host_data_dir,
+            backup_dir: config
+                .backup_dir
+                .clone()
+                .unwrap_or_else(|| config.data_dir.join("backups")),
+            backup_dir_from_env: config.backup_dir.is_some(),
         })
     }
 
@@ -113,6 +125,16 @@ impl Config {
             Ok(v) => TrustedProxies::parse(&v).context("invalid CRAFTD_TRUSTED_PROXY")?,
             _ => TrustedProxies::default(),
         };
+        let backup_dir = match std::env::var("CRAFTD_BACKUP_DIR") {
+            Ok(v) if !v.trim().is_empty() => {
+                let dir = PathBuf::from(v.trim());
+                if !dir.is_absolute() {
+                    bail!("CRAFTD_BACKUP_DIR must be an absolute path");
+                }
+                Some(dir)
+            }
+            _ => None,
+        };
         Ok(Self {
             bind,
             data_dir: PathBuf::from(data_dir),
@@ -121,6 +143,7 @@ impl Config {
             docker_network,
             max_upload_bytes: max_upload_mb * 1024 * 1024,
             trusted_proxies,
+            backup_dir,
         })
     }
 }

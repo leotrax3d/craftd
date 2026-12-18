@@ -27,6 +27,8 @@ function PageLoading() {
 const ConsolePage = lazy(() => import('@/features/console/ConsolePage'))
 /** The file manager (and its editor) is loaded on first use. */
 const FilesPage = lazy(() => import('@/features/files/FilesPage'))
+/** The per-server backup page is loaded on first use. */
+const ServerBackupsPage = lazy(() => import('@/features/backups/ServerBackupsPage'))
 
 /** An expired session on any request sends the user back to the login page. */
 function onApiError(error: Error) {
@@ -70,6 +72,14 @@ function App() {
                 element={
                   <Suspense fallback={<PageLoading />}>
                     <FilesPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="servers/:id/backups"
+                element={
+                  <Suspense fallback={<PageLoading />}>
+                    <ServerBackupsPage />
                   </Suspense>
                 }
               />

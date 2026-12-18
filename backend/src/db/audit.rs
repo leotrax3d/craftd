@@ -49,6 +49,13 @@ pub enum Action {
     ServerFileDelete,
     ServerFileMkdir,
     ServerFileUnzip,
+    ServerBackupCreate,
+    ServerBackupDelete,
+    ServerBackupDownload,
+    ServerBackupRestore,
+    ServerBackupFailed,
+    ServerBackupSchedule,
+    BackupSettingsUpdate,
 }
 
 impl Action {
@@ -86,6 +93,13 @@ impl Action {
             Self::ServerFileDelete => "server.file_delete",
             Self::ServerFileMkdir => "server.file_mkdir",
             Self::ServerFileUnzip => "server.file_unzip",
+            Self::ServerBackupCreate => "server.backup_create",
+            Self::ServerBackupDelete => "server.backup_delete",
+            Self::ServerBackupDownload => "server.backup_download",
+            Self::ServerBackupRestore => "server.backup_restore",
+            Self::ServerBackupFailed => "server.backup_failed",
+            Self::ServerBackupSchedule => "server.backup_schedule",
+            Self::BackupSettingsUpdate => "backup.settings_update",
         }
     }
 }

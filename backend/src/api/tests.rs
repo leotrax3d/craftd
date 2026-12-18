@@ -13,6 +13,7 @@ use axum::{
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
+mod backups;
 mod console;
 mod files;
 mod live;
@@ -50,6 +51,7 @@ struct TestEnv {
     docker: std::sync::Arc<crate::docker::fake::FakeDocker>,
     paths: crate::config::ServerPaths,
     manifest: std::sync::Arc<FakeManifest>,
+    state: crate::state::SharedState,
 }
 
 /// Mojang profile stand-in: every name exists except `Nobody`; the UUID is
@@ -102,7 +104,9 @@ async fn test_env() -> TestEnv {
     ));
     let paths = crate::config::ServerPaths {
         data_dir: dir.clone(),
-        host_data_dir: dir,
+        host_data_dir: dir.clone(),
+        backup_dir: dir.join("backups"),
+        backup_dir_from_env: false,
     };
     let manifest = std::sync::Arc::new(FakeManifest {
         body: std::sync::Mutex::new(Some(MANIFEST.to_string())),
@@ -121,7 +125,8 @@ async fn test_env() -> TestEnv {
     )
     .expect("state");
     TestEnv {
-        app: crate::app(state, store),
+        app: crate::app(state.clone(), store),
+        state,
         db,
         docker,
         paths,

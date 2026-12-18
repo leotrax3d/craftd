@@ -29,6 +29,13 @@ pub fn random_hex(n: usize) -> anyhow::Result<String> {
     Ok(hex(&buf))
 }
 
+/// A random (version 4) UUID from the OS CSPRNG.
+pub fn random_uuid() -> anyhow::Result<uuid::Uuid> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).map_err(|e| anyhow!("OS random generator failed: {e}"))?;
+    Ok(uuid::Builder::from_random_bytes(bytes).into_uuid())
+}
+
 pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write;
     bytes

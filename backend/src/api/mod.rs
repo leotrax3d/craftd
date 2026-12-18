@@ -3,6 +3,7 @@
 mod account;
 mod audit;
 mod auth;
+mod backups;
 mod console;
 mod files;
 mod minecraft;
@@ -151,6 +152,32 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route("/api/v1/servers/{id}/files/rename", post(files::rename))
         .route("/api/v1/servers/{id}/files/mkdir", post(files::mkdir))
         .route("/api/v1/servers/{id}/files/unzip", post(files::unzip))
+        // Backups: every handler checks the Backups permission itself.
+        .route("/api/v1/backups", get(backups::list_all))
+        .route(
+            "/api/v1/backups/settings",
+            get(backups::get_settings).put(backups::put_settings),
+        )
+        .route(
+            "/api/v1/servers/{id}/backups",
+            get(backups::list_server).post(backups::create),
+        )
+        .route(
+            "/api/v1/servers/{id}/backups/schedule",
+            get(backups::get_schedule).put(backups::put_schedule),
+        )
+        .route(
+            "/api/v1/servers/{id}/backups/{backup_id}",
+            delete(backups::remove),
+        )
+        .route(
+            "/api/v1/servers/{id}/backups/{backup_id}/download",
+            get(backups::download),
+        )
+        .route(
+            "/api/v1/servers/{id}/backups/{backup_id}/restore",
+            post(backups::restore),
+        )
         .route("/api/v1/servers/{id}/start", post(servers::start))
         .route("/api/v1/servers/{id}/stop", post(servers::stop))
         .route("/api/v1/servers/{id}/restart", post(servers::restart))

@@ -2,6 +2,7 @@
 
 mod api;
 mod auth;
+mod backups;
 mod clientip;
 mod config;
 mod db;
@@ -15,6 +16,7 @@ mod players;
 mod properties;
 mod rcon;
 mod safefile;
+mod scheduler;
 mod state;
 
 use std::net::SocketAddr;
@@ -71,6 +73,10 @@ async fn main() -> anyhow::Result<()> {
     });
     let secrets = auth::totp::SecretBox::load_or_create(&config.data_dir)?;
     let paths = config::ServerPaths::resolve(&config)?;
+    // The backup directory must exist, be writable and lie outside the
+    // servers' data (the file manager must not reach it).
+    backups::validate_dir(&paths.backup_dir, &paths.data_dir.join("servers"))
+        .context("invalid backup directory (CRAFTD_BACKUP_DIR)")?;
     let docker = docker::BollardDocker::connect(config.docker_network.clone())
         .context("invalid Docker configuration")?;
     tokio::spawn({
@@ -93,6 +99,11 @@ async fn main() -> anyhow::Result<()> {
         config.max_upload_bytes,
         config.trusted_proxies.clone(),
     )?;
+
+    backups::job::recover(&state)
+        .await
+        .context("failed to clean up interrupted backups")?;
+    scheduler::spawn(state.clone());
 
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await

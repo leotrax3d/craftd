@@ -22,7 +22,7 @@
     },
     "backups": {
       "title": "Backups",
-      "description": "Backups erstellen und wiederherstellen."
+      "description": "Backups deiner Server erstellen, planen und wiederherstellen."
     },
     "users": {
       "title": "Benutzer",
@@ -150,7 +150,14 @@
       "server_file_rename": "Datei umbenannt/verschoben",
       "server_file_delete": "Datei gelöscht",
       "server_file_mkdir": "Ordner erstellt",
-      "server_file_unzip": "Archiv entpackt"
+      "server_file_unzip": "Archiv entpackt",
+      "server_backup_create": "Backup gestartet",
+      "server_backup_delete": "Backup gelöscht",
+      "server_backup_download": "Backup heruntergeladen",
+      "server_backup_restore": "Backup wiederhergestellt",
+      "server_backup_failed": "Backup oder Wiederherstellung fehlgeschlagen",
+      "server_backup_schedule": "Backup-Zeitplan geändert",
+      "backup_settings_update": "Backup-Speicherort geändert"
     }
   },
   "errors": {
@@ -221,10 +228,21 @@
     "file_too_large": "Die Datei ist zu groß.",
     "file_not_text": "Diese Datei ist keine Textdatei und kann hier nicht bearbeitet werden. Lade sie stattdessen herunter.",
     "file_too_deep": "Der Ordner ist zu tief verschachtelt.",
-    "server_dir_invalid": "Der Serverordner kann nicht verwendet werden. Prüfe die craftd-Logs.",
-    "archive_refused": "Das Archiv wurde abgelehnt (unsichere Pfade, Links, Verschlüsselung oder beschädigt).",
+    "server_dir_invalid": "Der Ordner des Servers fehlt oder ist nicht nutzbar.",
+    "archive_refused": "Die Backup-Datei ist beschädigt oder enthält unsichere Einträge.",
     "archive_too_large": "Das Archiv ist entpackt zu groß.",
-    "invalid_upload": "Der Upload war ungültig."
+    "invalid_upload": "Der Upload war ungültig.",
+    "backup_busy": "Ein anderes Backup oder eine Wiederherstellung dieses Servers läuft gerade.",
+    "server_not_ready": "Der Server startet, stoppt oder ist eingefroren. Versuche es gleich noch einmal.",
+    "rcon_unavailable": "Der Server hat die Speicherbefehle (RCON) nicht angenommen.",
+    "backup_not_found": "Dieses Backup gibt es nicht mehr.",
+    "backup_not_ready": "Das Backup ist nicht fertig oder fehlgeschlagen.",
+    "backup_file_missing": "Die Backup-Datei existiert nicht mehr auf der Platte.",
+    "invalid_schedule": "Der Zeitplan ist ungültig.",
+    "invalid_backup_dir": "Gib einen absoluten Pfad ohne „..“ ein.",
+    "backup_dir_inside_servers": "Der Speicherort der Backups darf nicht in den Serverdaten liegen.",
+    "backup_dir_not_writable": "craftd kann dieses Verzeichnis nicht anlegen oder beschreiben.",
+    "server_restoring": "Der Server wird gerade aus einem Backup wiederhergestellt."
   },
   "account": {
     "currentPassword": "Aktuelles Passwort",
@@ -350,7 +368,8 @@
     "console": "Konsole",
     "playersPage": "Spieler",
     "settingsPage": "Einstellungen",
-    "filesPage": "Dateien"
+    "filesPage": "Dateien",
+    "backupsPage": "Backups"
   },
   "console": {
     "title": "Konsole: {{name}}",
@@ -652,6 +671,130 @@
       "discard": "Ungespeicherte Änderungen verwerfen?",
       "managedHint": "craftd verwaltet einige Schlüssel in dieser Datei (Ports, RCON) und setzt sie beim Serverstart zurück. Änderungen wirken beim nächsten Start.",
       "settingsLink": "Einstellungs-Editor öffnen"
+    }
+  },
+  "backups": {
+    "title": "Backups: {{name}}",
+    "back": "Zurück zu den Servern",
+    "create": "Jetzt sichern",
+    "download": "Herunterladen",
+    "empty": "Noch keine Backups.",
+    "table": {
+      "created": "Erstellt",
+      "server": "Server",
+      "type": "Art",
+      "size": "Größe",
+      "status": "Status",
+      "actions": "Aktionen",
+      "menu": "Aktionen für das Backup von {{name}}"
+    },
+    "kind": {
+      "manual": "Manuell",
+      "scheduled": "Geplant"
+    },
+    "status": {
+      "running": "Läuft",
+      "complete": "Fertig",
+      "failed": "Fehlgeschlagen"
+    },
+    "job": {
+      "backup": "Backup",
+      "restore": "Wiederherstellung"
+    },
+    "phase": {
+      "queued": "Wartet auf einen freien Platz…",
+      "saving": "Welt wird gespeichert…",
+      "archiving": "Archiv wird erstellt…",
+      "stopping": "Server wird gestoppt…",
+      "extracting": "Backup wird entpackt…",
+      "swapping": "Serverdateien werden ersetzt…",
+      "starting": "Server wird gestartet…",
+      "cleaning": "Es wird aufgeräumt…"
+    },
+    "errors": {
+      "backup_busy": "Ein anderes Backup oder eine Wiederherstellung dieses Servers lief bereits.",
+      "server_not_ready": "Der Server startete, stoppte oder war eingefroren.",
+      "server_dir_invalid": "Der Ordner des Servers fehlt oder ist nicht nutzbar.",
+      "rcon_failed": "Der laufende Server hat die Speicherbefehle (RCON) nicht angenommen.",
+      "docker_error": "Docker hat die Aktion abgelehnt.",
+      "archive_refused": "Die Backup-Datei ist beschädigt oder enthält unsichere Einträge.",
+      "disk_full": "Der Speicherplatz ist voll.",
+      "io_error": "Eine Datei konnte nicht gelesen oder geschrieben werden. Prüfe das craftd-Log.",
+      "internal": "Interner Fehler. Prüfe das craftd-Log.",
+      "interrupted": "craftd wurde beendet, während das Backup lief.",
+      "unknown": "Das Backup ist fehlgeschlagen. Prüfe das craftd-Log."
+    },
+    "warnings": {
+      "autosave_not_restored": "Autosave konnte nicht wieder eingeschaltet werden. Führe „save-on“ in der Konsole aus.",
+      "woke_during_backup": "Der Server ist während des Backups aufgewacht; die Welt könnte inkonsistent sein.",
+      "start_failed": "Der Server konnte nicht wieder gestartet werden.",
+      "unknown": "Mit einer Warnung beendet. Prüfe das craftd-Log."
+    },
+    "restore": {
+      "action": "Wiederherstellen",
+      "title": "{{name}} wiederherstellen?",
+      "description": "Die Dateien des Servers werden durch das Backup vom {{date}} ersetzt. Alles, was sich seitdem geändert hat, geht verloren.",
+      "willStop": "Der Server läuft und wird zuerst gestoppt.",
+      "understood": "Mir ist klar, dass die aktuellen Dateien dieses Servers ersetzt werden.",
+      "startAfter": "Server nach der Wiederherstellung starten",
+      "safetyCopy": "Die aktuellen Dateien bleiben erhalten, bis die Wiederherstellung geklappt hat. Es muss also Platz für beide da sein. Geht etwas schief, bleiben sie unverändert.",
+      "confirmRequired": "Bitte bestätige, dass die aktuellen Dateien ersetzt werden.",
+      "submit": "Wiederherstellen",
+      "done": "Das Backup wurde wiederhergestellt.",
+      "failed": "Die Wiederherstellung ist fehlgeschlagen, die Dateien des Servers wurden nicht verändert: {{reason}}"
+    },
+    "delete": {
+      "action": "Löschen",
+      "title": "Backup löschen?",
+      "description": "Das Backup von {{name}} vom {{date}} wird endgültig gelöscht."
+    },
+    "schedule": {
+      "title": "Automatische Backups",
+      "description": "Sichere diesen Server regelmäßig. Schlafende Server werden gesichert, ohne sie aufzuwecken.",
+      "frequency": "Häufigkeit",
+      "mode": {
+        "off": "Aus",
+        "daily": "Jeden Tag",
+        "weekly": "Jede Woche",
+        "interval": "Alle paar Stunden"
+      },
+      "weekday": "Tag",
+      "weekdays": {
+        "0": "Montag",
+        "1": "Dienstag",
+        "2": "Mittwoch",
+        "3": "Donnerstag",
+        "4": "Freitag",
+        "5": "Samstag",
+        "6": "Sonntag"
+      },
+      "time": "Uhrzeit",
+      "everyHours": "Alle … Stunden",
+      "keep": "Die letzten behalten",
+      "keepHint": "Ältere automatische Backups werden nach jedem neuen gelöscht. Manuelle Backups werden nie automatisch gelöscht.",
+      "timezone": "Die Zeiten gelten in deiner Zeitzone ({{offset}}). Bei Zeitumstellung verschiebt sich der Plan um eine Stunde, bis du ihn erneut speicherst.",
+      "next": "Nächstes Backup: {{date}}",
+      "last": "Letztes automatisches Backup: {{date}}",
+      "save": "Zeitplan speichern",
+      "saved": "Zeitplan gespeichert.",
+      "invalid": {
+        "time": "Gib eine Uhrzeit wie 03:00 ein.",
+        "interval": "Gib eine ganze Zahl von Stunden zwischen 1 und {{max}} ein.",
+        "keep": "Gib eine ganze Zahl zwischen 1 und {{keepMax}} ein."
+      }
+    },
+    "dir": {
+      "title": "Speicherort der Backups",
+      "description": "Wo craftd Backups ablegt. Jeder Server bekommt einen eigenen Ordner. Backups sind nie im Dateimanager sichtbar.",
+      "label": "Verzeichnis",
+      "hint": "Ein absoluter Pfad im craftd-Container, außerhalb der Serverdaten. Binde bei Bedarf eine größere Platte dort ein. Bestehende Backups bleiben, wo sie sind.",
+      "save": "Speicherort speichern",
+      "reset": "Standard verwenden",
+      "source": {
+        "setting": "Hier festgelegt. Ohne diese Einstellung würde {{dir}} verwendet.",
+        "env": "Mit CRAFTD_BACKUP_DIR festgelegt. Ein hier gespeicherter Ort hat Vorrang.",
+        "default": "Standardort (CRAFTD_DATA_DIR/backups). Setze CRAFTD_BACKUP_DIR oder speichere hier einen anderen Ort."
+      }
     }
   }
 }

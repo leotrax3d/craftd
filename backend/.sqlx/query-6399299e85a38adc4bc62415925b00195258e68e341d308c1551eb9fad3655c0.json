@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE backups SET status = 'failed', error = 'interrupted', finished_at = ?1\n         WHERE status = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "6399299e85a38adc4bc62415925b00195258e68e341d308c1551eb9fad3655c0"
+}

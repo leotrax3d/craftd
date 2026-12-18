@@ -1,7 +1,10 @@
 //! SQLite connection, migrations and queries.
 
 pub mod audit;
+pub mod backups;
+pub mod schedules;
 pub mod servers;
+pub mod settings;
 pub mod totp;
 pub mod users;
 

@@ -154,6 +154,7 @@ docker compose up -d
 |---|---|---|
 | `CRAFTD_BIND` | `0.0.0.0:8080` | listen address |
 | `CRAFTD_DATA_DIR` | `/data` | SQLite DB, server data, backups |
+| `CRAFTD_BACKUP_DIR` | `CRAFTD_DATA_DIR/backups` | backup target directory |
 | `CRAFTD_PUBLIC_URL` | – | needed for secure cookies behind a reverse proxy |
 | `CRAFTD_LOG` | `info` | log level |
 | `DOCKER_HOST` | unix socket | Docker connection |

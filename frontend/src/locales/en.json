@@ -22,7 +22,7 @@
     },
     "backups": {
       "title": "Backups",
-      "description": "Create and restore backups."
+      "description": "Create, schedule and restore backups of your servers."
     },
     "users": {
       "title": "Users",
@@ -150,7 +150,14 @@
       "server_file_rename": "File renamed/moved",
       "server_file_delete": "File deleted",
       "server_file_mkdir": "Folder created",
-      "server_file_unzip": "Archive extracted"
+      "server_file_unzip": "Archive extracted",
+      "server_backup_create": "Started a backup",
+      "server_backup_delete": "Deleted a backup",
+      "server_backup_download": "Downloaded a backup",
+      "server_backup_restore": "Restored a backup",
+      "server_backup_failed": "Backup or restore failed",
+      "server_backup_schedule": "Changed backup schedule",
+      "backup_settings_update": "Changed backup location"
     }
   },
   "errors": {
@@ -221,10 +228,21 @@
     "file_too_large": "The file is too large.",
     "file_not_text": "This file is not a text file and cannot be edited here. Download it instead.",
     "file_too_deep": "The folder is nested too deeply.",
-    "server_dir_invalid": "The server folder cannot be used. Check the craftd logs.",
-    "archive_refused": "The archive was refused (unsafe paths, links, encryption or damaged).",
+    "server_dir_invalid": "The server's folder is missing or not usable.",
+    "archive_refused": "The backup file is damaged or contains unsafe entries.",
     "archive_too_large": "The archive is too large when extracted.",
-    "invalid_upload": "The upload was invalid."
+    "invalid_upload": "The upload was invalid.",
+    "backup_busy": "Another backup or restore of this server is running.",
+    "server_not_ready": "The server is starting, stopping or frozen. Try again in a moment.",
+    "rcon_unavailable": "The server did not accept the save commands (RCON).",
+    "backup_not_found": "This backup no longer exists.",
+    "backup_not_ready": "The backup is not finished or failed.",
+    "backup_file_missing": "The backup file no longer exists on disk.",
+    "invalid_schedule": "The schedule is invalid.",
+    "invalid_backup_dir": "Enter an absolute path without \"..\".",
+    "backup_dir_inside_servers": "The backup location must not be inside the servers' data.",
+    "backup_dir_not_writable": "craftd cannot create or write to this directory.",
+    "server_restoring": "The server is being restored from a backup."
   },
   "account": {
     "currentPassword": "Current password",
@@ -350,7 +368,8 @@
     "console": "Console",
     "playersPage": "Players",
     "settingsPage": "Settings",
-    "filesPage": "Files"
+    "filesPage": "Files",
+    "backupsPage": "Backups"
   },
   "console": {
     "title": "Console: {{name}}",
@@ -652,6 +671,130 @@
       "discard": "Discard unsaved changes?",
       "managedHint": "craftd manages some keys in this file (ports, RCON) and resets them when the server starts. Changes apply on the next start.",
       "settingsLink": "Open the settings editor"
+    }
+  },
+  "backups": {
+    "title": "Backups: {{name}}",
+    "back": "Back to servers",
+    "create": "Back up now",
+    "download": "Download",
+    "empty": "No backups yet.",
+    "table": {
+      "created": "Created",
+      "server": "Server",
+      "type": "Type",
+      "size": "Size",
+      "status": "Status",
+      "actions": "Actions",
+      "menu": "Actions for the backup of {{name}}"
+    },
+    "kind": {
+      "manual": "Manual",
+      "scheduled": "Scheduled"
+    },
+    "status": {
+      "running": "Running",
+      "complete": "Complete",
+      "failed": "Failed"
+    },
+    "job": {
+      "backup": "Backup",
+      "restore": "Restore"
+    },
+    "phase": {
+      "queued": "Waiting for a free slot…",
+      "saving": "Saving the world…",
+      "archiving": "Creating the archive…",
+      "stopping": "Stopping the server…",
+      "extracting": "Unpacking the backup…",
+      "swapping": "Replacing the server files…",
+      "starting": "Starting the server…",
+      "cleaning": "Cleaning up…"
+    },
+    "errors": {
+      "backup_busy": "Another backup or restore of this server was running.",
+      "server_not_ready": "The server was starting, stopping or frozen.",
+      "server_dir_invalid": "The server's folder is missing or not usable.",
+      "rcon_failed": "The running server did not accept the save commands (RCON).",
+      "docker_error": "Docker refused the operation.",
+      "archive_refused": "The backup file is damaged or contains unsafe entries.",
+      "disk_full": "The disk is full.",
+      "io_error": "A file could not be read or written. Check the craftd log.",
+      "internal": "Internal error. Check the craftd log.",
+      "interrupted": "craftd was stopped while the backup was running.",
+      "unknown": "The backup failed. Check the craftd log."
+    },
+    "warnings": {
+      "autosave_not_restored": "Autosave could not be turned back on. Run \"save-on\" in the console.",
+      "woke_during_backup": "The server woke up during the backup; the world may be inconsistent.",
+      "start_failed": "The server could not be started again.",
+      "unknown": "Finished with a warning. Check the craftd log."
+    },
+    "restore": {
+      "action": "Restore",
+      "title": "Restore {{name}}?",
+      "description": "The files of the server are replaced with the backup from {{date}}. Everything that changed since then is lost.",
+      "willStop": "The server is running and will be stopped first.",
+      "understood": "I understand that the current files of this server will be replaced.",
+      "startAfter": "Start the server when the restore is done",
+      "safetyCopy": "The current files are kept until the restore has worked, so there must be enough disk space for both. If anything goes wrong, they stay untouched.",
+      "confirmRequired": "Please confirm that the current files will be replaced.",
+      "submit": "Restore",
+      "done": "The backup was restored.",
+      "failed": "The restore failed and the server's files were not changed: {{reason}}"
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete backup?",
+      "description": "The backup of {{name}} from {{date}} is deleted permanently."
+    },
+    "schedule": {
+      "title": "Automatic backups",
+      "description": "Back up this server regularly. Sleeping servers are backed up without waking them.",
+      "frequency": "Frequency",
+      "mode": {
+        "off": "Off",
+        "daily": "Every day",
+        "weekly": "Every week",
+        "interval": "Every few hours"
+      },
+      "weekday": "Day",
+      "weekdays": {
+        "0": "Monday",
+        "1": "Tuesday",
+        "2": "Wednesday",
+        "3": "Thursday",
+        "4": "Friday",
+        "5": "Saturday",
+        "6": "Sunday"
+      },
+      "time": "Time",
+      "everyHours": "Every … hours",
+      "keep": "Keep the last",
+      "keepHint": "Older automatic backups are deleted after each new one. Manual backups are never deleted automatically.",
+      "timezone": "Times are in your time zone ({{offset}}). When the clocks change, the schedule shifts by an hour until you save it again.",
+      "next": "Next backup: {{date}}",
+      "last": "Last automatic backup: {{date}}",
+      "save": "Save schedule",
+      "saved": "Schedule saved.",
+      "invalid": {
+        "time": "Enter a time like 03:00.",
+        "interval": "Enter a whole number of hours from 1 to {{max}}.",
+        "keep": "Enter a whole number from 1 to {{keepMax}}."
+      }
+    },
+    "dir": {
+      "title": "Backup location",
+      "description": "Where craftd stores backups. Each server gets its own folder. Backups are never visible in the file manager.",
+      "label": "Directory",
+      "hint": "An absolute path inside the craftd container, outside the servers' data. Mount it from a bigger disk if needed. Existing backups stay where they are.",
+      "save": "Save location",
+      "reset": "Use the default",
+      "source": {
+        "setting": "Set here. Without it, {{dir}} would be used.",
+        "env": "Set with CRAFTD_BACKUP_DIR. A location saved here takes precedence.",
+        "default": "Default location (CRAFTD_DATA_DIR/backups). Set CRAFTD_BACKUP_DIR or save another location here."
+      }
     }
   }
 }

@@ -26,11 +26,11 @@ use super::{
     FileError, MAX_EDIT_BYTES, MAX_LIST_ENTRIES,
 };
 
-const DIR_FLAGS: OFlags = OFlags::RDONLY
+pub(crate) const DIR_FLAGS: OFlags = OFlags::RDONLY
     .union(OFlags::DIRECTORY)
     .union(OFlags::NOFOLLOW)
     .union(OFlags::CLOEXEC);
-const READ_FLAGS: OFlags = OFlags::RDONLY
+pub(crate) const READ_FLAGS: OFlags = OFlags::RDONLY
     .union(OFlags::NOFOLLOW)
     .union(OFlags::NONBLOCK)
     .union(OFlags::CLOEXEC);
@@ -121,7 +121,7 @@ pub fn lstat_at<P: rustix::path::Arg>(
 }
 
 /// Opens the sub-directory `name` of `dir` without following symlinks.
-fn open_dir_at(dir: BorrowedFd<'_>, name: &str) -> Result<OwnedFd, FileError> {
+pub(crate) fn open_dir_at(dir: BorrowedFd<'_>, name: &str) -> Result<OwnedFd, FileError> {
     match rustix::fs::openat(dir, name, DIR_FLAGS, Mode::empty()) {
         Ok(fd) => Ok(fd),
         Err(Errno::NOENT) => Err(FileError::NotFound),

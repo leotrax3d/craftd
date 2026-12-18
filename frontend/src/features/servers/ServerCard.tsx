@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  Archive,
   Cpu,
   FolderOpen,
   Loader2,
@@ -64,6 +65,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
   const showPlayers = server.permissions.includes('players') && showConsole
   const showSettings = server.permissions.includes('settings') && showConsole
   const showFiles = server.permissions.includes('files') && showConsole
+  const showBackups = server.permissions.includes('backups') && showConsole
   const showKill = canControl && isRunning
   const showMenu = showKill || server.can_delete || isAdmin
 
@@ -161,7 +163,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
         )}
       </CardContent>
 
-      {(showControls || showConsole || showPlayers || showFiles || showSettings) && (
+      {(showControls || showConsole || showPlayers || showFiles || showBackups || showSettings) && (
         <CardFooter className="flex-wrap gap-2">
           {showControls &&
             (status === 'stopped' ? (
@@ -206,6 +208,12 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
             <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/files`} />}>
               <FolderOpen />
               {t('servers.filesPage')}
+            </Button>
+          )}
+          {showBackups && (
+            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/backups`} />}>
+              <Archive />
+              {t('servers.backupsPage')}
             </Button>
           )}
           {showSettings && (

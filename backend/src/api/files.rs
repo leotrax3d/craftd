@@ -301,7 +301,7 @@ pub async fn download(
 }
 
 /// `attachment` with an ASCII fallback name and the UTF-8 name (RFC 6266).
-fn content_disposition(name: &str) -> String {
+pub(super) fn content_disposition(name: &str) -> String {
     let ascii: String = name
         .chars()
         .map(|c| {

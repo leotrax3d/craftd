@@ -20,6 +20,7 @@ create the first administrator account; afterwards the wizard is disabled.
 | `CRAFTD_PUBLIC_URL` | – | the URL you open craftd at, e.g. `https://craftd.example.com` |
 | `CRAFTD_HOST_DATA_DIR` | – | absolute path of `CRAFTD_DATA_DIR` on the Docker host; required when craftd itself runs in a container (see below) |
 | `CRAFTD_DOCKER_NETWORK` | – | Docker network server containers join; set it to the network craftd runs in so craftd can read player counts (the provided compose file does) |
+| `CRAFTD_BACKUP_DIR` | `CRAFTD_DATA_DIR/backups` | absolute path where backups (`.tar.zst`) are stored; admins can override it in the UI; see [docs/backups.md](docs/backups.md) |
 | `CRAFTD_MAX_UPLOAD_MB` | `100` | largest file-manager upload in MB (1–10240); see [docs/files.md](docs/files.md) |
 | `CRAFTD_TRUSTED_PROXY` | – | comma-separated IPs/CIDRs (IPv4 and IPv6) of your reverse proxy, e.g. `172.18.0.0/16, fd00::/8`; only then is `X-Forwarded-For` used for the client IP (see below) |
 | `CRAFTD_LOG` | `info` | log level |
