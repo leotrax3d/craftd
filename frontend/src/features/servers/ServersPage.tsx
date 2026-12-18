@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import { CreateServerDialog } from './CreateServerDialog'
 import { ServerCard } from './ServerCard'
 
 export default function ServersPage() {
+  const { id } = useParams()
   const { t } = useTranslation()
   const { data: me } = useMe()
   const servers = useServers()
@@ -17,6 +19,22 @@ export default function ServersPage() {
   const [creating, setCreating] = useState(false)
   const isAdmin = me?.role === 'admin'
   const liveById = new Map(live.data?.map((l) => [l.id, l]))
+
+  if (id) {
+    const server = servers.data?.find((item) => item.id === id)
+    return (
+      <div className="mx-auto flex max-w-4xl flex-col gap-5">
+        <Link to="/servers" className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" /> {t('pages.servers.title')}
+        </Link>
+        {server ? (
+          <ServerCard key={id} detail server={server} live={liveById.get(id)} isAdmin={isAdmin} />
+        ) : (
+          <p>{servers.isPending ? t('auth.loading') : servers.isError ? errorMessage(t, servers.error) : t('serverUi.missing')}</p>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4">

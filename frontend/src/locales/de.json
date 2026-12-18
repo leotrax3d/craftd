@@ -1,4 +1,10 @@
 {
+  "serverUi": {
+    "back": "Zurück zur Serverübersicht",
+    "missing": "Server nicht gefunden.",
+    "up": "{{field}} erhöhen",
+    "down": "{{field}} verringern"
+  },
   "access": {
     "removeKey": "Passkey entfernen?",
     "remove": "Entfernen",
@@ -212,7 +218,7 @@
     "port_taken": "Dieser Port wird bereits von einem anderen Server verwendet.",
     "invalid_server_name": "Der Name muss 1–32 Zeichen lang sein: Buchstaben, Ziffern, Leerzeichen, _ . - (beginnend mit Buchstabe oder Ziffer).",
     "invalid_port": "Der Port muss zwischen 1024 und 65535 liegen.",
-    "invalid_memory": "Der Arbeitsspeicher muss zwischen 512 und 32768 MiB liegen.",
+    "invalid_memory": "Der Arbeitsspeicher muss zwischen 0,5 und 32 GB liegen.",
     "invalid_version": "Bitte wähle eine gültige Minecraft-Version.",
     "eula_not_accepted": "Du musst die Minecraft-EULA akzeptieren.",
     "container_missing": "Der Container des Servers existiert nicht.",
@@ -379,7 +385,7 @@
       "version": "Minecraft-Version",
       "latest": "Neueste Version {{version}}",
       "snapshots": "Snapshots und Vorabversionen anzeigen",
-      "memory": "Arbeitsspeicher (MiB)",
+      "memory": "Arbeitsspeicher (GB)",
       "port": "Port",
       "autopause": "Schlafen, wenn niemand online ist",
       "eula": "Ich akzeptiere die Minecraft-EULA.",
@@ -390,7 +396,7 @@
       "name": "Der Name muss 1–{{max}} Zeichen lang sein: Buchstaben, Ziffern, Leerzeichen, _ . - (beginnend mit Buchstabe oder Ziffer).",
       "version": "Bitte wähle eine gültige Minecraft-Version.",
       "port": "Der Port muss zwischen {{portMin}} und {{portMax}} liegen.",
-      "memory": "Der Arbeitsspeicher muss zwischen {{memoryMin}} und {{memoryMax}} MiB liegen.",
+      "memory": "Der Arbeitsspeicher muss zwischen {{memoryMin}} und {{memoryMax}} GB liegen.",
       "eula": "Du musst die Minecraft-EULA akzeptieren.",
       "modpack": "Suche ein Modpack und wähle eine Version. Unterstützt werden nur Fabric-, Forge- und NeoForge-Packs."
     },

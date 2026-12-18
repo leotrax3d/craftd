@@ -1,4 +1,10 @@
-/** "1.5 GB" / "768 MB". */
+/** The API and JVM use 1024 MiB per displayed GB. */
 export function formatMb(mb: number): string {
-  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`
+  return `${Number((mb / 1024).toFixed(2))} GB`
+}
+
+export function memoryMb(value: string): number {
+  if (!/^\d+(?:[.,]\d+)?$/.test(value)) return NaN
+  const gb = Number(value.replace(',', '.'))
+  return gb >= 0.5 && gb <= 32 ? Math.round(gb * 1024) : NaN
 }

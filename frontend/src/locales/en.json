@@ -1,4 +1,10 @@
 {
+  "serverUi": {
+    "back": "Back to server overview",
+    "missing": "Server not found.",
+    "up": "Increase {{field}}",
+    "down": "Decrease {{field}}"
+  },
   "access": {
     "removeKey": "Remove passkey?",
     "remove": "Remove",
@@ -212,7 +218,7 @@
     "port_taken": "This port is already used by another server.",
     "invalid_server_name": "Name must be 1–32 characters: letters, digits, space, _ . - (starting with a letter or digit).",
     "invalid_port": "Port must be between 1024 and 65535.",
-    "invalid_memory": "Memory must be between 512 and 32768 MiB.",
+    "invalid_memory": "Memory must be between 0.5 and 32 GB.",
     "invalid_version": "Please choose a valid Minecraft version.",
     "eula_not_accepted": "You must accept the Minecraft EULA.",
     "container_missing": "The server's container does not exist.",
@@ -379,7 +385,7 @@
       "version": "Minecraft version",
       "latest": "Latest release {{version}}",
       "snapshots": "Show snapshots and pre-releases",
-      "memory": "Memory (MiB)",
+      "memory": "Memory (GB)",
       "port": "Port",
       "autopause": "Sleep when nobody is online",
       "eula": "I accept the Minecraft EULA.",
@@ -390,7 +396,7 @@
       "name": "Name must be 1–{{max}} characters: letters, digits, space, _ . - (starting with a letter or digit).",
       "version": "Please choose a valid Minecraft version.",
       "port": "Port must be between {{portMin}} and {{portMax}}.",
-      "memory": "Memory must be between {{memoryMin}} and {{memoryMax}} MiB.",
+      "memory": "Memory must be between {{memoryMin}} and {{memoryMax}} GB.",
       "eula": "You must accept the Minecraft EULA.",
       "modpack": "Search for a modpack and choose a version. Only Fabric, Forge and NeoForge packs are supported."
     },

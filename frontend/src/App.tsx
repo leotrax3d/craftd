@@ -64,6 +64,7 @@ function App() {
             <Route element={<AppLayout />}>
               <Route index element={<Navigate to="/servers" replace />} />
               <Route path="servers" element={<ServersPage />} />
+              <Route path="servers/:id" element={<ServersPage />} />
               <Route
                 path="servers/:id/console"
                 element={

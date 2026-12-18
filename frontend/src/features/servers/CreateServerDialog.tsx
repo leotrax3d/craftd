@@ -1,3 +1,5 @@
+import { ChevronDown, ChevronUp } from 'lucide-react'
+import { memoryMb } from './format'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ServerType } from '@/api/types/ServerType'
@@ -32,7 +34,7 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
   const [name, setName] = useState('')
   const [type, setType] = useState<ServerType>('PAPER')
   const [version, setVersion] = useState(LATEST)
-  const [memory, setMemory] = useState(String(DEFAULT_MEMORY_MB))
+  const [memory, setMemory] = useState(String(DEFAULT_MEMORY_MB / 1024))
   const [port, setPort] = useState(String(suggestPort(props.usedPorts)))
   const [autopause, setAutopause] = useState(true)
   const [eula, setEula] = useState(false)
@@ -54,8 +56,8 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
     const form = {
       name,
       version: useModpack ? (packVersion ?? versionValue) : versionValue,
-      port: Number(port),
-      memoryMb: Number(memory),
+      port: /^\d+$/.test(port) ? Number(port) : NaN,
+      memoryMb: memoryMb(memory),
     }
     const field = validateCreateForm(form)
     const problem = field
@@ -63,8 +65,8 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
           max: NAME_MAX,
           portMin: PORT_MIN,
           portMax: PORT_MAX,
-          memoryMin: MEMORY_MIN_MB,
-          memoryMax: MEMORY_MAX_MB,
+          memoryMin: MEMORY_MIN_MB / 1024,
+          memoryMax: MEMORY_MAX_MB / 1024,
         })
       : !eula
         ? t('servers.validation.eula')
@@ -170,9 +172,9 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
           label={t('servers.create.memory')}
           value={memory}
           onChange={setMemory}
-          min={MEMORY_MIN_MB}
-          max={MEMORY_MAX_MB}
-          step={256}
+          min={MEMORY_MIN_MB / 1024}
+          max={MEMORY_MAX_MB / 1024}
+          step={0.25}
         />
         <NumberField
           id="server-port"
@@ -217,19 +219,50 @@ function NumberField(props: {
   max: number
   step: number
 }) {
+  const { t } = useTranslation()
+  const decimal = props.step < 1
+  const number = Number(props.value.replace(',', '.'))
+  const adjust = (direction: number) => {
+    const next = props.value && Number.isFinite(number) ? number + direction * props.step : props.min
+    props.onChange(String(Number(Math.min(props.max, Math.max(props.min, next)).toFixed(4))))
+  }
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       <Label htmlFor={props.id}>{props.label}</Label>
-      <Input
-        id={props.id}
-        type="number"
-        inputMode="numeric"
-        value={props.value}
-        onChange={(e) => props.onChange(e.target.value)}
-        min={props.min}
-        max={props.max}
-        step={props.step}
-      />
+      <div className="relative">
+        <Input
+          id={props.id}
+          className="h-10 pr-10 tabular-nums"
+          type="text"
+          inputMode={decimal ? 'decimal' : 'numeric'}
+          role="spinbutton"
+          aria-valuemin={props.min}
+          aria-valuemax={props.max}
+          aria-valuenow={props.value && Number.isFinite(number) ? number : undefined}
+          value={props.value}
+          onChange={(e) => props.onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              e.preventDefault()
+              adjust(e.key === 'ArrowUp' ? 1 : -1)
+            }
+          }}
+        />
+        <div className="absolute inset-y-px right-px grid w-8 grid-rows-2 overflow-hidden rounded-r-lg border-l border-input">
+          {[ChevronUp, ChevronDown].map((Icon, index) => (
+            <button
+              key={index}
+              type="button"
+              className="grid place-items-center text-muted-foreground transition-colors first:border-b first:border-input hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground disabled:opacity-30"
+              aria-label={t(index ? 'serverUi.down' : 'serverUi.up', { field: props.label })}
+              disabled={!!props.value && (index ? number <= props.min : number >= props.max)}
+              onClick={() => adjust(index ? -1 : 1)}
+            >
+              <Icon className="size-3.5" aria-hidden />
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

@@ -3,6 +3,7 @@ import {
   Archive,
   CalendarClock,
   ChartLine,
+  ChevronRight,
   Cpu,
   FolderOpen,
   Loader2,
@@ -47,8 +48,8 @@ type DialogState = 'kill' | 'delete' | 'permissions' | null
 
 const RUNNING: readonly ServerStatus[] = ['running', 'sleeping', 'starting', 'restarting']
 
-export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: boolean }) {
-  const { server, live, isAdmin } = props
+export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: boolean; detail?: boolean }) {
+  const { server, live, isAdmin, detail } = props
   const { t } = useTranslation()
   const action = useServerAction()
   const [dialog, setDialog] = useState<DialogState>(null)
@@ -76,17 +77,35 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
   const showKill = canControl && isRunning
   const showMenu = showKill || server.can_delete || isAdmin
 
+  const sections = [
+    { visible: showConsole, path: 'console', icon: Terminal, label: t('servers.console') },
+    { visible: showPlayers, path: 'players', icon: UsersRound, label: t('servers.playersPage') },
+    { visible: showFiles, path: 'files', icon: FolderOpen, label: t('servers.filesPage') },
+    { visible: showBackups, path: 'backups', icon: Archive, label: t('servers.backupsPage') },
+    { visible: showSchedules, path: 'schedules', icon: CalendarClock, label: t('servers.schedulesPage') },
+    { visible: showMods, path: 'mods', icon: Package, label: t('servers.modsPage') },
+    { visible: showConsole, path: 'stats', icon: ChartLine, label: t('servers.statsPage') },
+    { visible: showSettings, path: 'settings', icon: Settings, label: t('servers.settingsPage') },
+  ]
+
   return (
-    <Card>
+    <Card className={detail ? undefined : 'group relative transition-colors hover:bg-muted/70 focus-within:ring-2 focus-within:ring-ring'}>
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
-          <span className="truncate">{server.name}</span>
+          {detail ? (
+            <h1 className="truncate text-xl">{server.name}</h1>
+          ) : (
+            <Link to={`/servers/${server.id}`} className="truncate outline-none after:absolute after:inset-0 after:z-10">
+              {server.name}
+            </Link>
+          )}
           <StatusBadge status={status} />
         </CardTitle>
         <CardDescription>
           {t(`servers.types.${server.type}`)} {server.version} · {t('servers.port', { port: server.port })}
         </CardDescription>
-        {showMenu && (
+        {!detail && <CardAction><ChevronRight aria-hidden className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></CardAction>}
+        {detail && showMenu && (
           <CardAction>
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -149,6 +168,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
             aria-valuemin={0}
             aria-valuemax={live.memory_limit_mb}
             aria-valuenow={live.memory_used_mb}
+            aria-valuetext={formatMb(live.memory_used_mb)}
             className="h-1.5 overflow-hidden rounded-full bg-muted"
           >
             <div
@@ -171,83 +191,50 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
         )}
       </CardContent>
 
-      {(showControls || showConsole || showPlayers || showFiles || showBackups || showSchedules || showSettings) && (
-        <CardFooter className="flex-wrap gap-2">
-          {showControls &&
-            (canStart ? (
-              <ActionButton
-                label={t('servers.start')}
-                icon={Play}
-                loading={pending === 'start'}
-                disabled={action.isPending}
-                onClick={() => run('start')}
-              />
-            ) : (
-              <>
+      {detail && (showControls || showConsole) && (
+        <CardFooter className="flex-col items-stretch gap-4">
+          {showControls && (
+            <div className="flex flex-wrap gap-2">
+              {canStart ? (
                 <ActionButton
-                  label={t('servers.stop')}
-                  icon={Square}
-                  loading={pending === 'stop'}
+                  label={t('servers.start')}
+                  icon={Play}
+                  loading={pending === 'start'}
                   disabled={action.isPending}
-                  onClick={() => run('stop')}
+                  onClick={() => run('start')}
                 />
-                <ActionButton
-                  label={t('servers.restart')}
-                  icon={RotateCw}
-                  loading={pending === 'restart'}
-                  disabled={action.isPending}
-                  onClick={() => run('restart')}
-                />
-              </>
+              ) : (
+                <>
+                  <ActionButton
+                    label={t('servers.stop')}
+                    icon={Square}
+                    loading={pending === 'stop'}
+                    disabled={action.isPending}
+                    onClick={() => run('stop')}
+                  />
+                  <ActionButton
+                    label={t('servers.restart')}
+                    icon={RotateCw}
+                    loading={pending === 'restart'}
+                    disabled={action.isPending}
+                    onClick={() => run('restart')}
+                  />
+                </>
+              )}
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {sections.filter((item) => item.visible).map(({ path, icon: Icon, label }) => (
+              <Link
+                key={path}
+                to={`/servers/${server.id}/${path}`}
+                className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-lg border bg-card p-2 text-center font-medium transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Icon className="size-5" aria-hidden />
+                {label}
+              </Link>
             ))}
-          {showConsole && (
-            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/console`} />}>
-              <Terminal />
-              {t('servers.console')}
-            </Button>
-          )}
-          {showPlayers && (
-            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/players`} />}>
-              <UsersRound />
-              {t('servers.playersPage')}
-            </Button>
-          )}
-          {showFiles && (
-            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/files`} />}>
-              <FolderOpen />
-              {t('servers.filesPage')}
-            </Button>
-          )}
-          {showBackups && (
-            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/backups`} />}>
-              <Archive />
-              {t('servers.backupsPage')}
-            </Button>
-          )}
-          {showSchedules && (
-            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/schedules`} />}>
-              <CalendarClock />
-              {t('servers.schedulesPage')}
-            </Button>
-          )}
-          {showMods && (
-            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/mods`} />}>
-              <Package />
-              {t('servers.modsPage')}
-            </Button>
-          )}
-          {showConsole && (
-            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/stats`} />}>
-              <ChartLine />
-              {t('servers.statsPage')}
-            </Button>
-          )}
-          {showSettings && (
-            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/settings`} />}>
-              <Settings />
-              {t('servers.settingsPage')}
-            </Button>
-          )}
+          </div>
         </CardFooter>
       )}
 

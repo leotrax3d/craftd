@@ -41,7 +41,7 @@ function Stats({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="icon" render={<Link to="/servers" />} aria-label={t('stats.back')}>
+        <Button variant="ghost" size="icon" render={<Link to={`/servers/${id}`} />} aria-label={t('serverUi.back')}>
           <ArrowLeft />
         </Button>
         <h1 className="truncate text-2xl font-semibold tracking-tight">
