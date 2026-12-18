@@ -34,7 +34,6 @@ export default function AuditPage() {
     <div className="flex flex-col gap-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{t('pages.audit.title')}</h1>
-        <p className="text-muted-foreground">{t('pages.audit.description')}</p>
       </div>
 
       {audit.isError && (

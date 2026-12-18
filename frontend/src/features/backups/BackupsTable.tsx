@@ -40,7 +40,7 @@ export function BackupsTable(props: {
             <TableHead>{t('backups.table.created')}</TableHead>
             {props.showServer && <TableHead>{t('backups.table.server')}</TableHead>}
             <TableHead className="hidden sm:table-cell">{t('backups.table.type')}</TableHead>
-            <TableHead>{t('backups.table.size')}</TableHead>
+            <TableHead className="hidden sm:table-cell">{t('backups.table.size')}</TableHead>
             <TableHead>{t('backups.table.status')}</TableHead>
             <TableHead className="w-12">
               <span className="sr-only">{t('backups.table.actions')}</span>
@@ -74,7 +74,7 @@ export function BackupsTable(props: {
                   {t(`backups.kind.${b.kind}`)}
                   {b.created_by && <span className="text-muted-foreground"> · {b.created_by}</span>}
                 </TableCell>
-                <TableCell className="whitespace-nowrap tabular-nums">
+                <TableCell className="hidden whitespace-nowrap tabular-nums sm:table-cell">
                   {b.status === 'complete' ? formatBytes(b.size_bytes) : '–'}
                 </TableCell>
                 <TableCell>

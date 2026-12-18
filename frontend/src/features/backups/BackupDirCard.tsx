@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { errorMessage } from '@/features/auth/errors'
@@ -33,12 +33,11 @@ export function BackupDirCard() {
 
   return (
     <Card>
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <CardHeader>
           <CardTitle>{t('backups.dir.title')}</CardTitle>
-          <CardDescription>{t('backups.dir.description')}</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-3 pt-4">
+        <CardContent className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="backup-dir">{t('backups.dir.label')}</Label>
             <Input
@@ -49,10 +48,6 @@ export function BackupDirCard() {
               onChange={(e) => setValue(e.target.value)}
             />
           </div>
-          <p className="text-sm text-muted-foreground">
-            {t(`backups.dir.source.${current.source}`, { dir: current.fallback_dir })}
-          </p>
-          <p className="text-sm text-muted-foreground">{t('backups.dir.hint')}</p>
           {save.isError && (
             <Alert variant="destructive" role="alert">
               <AlertDescription>{errorMessage(t, save.error)}</AlertDescription>

@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import type { PlayerList } from '@/api/types/PlayerList'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { errorMessage } from '@/features/auth/errors'
 import { useServers, useServersLive } from '@/features/servers/api'
@@ -57,9 +57,8 @@ function Players({ id }: { id: string }) {
           <AlertDescription>{errorMessage(t, error)}</AlertDescription>
         </Alert>
       )}
-      {view && (
+      {view && method !== 'rcon' && (
         <p className="text-sm text-muted-foreground">
-          {method === 'rcon' && t('players.method.rcon')}
           {method === 'files' && t(view.status === 'sleeping' ? 'players.method.sleeping' : 'players.method.files')}
           {method === null && t('players.method.busy')}
         </p>
@@ -70,7 +69,6 @@ function Players({ id }: { id: string }) {
         <div className="grid gap-4 lg:grid-cols-2">
           <Section
             title={t('players.online.title')}
-            description={t('players.online.description')}
             empty={view.online === null ? t('players.online.unavailable') : t('players.online.empty')}
             rows={(view.online ?? []).map((name) => ({ name }))}
             action={
@@ -117,7 +115,6 @@ function Players({ id }: { id: string }) {
           {view.ip_bans.length > 0 && (
             <Section
               title={t('players.ipBans.title')}
-              description={t('players.ipBans.description')}
               empty=""
               rows={view.ip_bans.map((b) => ({ name: b.ip, detail: b.reason }))}
               noAvatar
@@ -131,7 +128,6 @@ function Players({ id }: { id: string }) {
 
 function Section(props: {
   title: string
-  description: string
   empty: string
   rows: Row[]
   noAvatar?: boolean
@@ -142,7 +138,6 @@ function Section(props: {
     <Card>
       <CardHeader>
         <CardTitle>{props.title}</CardTitle>
-        <CardDescription>{props.description}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {props.children}
@@ -207,7 +202,6 @@ function ListSection(props: {
   return (
     <Section
       title={t(`players.${props.list}.title`)}
-      description={t(`players.${props.list}.description`)}
       empty={t(`players.${props.list}.empty`)}
       rows={props.rows}
       action={(row) => (

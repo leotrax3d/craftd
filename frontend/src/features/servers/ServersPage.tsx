@@ -23,7 +23,6 @@ export default function ServersPage() {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t('pages.servers.title')}</h1>
-          <p className="text-muted-foreground">{t('pages.servers.description')}</p>
         </div>
         {isAdmin && (
           <Button onClick={() => setCreating(true)}>

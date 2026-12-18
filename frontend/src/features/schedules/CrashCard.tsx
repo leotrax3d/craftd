@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { CrashSettings } from '@/api/types/CrashSettings'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -40,9 +40,8 @@ export function CrashCard({ serverId, settings }: { serverId: string; settings: 
       <form onSubmit={submit} noValidate>
         <CardHeader>
           <CardTitle>{t('schedules.crash.title')}</CardTitle>
-          <CardDescription>{t('schedules.crash.description')}</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4 pt-4">
+        <CardContent className="flex flex-col gap-4">
           {settings.crashed && (
             <Alert variant="destructive" role="alert">
               <AlertDescription>{t('schedules.crash.crashed')}</AlertDescription>
@@ -90,7 +89,6 @@ export function CrashCard({ serverId, settings }: { serverId: string; settings: 
               </div>
             </div>
           )}
-          <p className="text-sm text-muted-foreground">{t('schedules.crash.hint')}</p>
           {(problem || save.isError) && (
             <Alert variant="destructive" role="alert">
               <AlertDescription>{problem ?? errorMessage(t, save.error)}</AlertDescription>

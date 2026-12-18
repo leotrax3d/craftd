@@ -98,7 +98,6 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
   return (
     <FormDialog
       title={t('servers.create.title')}
-      description={t('servers.create.description')}
       submitLabel={t('servers.create.submit')}
       pending={create.isPending}
       error={error}
@@ -111,14 +110,12 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
         value={name}
         onChange={setName}
         autoComplete="off"
-        hint={t('servers.create.nameHint', { max: NAME_MAX })}
         autoFocus
       />
-      <label className="flex items-start gap-2 text-sm">
-        <Checkbox checked={useModpack} onCheckedChange={setUseModpack} className="mt-0.5" />
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox checked={useModpack} onCheckedChange={setUseModpack} />
         <span>
           {t('servers.create.modpack')}
-          <span className="block text-muted-foreground">{t('servers.create.modpackHint')}</span>
         </span>
       </label>
       {useModpack ? (
@@ -171,7 +168,6 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
         <NumberField
           id="server-memory"
           label={t('servers.create.memory')}
-          hint={t('servers.create.memoryHint', { min: MEMORY_MIN_MB, max: MEMORY_MAX_MB })}
           value={memory}
           onChange={setMemory}
           min={MEMORY_MIN_MB}
@@ -181,7 +177,6 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
         <NumberField
           id="server-port"
           label={t('servers.create.port')}
-          hint={t('servers.create.portHint', { min: PORT_MIN, max: PORT_MAX })}
           value={port}
           onChange={setPort}
           min={PORT_MIN}
@@ -189,15 +184,14 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
           step={1}
         />
       </div>
-      <label className="flex items-start gap-2 text-sm">
-        <Checkbox checked={autopause} onCheckedChange={setAutopause} className="mt-0.5" />
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox checked={autopause} onCheckedChange={setAutopause} />
         <span>
           {t('servers.create.autopause')}
-          <span className="block text-muted-foreground">{t('servers.create.autopauseHint')}</span>
         </span>
       </label>
-      <label className="flex items-start gap-2 text-sm">
-        <Checkbox checked={eula} onCheckedChange={setEula} className="mt-0.5" />
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox checked={eula} onCheckedChange={setEula} />
         <span>
           {t('servers.create.eula')}{' '}
           <a
@@ -217,7 +211,6 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
 function NumberField(props: {
   id: string
   label: string
-  hint: string
   value: string
   onChange: (value: string) => void
   min: number
@@ -237,7 +230,6 @@ function NumberField(props: {
         max={props.max}
         step={props.step}
       />
-      <p className="text-xs text-muted-foreground">{props.hint}</p>
     </div>
   )
 }

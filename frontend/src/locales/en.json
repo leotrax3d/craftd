@@ -17,29 +17,22 @@
   },
   "pages": {
     "servers": {
-      "title": "Servers",
-      "description": "Manage your Minecraft servers."
+      "title": "Servers"
     },
     "backups": {
-      "title": "Backups",
-      "description": "Create, schedule and restore backups of your servers."
+      "title": "Backups"
     },
     "users": {
-      "title": "Users",
-      "description": "Manage users and roles."
+      "title": "Users"
     },
     "audit": {
-      "title": "Audit log",
-      "description": "Who did what and when."
+      "title": "Audit log"
     },
     "settings": {
-      "title": "Settings",
-      "description": "Configure craftd."
+      "title": "Settings"
     },
-    "placeholder": "Nothing here yet.",
     "account": {
-      "title": "Account security",
-      "description": "Security settings for {{username}}."
+      "title": "Account security"
     }
   },
   "roles": {
@@ -53,16 +46,12 @@
     "username": "Username",
     "password": "Password",
     "confirmPassword": "Confirm password",
-    "usernameHint": "3–32 characters: letters, digits, _ . -",
-    "passwordHint": "At least {{min}} characters.",
     "setup": {
       "title": "Welcome to craftd",
-      "description": "Create the first administrator account. It has full control over this panel and the servers it manages.",
       "submit": "Create admin account"
     },
     "login": {
       "title": "Sign in",
-      "description": "Sign in to manage your Minecraft servers.",
       "submit": "Sign in"
     },
     "validation": {
@@ -72,10 +61,8 @@
     },
     "totp": {
       "title": "Two-factor authentication",
-      "description": "Enter the 6-digit code from your authenticator app.",
       "submit": "Verify",
       "code": "Authentication code",
-      "hint": "Lost your device? Enter one of your backup codes instead.",
       "back": "Back to sign-in"
     }
   },
@@ -86,7 +73,6 @@
   "users": {
     "create": "Create user",
     "createTitle": "Create user",
-    "createDescription": "The new user can sign in right away with this password.",
     "role": "Role",
     "roleOf": "Role of {{username}}",
     "created": "Created",
@@ -94,17 +80,16 @@
     "you": "you",
     "resetPassword": "Reset password",
     "resetPasswordTitle": "Reset password for {{username}}",
-    "resetPasswordDescription": "All sessions of this user are signed out. Share the new password with them securely.",
+    "resetPasswordDescription": "All sessions of this user are signed out.",
     "delete": "Delete user",
     "deleteTitle": "Delete {{username}}?",
-    "deleteDescription": "The user is signed out and loses all access. This cannot be undone.",
-    "rolesHelp": "Administrators manage everything, including users. Moderators and viewers only see servers they own or were given access to; viewers are always read-only.",
+    "deleteDescription": "The user loses all access. This cannot be undone.",
     "twoFactor": "2FA",
     "totpOn": "On",
     "totpOff": "Off",
     "resetTotp": "Reset two-factor authentication",
     "resetTotpTitle": "Reset two-factor authentication for {{username}}?",
-    "resetTotpDescription": "Use this if the user lost their device. Their authenticator and backup codes stop working and they can sign in with their password alone until they set it up again."
+    "resetTotpDescription": "Their authenticator and backup codes stop working."
   },
   "audit": {
     "time": "Time",
@@ -292,27 +277,22 @@
     "currentPassword": "Current password",
     "totp": {
       "title": "Two-factor authentication",
-      "description": "Protect your account with a one-time code from an authenticator app (e.g. Aegis, 2FAS, Google Authenticator) in addition to your password.",
       "enable": "Enable two-factor authentication",
       "enableTitle": "Enable two-factor authentication",
-      "passwordPrompt": "Confirm your current password to continue.",
       "continue": "Continue",
-      "step1": "Scan the QR code with your authenticator app, or enter the key manually.",
-      "step2": "Enter the 6-digit code the app shows to confirm.",
       "qrAlt": "QR code for your authenticator app",
       "manualKey": "Key for manual entry",
-      "confirmHint": "Two-factor authentication is only enabled once the code is confirmed.",
       "confirm": "Confirm and enable",
       "backupLeft_one": "{{count}} unused backup code left.",
       "backupLeft_other": "{{count}} unused backup codes left.",
       "regenerate": "New backup codes",
       "regenerateTitle": "Generate new backup codes",
-      "regenerateDescription": "All existing backup codes stop working. Confirm with your password and a current code.",
+      "regenerateDescription": "Existing backup codes stop working.",
       "disable": "Disable",
       "disableTitle": "Disable two-factor authentication",
-      "disableDescription": "Your account will be protected by your password only. Confirm with your password and a current code or a backup code.",
+      "disableDescription": "Your account will be protected by your password only.",
       "codesTitle": "Your backup codes",
-      "codesDescription": "Each code can be used once to sign in if you lose your device. Store them somewhere safe — they are shown only now.",
+      "codesDescription": "Each code works once. Shown only now.",
       "copy": "Copy",
       "copied": "Copied",
       "download": "Download"
@@ -329,8 +309,8 @@
     "restart": "Restart",
     "empty": "You don't have access to any server yet. Ask an administrator.",
     "emptyAdmin": "No servers yet. Create your first one.",
-    "failedHint": "Setting up the server failed. Check the craftd logs, then delete it and try again.",
-    "missingHint": "The server's container no longer exists. You can delete the server.",
+    "failedHint": "Setup failed. Delete the server and try again.",
+    "missingHint": "Container missing.",
     "status": {
       "running": "Running",
       "sleeping": "Sleeping",
@@ -355,37 +335,30 @@
     "kill": {
       "action": "Kill",
       "title": "Kill {{name}}?",
-      "description": "The server process is terminated immediately without saving. Recent progress may be lost and the world could be damaged. Use Stop unless the server is stuck."
+      "description": "Kills the process without saving. The world may be damaged."
     },
     "delete": {
       "action": "Delete server",
       "title": "Delete {{name}}?",
-      "description": "The server is stopped and its container is removed. This cannot be undone.",
+      "description": "The container is removed. This cannot be undone.",
       "keepData": "Keep world and files on disk",
-      "keepHint": "Only the server entry and its container are removed.",
-      "wipeHint": "The world and all files of this server are deleted permanently."
+      "wipeHint": "The world and all files are deleted permanently."
     },
     "create": {
       "open": "Create server",
       "title": "Create server",
-      "description": "The server image is downloaded in the background the first time, which can take a few minutes.",
       "submit": "Create server",
       "name": "Name",
-      "nameHint": "Up to {{max}} characters: letters, digits, space, _ . -",
       "type": "Server software",
       "version": "Minecraft version",
       "latest": "Latest release {{version}}",
       "snapshots": "Show snapshots and pre-releases",
       "memory": "Memory (MiB)",
-      "memoryHint": "{{min}}–{{max}} MiB",
       "port": "Port",
-      "portHint": "{{min}}–{{max}}, unique per server",
       "autopause": "Sleep when nobody is online",
-      "autopauseHint": "Suspends the server while it is empty to save power. The next player to connect wakes it up.",
       "eula": "I accept the Minecraft EULA.",
       "eulaLink": "Read the EULA",
-      "modpack": "Use a Modrinth modpack",
-      "modpackHint": "The modpack decides the server software and Minecraft version. It is installed when the server starts for the first time."
+      "modpack": "Use a Modrinth modpack"
     },
     "validation": {
       "name": "Name must be 1–{{max}} characters: letters, digits, space, _ . - (starting with a letter or digit).",
@@ -398,11 +371,9 @@
     "access": {
       "menu": "Manage access",
       "title": "Access to {{name}}",
-      "description": "Choose what each user may do on this server. Administrators can always do everything.",
-      "noUsers": "There are no moderators or viewers yet. Create users on the Users page first.",
+      "noUsers": "No other users.",
       "owner": "Owner",
-      "ownerHint": "The owner has all permissions on this server.",
-      "viewerHint": "Viewers are always read-only.",
+      "ownerHint": "All permissions",
       "permissions": {
         "view": "View",
         "console": "Console",
@@ -418,7 +389,7 @@
     "settingsPage": "Settings",
     "filesPage": "Files",
     "backupsPage": "Backups",
-    "crashedHint": "The server crashed. Start it again once the cause is fixed.",
+    "crashedHint": "Crashed.",
     "schedulesPage": "Schedules",
     "modsPage": "Mods"
   },
@@ -432,14 +403,13 @@
       "reconnecting": "Reconnecting…",
       "ended": "Disconnected"
     },
-    "readOnly": "You can read the console but not send commands. Ask an administrator for console access.",
+    "readOnly": "Read-only access.",
     "placeholder": "Type a command and press Enter",
     "inputLabel": "Server command",
     "send": "Send",
     "scrollToBottom": "Jump to latest",
     "reconnect": "Reconnect",
     "truncated": "[output truncated]",
-    "sleepingHint": "The server is sleeping. Sending a command wakes it up, which can take a few seconds.",
     "notices": {
       "waking": "Waking the sleeping server…"
     },
@@ -476,35 +446,29 @@
     "remove": "Remove {{name}}",
     "level": "Level {{level}}",
     "method": {
-      "rcon": "The server is running: changes apply immediately.",
-      "files": "The server is stopped: changes are written to the list files and apply when it starts.",
-      "sleeping": "The server is asleep and stays asleep. Changes are written to the list files and apply after a reload (/whitelist reload) or restart.",
-      "busy": "The server is starting or stopping. Changes are not possible right now."
+      "files": "Server stopped: changes apply on start.",
+      "sleeping": "Server asleep: changes apply after a reload or restart.",
+      "busy": "Server starting or stopping."
     },
     "online": {
       "title": "Online",
-      "description": "Players currently on the server.",
       "empty": "Nobody is online.",
       "unavailable": "Only available while the server is running."
     },
     "whitelist": {
       "title": "Whitelist",
-      "description": "Players allowed to join when the whitelist is enabled.",
       "empty": "The whitelist is empty."
     },
     "ops": {
       "title": "Operators",
-      "description": "Players with operator rights.",
       "empty": "There are no operators."
     },
     "bans": {
       "title": "Banned players",
-      "description": "Players who cannot join.",
       "empty": "Nobody is banned."
     },
     "ipBans": {
-      "title": "Banned IP addresses",
-      "description": "Read-only. Manage them from the console."
+      "title": "Banned IP addresses"
     }
   },
   "serverSettings": {
@@ -513,18 +477,15 @@
     "save": "Save changes",
     "saving": "Saving…",
     "fixErrors": "Fix the highlighted fields first.",
-    "noFile": "server.properties does not exist yet. It is created when the server starts for the first time; saving now creates it with only your changes.",
     "restartRequired_zero": "No changes to save.",
     "restartRequired_one": "Saved {{count}} change. Restart the server for it to take effect.",
     "restartRequired_other": "Saved {{count}} changes. Restart the server for them to take effect.",
     "range": "Allowed: {{min}} to {{max}}",
     "known": {
-      "title": "Game settings",
-      "description": "Common options of server.properties. Changes apply after the next restart."
+      "title": "Game settings"
     },
     "extra": {
       "title": "Other properties",
-      "description": "Entries craftd has no form for. Keys: letters, digits, . _ - ; values: a single line.",
       "empty": "No other properties.",
       "key": "Key",
       "value": "Value",
@@ -539,8 +500,7 @@
       }
     },
     "managed": {
-      "title": "Managed by craftd",
-      "description": "These keys are set by craftd (ports and RCON). They are locked and their values are not shown, so the server stays reachable by the panel."
+      "title": "Managed by craftd"
     },
     "problem": {
       "number": "Enter a whole number.",
@@ -664,7 +624,7 @@
     "breadcrumbs": "Current folder",
     "root": "Server",
     "refresh": "Refresh",
-    "empty": "This folder is empty. Drop files here to upload them.",
+    "empty": "Empty folder.",
     "name": "Name",
     "size": "Size",
     "modified": "Modified",
@@ -675,7 +635,7 @@
     "symlink": "Link",
     "symlinkHint": "Symbolic links are shown but never followed.",
     "truncated": "This folder has too many entries; not all are shown.",
-    "dropHint": "Drag and drop files here to upload them (max. {{size}} each).",
+    "dropHint": "Drop files to upload (max. {{size}} each).",
     "invalidName": "Invalid name. Avoid / \\ : * ? \" < > | and leading or trailing spaces.",
     "upload": {
       "action": "Upload",
@@ -687,31 +647,27 @@
     "mkdir": {
       "action": "New folder",
       "title": "New folder",
-      "description": "Create a folder in the current folder.",
       "submit": "Create"
     },
     "newFile": {
       "action": "New file",
       "title": "New file",
-      "description": "Create an empty text file in the current folder and open it.",
       "submit": "Create"
     },
     "rename": {
       "action": "Rename",
       "title": "Rename {{name}}",
-      "description": "Enter the new name.",
       "submit": "Rename"
     },
     "delete": {
       "action": "Delete",
       "title": "Delete {{name}}?",
       "description": "The file is deleted permanently.",
-      "dirDescription": "The folder and everything in it is deleted permanently."
+      "dirDescription": "The folder and its contents are deleted permanently."
     },
     "unzip": {
       "action": "Extract",
       "title": "Extract {{name}}?",
-      "description": "The archive is extracted into the current folder. Existing files are never overwritten.",
       "done_one": "Extracted {{count}} file.",
       "done_other": "Extracted {{count}} files."
     },
@@ -720,7 +676,7 @@
       "saved": "Saved.",
       "label": "Contents of {{name}}",
       "discard": "Discard unsaved changes?",
-      "managedHint": "craftd manages some keys in this file (ports, RCON) and resets them when the server starts. Changes apply on the next start.",
+      "managedHint": "craftd resets some keys (ports, RCON) on start.",
       "settingsLink": "Open the settings editor"
     }
   },
@@ -784,11 +740,11 @@
     "restore": {
       "action": "Restore",
       "title": "Restore {{name}}?",
-      "description": "The files of the server are replaced with the backup from {{date}}. Everything that changed since then is lost.",
+      "description": "Replaces the server files with the backup from {{date}}.",
       "willStop": "The server is running and will be stopped first.",
-      "understood": "I understand that the current files of this server will be replaced.",
+      "understood": "I understand the current files will be replaced.",
       "startAfter": "Start the server when the restore is done",
-      "safetyCopy": "The current files are kept until the restore has worked, so there must be enough disk space for both. If anything goes wrong, they stay untouched.",
+      "safetyCopy": "Needs disk space for a temporary copy.",
       "confirmRequired": "Please confirm that the current files will be replaced.",
       "submit": "Restore",
       "done": "The backup was restored.",
@@ -797,30 +753,22 @@
     "delete": {
       "action": "Delete",
       "title": "Delete backup?",
-      "description": "The backup of {{name}} from {{date}} is deleted permanently."
+      "description": "Deletes the backup of {{name}} from {{date}} permanently."
     },
     "schedule": {
       "title": "Automatic backups"
     },
     "dir": {
       "title": "Backup location",
-      "description": "Where craftd stores backups. Each server gets its own folder. Backups are never visible in the file manager.",
       "label": "Directory",
-      "hint": "An absolute path inside the craftd container, outside the servers' data. Mount it from a bigger disk if needed. Existing backups stay where they are.",
       "save": "Save location",
-      "reset": "Use the default",
-      "source": {
-        "setting": "Set here. Without it, {{dir}} would be used.",
-        "env": "Set with CRAFTD_BACKUP_DIR. A location saved here takes precedence.",
-        "default": "Default location (CRAFTD_DATA_DIR/backups). Set CRAFTD_BACKUP_DIR or save another location here."
-      }
+      "reset": "Use the default"
     }
   },
   "schedules": {
     "back": "Back to servers",
     "title": "Schedules",
     "pageTitle": "Schedules of {{name}}",
-    "description": "Schedules run while craftd is running. Runs missed while craftd was stopped are not made up.",
     "empty": "No schedules yet.",
     "paused": "Paused",
     "pause": "Pause schedule",
@@ -828,9 +776,6 @@
     "edit": "Edit schedule",
     "next": "Next run: {{date}}",
     "last": "Last run: {{date}}",
-    "timezoneIs": "Time zone: {{zone}}",
-    "announcing": "Announces the restart in chat (10 min, 1 min, 10 s before).",
-    "notAnnouncing": "No announcement in chat.",
     "kinds": {
       "backup": "Backup",
       "restart": "Restart",
@@ -863,11 +808,6 @@
       "interval_other": "Every {{count}} hours",
       "cron": "Cron: {{expr}}"
     },
-    "minSpacing": {
-      "backup": "10 minutes",
-      "restart": "30 minutes",
-      "command": "1 minute"
-    },
     "defaults": {
       "tenMin": "Server restarts in 10 minutes",
       "oneMin": "Server restarts in 1 minute",
@@ -876,27 +816,18 @@
     "dialog": {
       "createTitle": "New schedule: {{kind}}",
       "editTitle": "Edit schedule: {{kind}}",
-      "description": {
-        "backup": "Back up this server regularly. Sleeping servers are backed up without waking them.",
-        "restart": "Restart this server regularly. Sleeping or stopped servers are not restarted.",
-        "command": "Send a console command to the running server regularly."
-      },
       "save": "Save",
       "command": "Command",
-      "commandHint": "Without the leading slash, for example: say Hello! Sleeping or stopped servers are skipped.",
       "frequency": "Frequency",
       "weekday": "Day",
       "time": "Time",
       "everyHours": "Every … hours",
       "keep": "Keep the last",
-      "keepHint": "Older automatic backups are deleted after each new one. Manual backups are never deleted automatically.",
       "cron": "Cron expression",
-      "cronHint": "Five fields: minute hour day-of-month month day-of-week, for example 0 4 * * 1. Runs must be at least {{kind}} apart.",
+      "cronHint": "minute hour day month weekday",
       "timezone": "Time zone",
-      "timezoneHint": "IANA name such as Europe/Berlin. Daylight saving time is handled for you.",
       "announcements": "Announcements",
       "announce": "Announce the restart in chat",
-      "announceHint": "Sent to all players 10 minutes, 1 minute and 10 seconds before the restart. Leave a text empty to use the default.",
       "msgTenMin": "10 minutes before",
       "msgOneMin": "1 minute before",
       "msgTenSec": "10 seconds before",
@@ -913,7 +844,7 @@
     },
     "delete": {
       "title": "Delete schedule?",
-      "description": "The schedule and its run history are removed. This cannot be undone.",
+      "description": "The schedule and its history are removed.",
       "action": "Delete schedule"
     },
     "history": {
@@ -940,11 +871,9 @@
     },
     "crash": {
       "title": "Crash handling",
-      "description": "Restart the server automatically when it stops unexpectedly. Servers you stop yourself stay stopped.",
       "enabled": "Restart automatically after a crash",
       "attempts": "Restart attempts",
       "window": "Within (minutes)",
-      "hint": "If the server crashes more often than this, craftd gives up and shows it as crashed until you start it again.",
       "crashed": "This server crashed and is not restarted automatically any more. Start it manually.",
       "save": "Save",
       "saved": "Crash handling saved.",
@@ -954,22 +883,21 @@
   "mods": {
     "back": "Back to servers",
     "title": "Mods and plugins: {{name}}",
-    "unsupported": "Vanilla servers cannot load mods or plugins. Create a Paper server for plugins, or a Fabric, Forge or NeoForge server for mods.",
+    "unsupported": "Vanilla servers cannot load mods or plugins.",
     "modpack": {
       "placeholder": "Search modpacks",
       "search": "Modpack search text",
       "version": "Version of {{title}}",
       "noVersions": "This modpack has no version that craftd can run."
     },
-    "done": "{{title}} {{version}} is ready. Restart the server to load it.",
-    "dependencies": "Required dependencies (install them separately):",
+    "done": "{{title}} {{version}} installed. Restart to load it.",
+    "dependencies": "Required dependencies:",
     "dependencyInstalled": "{{title}} (installed)",
     "installed": {
       "title": {
         "mods": "Installed mods",
         "plugins": "Installed plugins"
       },
-      "description": "Files in the {{folder}} folder that were installed through craftd.",
       "empty": "Nothing installed through craftd yet."
     },
     "checkUpdates": "Check for updates",
@@ -980,16 +908,14 @@
     "update": "Update",
     "install": "Install",
     "installedBadge": "Installed",
-    "restartHint": "Restart the server for changes to take effect.",
     "remove": {
       "label": "Remove {{title}}",
       "title": "Remove {{title}}?",
-      "description": "The file {{file}} is deleted from the server. The server's data of this mod stays.",
+      "description": "{{file}} is deleted from the server.",
       "action": "Remove"
     },
     "search": {
       "title": "Find on Modrinth",
-      "description": "Only projects for {{loader}} and Minecraft {{version}} are shown.",
       "placeholder": "Search mods and plugins",
       "label": "Search text",
       "submit": "Search",
@@ -999,7 +925,6 @@
       "previous": "Previous",
       "next": "Next",
       "page": "Page {{page}} of {{pages}}"
-    },
-    "attribution": "Mods and plugins come from Modrinth. Every download is checked against its SHA-512 checksum."
+    }
   }
 }

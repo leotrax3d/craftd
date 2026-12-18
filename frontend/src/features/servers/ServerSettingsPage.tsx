@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, Lock, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, Info, Lock, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
@@ -8,11 +8,12 @@ import type { FieldView } from '@/api/types/FieldView'
 import type { PropertiesView } from '@/api/types/PropertiesView'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { errorMessage } from '@/features/auth/errors'
 import { useServers, useServersLive } from './api'
 import { StatusBadge } from './StatusBadge'
@@ -114,7 +115,6 @@ function SettingsForm(props: {
       <Card>
         <CardHeader>
           <CardTitle>{t('serverSettings.known.title')}</CardTitle>
-          <CardDescription>{t('serverSettings.known.description')}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5 md:grid-cols-2">
           {view.fields.map((f) => (
@@ -131,7 +131,6 @@ function SettingsForm(props: {
       <Card>
         <CardHeader>
           <CardTitle>{t('serverSettings.extra.title')}</CardTitle>
-          <CardDescription>{t('serverSettings.extra.description')}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
           {extra.length === 0 && <p className="text-sm text-muted-foreground">{t('serverSettings.extra.empty')}</p>}
@@ -193,7 +192,6 @@ function SettingsForm(props: {
             <Lock className="size-4" />
             {t('serverSettings.managed.title')}
           </CardTitle>
-          <CardDescription>{t('serverSettings.managed.description')}</CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="flex flex-wrap gap-2">
@@ -223,7 +221,13 @@ function Field(props: { field: FieldView; value: string; onChange: (value: strin
   const problem = validateField(field, value)
   const inputId = `prop-${field.key}`
   const label = t(`serverSettings.fields.${field.key}.label`, { defaultValue: field.key })
-  const description = t(`serverSettings.fields.${field.key}.description`, { defaultValue: '' })
+  const description = [
+    t(`serverSettings.fields.${field.key}.description`, { defaultValue: '' }),
+    kind.type === 'int' ? t('serverSettings.range', { min: kind.min, max: kind.max }) : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  const info = description ? <InfoTip text={description} /> : null
 
   let control
   switch (kind.type) {
@@ -236,6 +240,7 @@ function Field(props: { field: FieldView; value: string; onChange: (value: strin
             onCheckedChange={(c) => props.onChange(c ? 'true' : 'false')}
           />
           <Label htmlFor={inputId}>{label}</Label>
+          {info}
         </div>
       )
       break
@@ -243,7 +248,10 @@ function Field(props: { field: FieldView; value: string; onChange: (value: strin
       const items = Object.fromEntries(kind.options.map((o) => [o, t(`serverSettings.options.${o}`, { defaultValue: o })]))
       control = (
         <>
-          <Label htmlFor={inputId}>{label}</Label>
+          <div className="flex items-center gap-1.5">
+            <Label htmlFor={inputId}>{label}</Label>
+            {info}
+          </div>
           <Select items={items} value={value} onValueChange={(v) => v && props.onChange(v)}>
             <SelectTrigger id={inputId} className="w-full">
               <SelectValue />
@@ -263,7 +271,10 @@ function Field(props: { field: FieldView; value: string; onChange: (value: strin
     case 'int':
       control = (
         <>
-          <Label htmlFor={inputId}>{label}</Label>
+          <div className="flex items-center gap-1.5">
+            <Label htmlFor={inputId}>{label}</Label>
+            {info}
+          </div>
           <Input
             id={inputId}
             inputMode="numeric"
@@ -303,15 +314,27 @@ function Field(props: { field: FieldView; value: string; onChange: (value: strin
   return (
     <div className="flex flex-col gap-1.5">
       {control}
-      {description && <p className="text-xs text-muted-foreground">{description}</p>}
-      {kind.type === 'int' && (
-        <p className="text-xs text-muted-foreground">{t('serverSettings.range', { min: kind.min, max: kind.max })}</p>
-      )}
       {problem && (
         <p className="text-sm text-destructive" role="alert">
           {t(`serverSettings.problem.${problem}`)}
         </p>
       )}
     </div>
+  )
+}
+
+/** Field description, shown on hover or focus. */
+function InfoTip(props: { text: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        type="button"
+        aria-label={props.text}
+        className="text-muted-foreground hover:text-foreground"
+      >
+        <Info className="size-3.5" />
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">{props.text}</TooltipContent>
+    </Tooltip>
   )
 }

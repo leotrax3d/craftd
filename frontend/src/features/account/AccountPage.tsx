@@ -9,12 +9,10 @@ import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { useMe } from '@/features/auth/api'
 import { Field } from '@/features/auth/AuthCard'
 import { errorMessage } from '@/features/auth/errors'
 import {
@@ -35,7 +33,6 @@ type DialogState =
 /** Security settings of the logged-in user. */
 export default function AccountPage() {
   const { t } = useTranslation()
-  const { data: me } = useMe()
   const status = useTotpStatus()
   const [setup, setSetup] = useState<TotpSetup>()
   const [dialog, setDialog] = useState<DialogState>(null)
@@ -46,9 +43,6 @@ export default function AccountPage() {
     <div className="flex max-w-2xl flex-col gap-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{t('pages.account.title')}</h1>
-        <p className="text-muted-foreground">
-          {t('pages.account.description', { username: me?.username ?? '' })}
-        </p>
       </div>
 
       <Card>
@@ -61,7 +55,6 @@ export default function AccountPage() {
               </Badge>
             )}
           </CardTitle>
-          <CardDescription>{t('account.totp.description')}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {status.isPending && <p className="text-muted-foreground">{t('auth.loading')}</p>}
@@ -132,7 +125,6 @@ function StartDialog(props: { onClose: () => void; onStarted: (setup: TotpSetup)
   return (
     <FormDialog
       title={t('account.totp.enableTitle')}
-      description={t('account.totp.passwordPrompt')}
       submitLabel={t('account.totp.continue')}
       pending={start.isPending}
       error={start.isError ? errorMessage(t, start.error) : undefined}
@@ -204,7 +196,6 @@ function EnrollPanel(props: {
         value={code}
         onChange={setCode}
         autoComplete="one-time-code"
-        hint={t('account.totp.confirmHint')}
       />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={enable.isPending}>
@@ -243,7 +234,6 @@ function ConfirmFields(props: {
         value={props.code}
         onChange={props.setCode}
         autoComplete="one-time-code"
-        hint={t('auth.totp.hint')}
       />
     </>
   )
