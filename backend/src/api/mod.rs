@@ -206,6 +206,10 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
             put(schedules::put_crash_policy),
         )
         .route(
+            "/api/v1/servers/{id}/autostart",
+            put(schedules::put_autostart),
+        )
+        .route(
             "/api/v1/servers/{id}/mods",
             get(mods::list).post(mods::install),
         )

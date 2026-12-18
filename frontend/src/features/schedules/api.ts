@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/api/client'
+import type { AutostartRequest } from '@/api/types/AutostartRequest'
 import type { CrashRequest } from '@/api/types/CrashRequest'
 import type { CrashSettings } from '@/api/types/CrashSettings'
 import type { ScheduleRequest } from '@/api/types/ScheduleRequest'
@@ -50,6 +51,15 @@ export function useDeleteSchedule(serverId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => apiFetch<void>(`${base(serverId)}/schedules/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: serverKey(serverId) }),
+  })
+}
+
+export function useSaveAutostart(serverId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (request: AutostartRequest) =>
+      apiFetch<AutostartRequest>(`${base(serverId)}/autostart`, { method: 'PUT', body: request }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: serverKey(serverId) }),
   })
 }

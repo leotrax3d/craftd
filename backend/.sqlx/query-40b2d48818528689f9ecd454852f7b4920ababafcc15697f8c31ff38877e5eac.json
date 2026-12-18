@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT autostart AS \"autostart: bool\" FROM servers WHERE id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "autostart: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "servers",
+            "name": "autostart"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "40b2d48818528689f9ecd454852f7b4920ababafcc15697f8c31ff38877e5eac"
+}

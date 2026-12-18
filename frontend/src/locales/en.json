@@ -181,6 +181,8 @@
       "server_crash_policy": "Changed crash handling",
       "server_crash_restart": "Restarted after a crash",
       "server_crashed": "Server crashed",
+      "server_autostart": "Started automatically",
+      "server_autostart_set": "Changed automatic start",
       "server_mod_install": "Mod or plugin installed",
       "server_mod_automatic": "Changed automatic mod updates",
       "server_mod_update": "Mod or plugin updated",
@@ -927,6 +929,7 @@
       "internal": "Internal error. Please check the craftd logs.",
       "unknown": "The run did not finish as expected."
     },
+    "autostart": "Start automatically",
     "crash": {
       "title": "Crash handling",
       "enabled": "Restart automatically after a crash",

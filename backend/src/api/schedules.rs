@@ -159,6 +159,8 @@ pub struct ServerSchedules {
     /// The kinds the current user may create and change.
     pub manageable: Vec<ScheduleKind>,
     pub crash: CrashSettings,
+    /// Start the server again after craftd or the host restarted.
+    pub autostart: bool,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -185,6 +187,12 @@ pub struct ScheduleRequest {
     #[serde(default)]
     #[ts(optional)]
     pub messages: Option<AnnounceTexts>,
+}
+
+#[derive(Debug, Deserialize, Serialize, TS)]
+#[ts(export)]
+pub struct AutostartRequest {
+    pub enabled: bool,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -381,6 +389,7 @@ pub async fn list(
             crashed: rec.crashed_at.is_some(),
             can_edit: perms.contains(Permission::Settings),
         },
+        autostart: db::autostart::autostart(&state.db, id).await?,
     }))
 }
 
@@ -559,6 +568,29 @@ pub async fn put_crash_policy(
         crashed: rec.crashed_at.is_some(),
         can_edit: true,
     }))
+}
+
+/// `PUT /api/v1/servers/{id}/autostart` (Settings)
+pub async fn put_autostart(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ClientIp(ip): ClientIp,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiJson(req): ApiJson<AutostartRequest>,
+) -> Result<Json<AutostartRequest>, ApiError> {
+    require_server_permission(&state.db, &user, id, Permission::Settings).await?;
+    let rec = find(&state, id).await?;
+    db::autostart::set_autostart(&state.db, id, req.enabled, db::now()).await?;
+    record(
+        &state,
+        &user,
+        ip,
+        Action::ServerAutostartSet,
+        (id, &rec.name),
+        if req.enabled { "on" } else { "off" }.to_string(),
+    )
+    .await?;
+    Ok(Json(req))
 }
 
 #[cfg(test)]

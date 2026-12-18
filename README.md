@@ -41,7 +41,7 @@ stay out of the way on anything from a Raspberry Pi to a small hosting box.
 
 **Backups and schedules**
 - Manual and scheduled `.tar.zst` backups with retention and one-click restore ([docs](docs/backups.md))
-- Per-server schedules for restarts, backups and RCON commands, with in-game announcements before restarts and automatic restarts after crashes ([docs](docs/scheduling.md))
+- Per-server schedules for restarts, backups and RCON commands, with in-game announcements before restarts and automatic restarts after crashes, and automatic start after a restart ([docs](docs/scheduling.md))
 
 **Statistics**
 - Per-server charts for players, TPS, CPU, memory, network and disk, with uptime, playtime per player and an activity heatmap ([docs](docs/statistics.md))

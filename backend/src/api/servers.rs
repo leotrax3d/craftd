@@ -567,19 +567,23 @@ async fn lifecycle(
             state.docker.start(&managed).await?;
             // Starting a crashed server again clears the mark.
             db::servers::set_crashed(&state.db, id, None).await?;
+            db::autostart::set_desired_running(&state.db, id, true).await?;
             Action::ServerStart
         }
         Lifecycle::Stop => {
             state.docker.stop(&managed).await?;
+            db::autostart::set_desired_running(&state.db, id, false).await?;
             Action::ServerStop
         }
         Lifecycle::Restart => {
             state.docker.restart(&managed).await?;
             db::servers::set_crashed(&state.db, id, None).await?;
+            db::autostart::set_desired_running(&state.db, id, true).await?;
             Action::ServerRestart
         }
         Lifecycle::Kill => {
             state.docker.kill(&managed).await?;
+            db::autostart::set_desired_running(&state.db, id, false).await?;
             Action::ServerKill
         }
     };

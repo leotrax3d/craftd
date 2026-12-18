@@ -64,6 +64,10 @@ pub enum Action {
     ServerCrashRestart,
     /// craftd gave up restarting a crashed server (no actor).
     ServerCrashed,
+    /// craftd started a server that was running before a restart (no actor).
+    ServerAutostart,
+    /// The "start automatically" setting was changed.
+    ServerAutostartSet,
     BackupSettingsUpdate,
     ServerModInstall,
     ServerModUpdate,
@@ -118,6 +122,8 @@ impl Action {
             Self::ServerCrashPolicy => "server.crash_policy",
             Self::ServerCrashRestart => "server.crash_restart",
             Self::ServerCrashed => "server.crashed",
+            Self::ServerAutostart => "server.autostart",
+            Self::ServerAutostartSet => "server.autostart_set",
             Self::BackupSettingsUpdate => "backup.settings_update",
             Self::ServerModInstall => "server.mod_install",
             Self::ServerModUpdate => "server.mod_update",

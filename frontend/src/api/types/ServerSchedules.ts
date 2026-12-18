@@ -7,4 +7,8 @@ export type ServerSchedules = { schedules: Array<ScheduleView>,
 /**
  * The kinds the current user may create and change.
  */
-manageable: Array<ScheduleKind>, crash: CrashSettings, };
+manageable: Array<ScheduleKind>, crash: CrashSettings, 
+/**
+ * Start the server again after craftd or the host restarted.
+ */
+autostart: boolean, };

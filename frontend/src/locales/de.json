@@ -181,6 +181,8 @@
       "server_crash_policy": "Absturzbehandlung geändert",
       "server_crash_restart": "Nach Absturz neu gestartet",
       "server_crashed": "Server abgestürzt",
+      "server_autostart": "Automatisch gestartet",
+      "server_autostart_set": "Autostart geändert",
       "server_mod_install": "Mod oder Plugin installiert",
       "server_mod_automatic": "Automatische Mod-Updates geändert",
       "server_mod_update": "Mod oder Plugin aktualisiert",
@@ -927,6 +929,7 @@
       "internal": "Interner Fehler. Bitte prüfe die craftd-Logs.",
       "unknown": "Der Lauf ist nicht wie erwartet beendet worden."
     },
+    "autostart": "Automatisch starten",
     "crash": {
       "title": "Absturzbehandlung",
       "enabled": "Nach einem Absturz automatisch neu starten",

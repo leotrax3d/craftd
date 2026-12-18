@@ -13,6 +13,7 @@ use axum::{
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
+mod autostart;
 mod backups;
 mod console;
 mod files;
