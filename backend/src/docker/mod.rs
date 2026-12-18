@@ -22,6 +22,7 @@ pub mod fake;
 use std::{collections::HashMap, net::IpAddr, path::PathBuf};
 
 use async_trait::async_trait;
+use futures_util::stream::BoxStream;
 use serde::Serialize;
 use ts_rs::TS;
 use uuid::Uuid;
@@ -222,6 +223,10 @@ pub async fn guard(
     })
 }
 
+/// Chunks of container output (usually one line each, possibly several or a
+/// partial one). The stream ends when the container stops.
+pub type LogStream = BoxStream<'static, Result<String, DockerError>>;
+
 /// The minimal Docker interface craftd needs. Implemented by
 /// [`BollardDocker`] and by a fake for tests.
 #[async_trait]
@@ -241,6 +246,10 @@ pub trait DockerApi: Send + Sync {
     async fn kill(&self, c: &Managed) -> Result<(), DockerError>;
     /// One resource usage sample (a single request, no streaming).
     async fn stats(&self, c: &Managed) -> Result<ContainerStats, DockerError>;
+    /// The last `tail` lines of output, then new output as it appears.
+    /// Reading logs does not touch the Minecraft process, so it never wakes
+    /// a server that autopause suspended.
+    fn logs(&self, c: &Managed, tail: usize) -> LogStream;
     /// Removes the container (forcefully if it is still running). Bind
     /// mounted server data is not touched.
     async fn remove(&self, c: &Managed) -> Result<(), DockerError>;

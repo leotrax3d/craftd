@@ -139,7 +139,8 @@
       "server_kill": "Killed server",
       "server_delete": "Deleted server",
       "server_permission_set": "Changed server access",
-      "server_permission_revoke": "Revoked server access"
+      "server_permission_revoke": "Revoked server access",
+      "server_console_command": "Sent console command"
     }
   },
   "errors": {
@@ -307,6 +308,49 @@
         "backups": "Backups",
         "settings": "Settings"
       }
+    },
+    "console": "Console"
+  },
+  "console": {
+    "title": "Console: {{name}}",
+    "back": "Back to servers",
+    "logLabel": "Server console output",
+    "state": {
+      "connecting": "Connecting…",
+      "open": "Connected",
+      "reconnecting": "Reconnecting…",
+      "ended": "Disconnected"
+    },
+    "readOnly": "You can read the console but not send commands. Ask an administrator for console access.",
+    "placeholder": "Type a command and press Enter",
+    "inputLabel": "Server command",
+    "send": "Send",
+    "scrollToBottom": "Jump to latest",
+    "reconnect": "Reconnect",
+    "truncated": "[output truncated]",
+    "sleepingHint": "The server is sleeping. Sending a command wakes it up, which can take a few seconds.",
+    "notices": {
+      "waking": "Waking the sleeping server…"
+    },
+    "ended": {
+      "stopped": "The server stopped. The console reconnects automatically when it starts again.",
+      "missing": "The server's container does not exist.",
+      "revoked": "You no longer have access to this server.",
+      "failed": "Could not connect to the console."
+    },
+    "errors": {
+      "forbidden": "You may not send commands to this server.",
+      "invalid_message": "The message was not understood.",
+      "invalid_command": "Invalid command: it must not be empty, longer than 1000 bytes or contain control characters.",
+      "rate_limited": "Too many commands. Wait a moment.",
+      "busy": "The previous command is still running.",
+      "not_running": "The server is not running.",
+      "wake_failed": "The sleeping server did not wake up in time.",
+      "rcon_unavailable": "RCON is not reachable. The server may still be starting.",
+      "rcon_auth_failed": "RCON login failed.",
+      "timeout": "The server did not answer in time.",
+      "unavailable": "The command could not be processed.",
+      "notConnected": "Not connected."
     }
   }
 }

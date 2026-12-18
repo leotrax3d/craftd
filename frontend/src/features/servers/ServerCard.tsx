@@ -9,10 +9,12 @@ import {
   ShieldCheck,
   Skull,
   Square,
+  Terminal,
   Trash2,
   Users,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import type { Server } from '@/api/types/Server'
 import type { ServerLive } from '@/api/types/ServerLive'
 import type { ServerStatus } from '@/api/types/ServerStatus'
@@ -53,6 +55,9 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
   const run = (a: ServerAction, onSuccess?: () => void) =>
     action.mutate({ id: server.id, action: a }, { onSuccess })
 
+  const showControls = canControl && (status === 'stopped' || isRunning)
+  // Logs of a stopped server stay readable; there is nothing without a container.
+  const showConsole = !['creating', 'failed', 'missing', 'unknown'].includes(status)
   const showKill = canControl && isRunning
   const showMenu = showKill || server.can_delete || isAdmin
 
@@ -150,33 +155,40 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
         )}
       </CardContent>
 
-      {canControl && (status === 'stopped' || isRunning) && (
+      {(showControls || showConsole) && (
         <CardFooter className="gap-2">
-          {status === 'stopped' ? (
-            <ActionButton
-              label={t('servers.start')}
-              icon={Play}
-              loading={pending === 'start'}
-              disabled={action.isPending}
-              onClick={() => run('start')}
-            />
-          ) : (
-            <>
+          {showControls &&
+            (status === 'stopped' ? (
               <ActionButton
-                label={t('servers.stop')}
-                icon={Square}
-                loading={pending === 'stop'}
+                label={t('servers.start')}
+                icon={Play}
+                loading={pending === 'start'}
                 disabled={action.isPending}
-                onClick={() => run('stop')}
+                onClick={() => run('start')}
               />
-              <ActionButton
-                label={t('servers.restart')}
-                icon={RotateCw}
-                loading={pending === 'restart'}
-                disabled={action.isPending}
-                onClick={() => run('restart')}
-              />
-            </>
+            ) : (
+              <>
+                <ActionButton
+                  label={t('servers.stop')}
+                  icon={Square}
+                  loading={pending === 'stop'}
+                  disabled={action.isPending}
+                  onClick={() => run('stop')}
+                />
+                <ActionButton
+                  label={t('servers.restart')}
+                  icon={RotateCw}
+                  loading={pending === 'restart'}
+                  disabled={action.isPending}
+                  onClick={() => run('restart')}
+                />
+              </>
+            ))}
+          {showConsole && (
+            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/console`} />}>
+              <Terminal />
+              {t('servers.console')}
+            </Button>
           )}
         </CardFooter>
       )}

@@ -2,7 +2,7 @@
 
 use axum::{
     extract::{Request, State},
-    http::{header, Method, StatusCode},
+    http::{header, HeaderMap, Method, StatusCode},
     middleware::Next,
     response::Response,
 };
@@ -39,12 +39,28 @@ pub async fn check_origin(
     if matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
         return Ok(next.run(req).await);
     }
-    let headers = req.headers();
+    let allowed = origin_allowed(&state, req.headers());
+    if allowed {
+        Ok(next.run(req).await)
+    } else {
+        Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "origin_mismatch",
+            "request origin not allowed",
+        ))
+    }
+}
+
+/// Whether the `Origin` header matches the panel's own origin: the configured
+/// `CRAFTD_PUBLIC_URL`, or else the `Host` header. A missing `Origin` is
+/// rejected. Also used for WebSocket upgrades, which are `GET` requests that
+/// browsers do not restrict by CORS or the same-origin policy.
+pub fn origin_allowed(state: &SharedState, headers: &HeaderMap) -> bool {
     let origin = headers
         .get(header::ORIGIN)
         .and_then(|v| v.to_str().ok())
         .map(str::to_ascii_lowercase);
-    let allowed = match (&origin, &state.public_origin) {
+    match (&origin, &state.public_origin) {
         (Some(origin), Some(expected)) => origin == expected,
         (Some(origin), None) => {
             let host = headers
@@ -57,14 +73,5 @@ pub async fn check_origin(
             matches!((origin_host, host), (Some(o), Some(h)) if o == h)
         }
         (None, _) => false,
-    };
-    if allowed {
-        Ok(next.run(req).await)
-    } else {
-        Err(ApiError::new(
-            StatusCode::FORBIDDEN,
-            "origin_mismatch",
-            "request origin not allowed",
-        ))
     }
 }

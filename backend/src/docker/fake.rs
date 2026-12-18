@@ -8,12 +8,13 @@ use std::{
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tokio::sync::Notify;
+use futures_util::{stream, StreamExt};
+use tokio::sync::{broadcast, Notify};
 use uuid::Uuid;
 
 use super::{
     ContainerInfo, ContainerSpec, ContainerState, ContainerStats, DockerApi, DockerError, Health,
-    Managed, LABEL_MANAGED, LABEL_SERVER_ID,
+    LogStream, Managed, LABEL_MANAGED, LABEL_SERVER_ID,
 };
 
 #[derive(Default)]
@@ -35,6 +36,9 @@ struct Inner {
     pull_gate: Option<Arc<Notify>>,
     /// `ensure_image` fails while this is set.
     fail_pulls: bool,
+    /// Log lines per container, and the senders feeding followers.
+    log_lines: HashMap<String, Vec<String>>,
+    log_senders: HashMap<String, broadcast::Sender<String>>,
 }
 
 impl FakeDocker {
@@ -88,6 +92,24 @@ impl FakeDocker {
 
     pub fn fail_pulls(&self) {
         self.lock().fail_pulls = true;
+    }
+
+    /// Appends a log line, delivered to everyone following the logs.
+    pub fn append_log(&self, id: &str, line: &str) {
+        let mut inner = self.lock();
+        inner
+            .log_lines
+            .entry(id.to_string())
+            .or_default()
+            .push(line.to_string());
+        if let Some(tx) = inner.log_senders.get(id) {
+            let _ = tx.send(line.to_string());
+        }
+    }
+
+    /// Ends all log streams of the container, like a container stop does.
+    pub fn close_logs(&self, id: &str) {
+        self.lock().log_senders.remove(id);
     }
 
     pub fn calls(&self) -> Vec<String> {
@@ -169,6 +191,39 @@ impl DockerApi for FakeDocker {
             .get(c.id())
             .copied()
             .ok_or_else(|| DockerError::Other("no stats".to_string()))
+    }
+
+    fn logs(&self, c: &Managed, tail: usize) -> LogStream {
+        let mut inner = self.lock();
+        inner.calls.push(format!("logs {}", c.id()));
+        let lines = inner.log_lines.get(c.id()).cloned().unwrap_or_default();
+        let history: Vec<_> = lines[lines.len().saturating_sub(tail)..]
+            .iter()
+            .cloned()
+            .map(Ok)
+            .collect();
+        let running = inner
+            .containers
+            .get(c.id())
+            .is_some_and(|i| i.state == ContainerState::Running);
+        let rx = running.then(|| {
+            inner
+                .log_senders
+                .entry(c.id().to_string())
+                .or_insert_with(|| broadcast::channel(256).0)
+                .subscribe()
+        });
+        let live = stream::unfold(rx, |rx| async move {
+            let mut rx = rx?;
+            loop {
+                match rx.recv().await {
+                    Ok(line) => return Some((Ok(line), Some(rx))),
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Closed) => return None,
+                }
+            }
+        });
+        stream::iter(history).chain(live).boxed()
     }
 
     async fn remove(&self, c: &Managed) -> Result<(), DockerError> {

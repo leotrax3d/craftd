@@ -3,6 +3,7 @@
 mod account;
 mod audit;
 mod auth;
+mod console;
 mod minecraft;
 mod server_permissions;
 mod servers;
@@ -107,6 +108,8 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route("/api/v1/servers/{id}/stop", post(servers::stop))
         .route("/api/v1/servers/{id}/restart", post(servers::restart))
         .route("/api/v1/servers/{id}/kill", post(servers::kill))
+        // WebSocket: the handler checks Origin, then View/Console permissions.
+        .route("/api/v1/ws/servers/{id}/console", get(console::connect))
         .route("/api/v1/minecraft/versions", get(minecraft::versions))
         .route_layer(from_fn(require_auth));
 

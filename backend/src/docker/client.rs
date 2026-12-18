@@ -10,8 +10,8 @@ use bollard::{
         HostConfigLogConfig, PortBinding, RestartPolicy, RestartPolicyNameEnum,
     },
     query_parameters::{
-        CreateContainerOptions, CreateImageOptions, KillContainerOptions, RemoveContainerOptions,
-        RestartContainerOptions, StatsOptionsBuilder, StopContainerOptions,
+        CreateContainerOptions, CreateImageOptions, KillContainerOptions, LogsOptionsBuilder,
+        RemoveContainerOptions, RestartContainerOptions, StatsOptionsBuilder, StopContainerOptions,
     },
     Docker,
 };
@@ -19,7 +19,7 @@ use futures_util::StreamExt;
 
 use super::{
     ContainerInfo, ContainerSpec, ContainerState, ContainerStats, DockerApi, DockerError, Health,
-    Managed, MINECRAFT_PORT, STOP_TIMEOUT_SECS,
+    LogStream, Managed, MINECRAFT_PORT, STOP_TIMEOUT_SECS,
 };
 
 /// Docker client. Connects lazily, using `DOCKER_HOST` or the local socket.
@@ -287,6 +287,23 @@ impl DockerApi for BollardDocker {
             memory_used_bytes: usage.saturating_sub(cache),
             memory_limit_bytes: memory.limit.unwrap_or_default(),
         })
+    }
+
+    fn logs(&self, c: &Managed, tail: usize) -> LogStream {
+        let options = LogsOptionsBuilder::new()
+            .follow(true)
+            .stdout(true)
+            .stderr(true)
+            .tail(&tail.to_string())
+            .build();
+        self.docker
+            .logs(c.id(), Some(options))
+            .map(|chunk| {
+                chunk
+                    .map(|out| String::from_utf8_lossy(&out.into_bytes()).into_owned())
+                    .map_err(map_err)
+            })
+            .boxed()
     }
 
     async fn remove(&self, c: &Managed) -> Result<(), DockerError> {

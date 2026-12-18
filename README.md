@@ -60,6 +60,33 @@ Container defaults:
   pull and container setup run in the background (a failure shows as
   `failed`, and the server can be deleted).
 
+### Live console
+
+`/servers/<id>/console` shows the container log (last 300 lines, then live)
+and a command input. It uses the WebSocket
+`GET /api/v1/ws/servers/<id>/console`.
+
+- Reading needs the `view` permission, sending commands needs `console`
+  (viewers are always read-only). Both are re-checked while connected, so
+  revoking access also ends open consoles.
+- The WebSocket upgrade needs the session cookie and an `Origin` header that
+  matches the panel (`CRAFTD_PUBLIC_URL`, or else the `Host` header); other
+  origins are refused with 403, as with every other state-changing request.
+- Commands run over RCON (Source RCON protocol, own small client in
+  `backend/src/rcon`) on port 25575 of the container, which craftd reaches by
+  its Docker network address. They must be 1-1000 bytes without control
+  characters, are limited to a burst of 5 plus 2 per second per connection,
+  run one at a time and are written to the audit log (command text only,
+  never the RCON password).
+- **Sleeping servers (autopause):** opening the console never wakes a server,
+  because the log comes from Docker and not from Minecraft. Sending a command
+  does: craftd connects to the Minecraft port like a player would, waits up
+  to 60 s for the server to resume and then runs the command. The server
+  sleeps again after the usual autopause timeout.
+- When the container stops the console says so and reconnects by itself once
+  the server runs again; other connection losses reconnect with exponential
+  backoff.
+
 ### Server status, players and resource use
 
 The server list shows, per server, status, players, CPU and RAM. The UI makes
@@ -139,7 +166,7 @@ server):
   a user signs them out immediately.
 - The audit log records sign-ins (including failed ones), sign-outs, 2FA
   changes, backup code use, user management and server actions (create,
-  start, stop, restart, kill, delete, permission changes) with user, time and client IP (never
+  start, stop, restart, kill, delete, console commands, permission changes) with user, time and client IP (never
   passwords). Entries
   are kept for 365 days.
 

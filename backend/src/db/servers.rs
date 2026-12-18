@@ -229,6 +229,15 @@ pub async fn find(db: &SqlitePool, id: Uuid) -> sqlx::Result<Option<ServerRecord
     .await
 }
 
+/// The server's RCON password. Secret: only for the RCON client, never log
+/// it or send it to a client.
+pub async fn rcon_password(db: &SqlitePool, id: Uuid) -> sqlx::Result<Option<String>> {
+    let id = id.to_string();
+    sqlx::query_scalar!("SELECT rcon_password FROM servers WHERE id = ?1", id)
+        .fetch_optional(db)
+        .await
+}
+
 /// Servers `user_id` might see: all servers if `all`, otherwise the ones
 /// they own or have a grant on. The caller decides visibility with
 /// `auth::permissions::effective`.

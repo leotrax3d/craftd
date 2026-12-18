@@ -172,7 +172,7 @@ async fn sleep_marker_exists(state: &AppState, id: Uuid) -> bool {
 
 /// Addresses to try for the server list ping: the container on its Docker
 /// network first, then the published port on this host.
-fn ping_addrs(c: &Managed, host_port: i64) -> Vec<SocketAddr> {
+pub fn ping_addrs(c: &Managed, host_port: i64) -> Vec<SocketAddr> {
     let mut addrs = Vec::new();
     if let Some(ip) = c.ip() {
         addrs.push(SocketAddr::new(ip, docker::MINECRAFT_PORT));

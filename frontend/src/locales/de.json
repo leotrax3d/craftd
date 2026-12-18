@@ -139,7 +139,8 @@
       "server_kill": "Server hart beendet",
       "server_delete": "Server gelöscht",
       "server_permission_set": "Serverzugriff geändert",
-      "server_permission_revoke": "Serverzugriff entzogen"
+      "server_permission_revoke": "Serverzugriff entzogen",
+      "server_console_command": "Konsolenbefehl gesendet"
     }
   },
   "errors": {
@@ -307,6 +308,49 @@
         "backups": "Backups",
         "settings": "Einstellungen"
       }
+    },
+    "console": "Konsole"
+  },
+  "console": {
+    "title": "Konsole: {{name}}",
+    "back": "Zurück zu den Servern",
+    "logLabel": "Ausgabe der Serverkonsole",
+    "state": {
+      "connecting": "Verbinde…",
+      "open": "Verbunden",
+      "reconnecting": "Verbindung wird neu aufgebaut…",
+      "ended": "Getrennt"
+    },
+    "readOnly": "Du kannst die Konsole lesen, aber keine Befehle senden. Frag einen Administrator nach Konsolenzugriff.",
+    "placeholder": "Befehl eingeben und Enter drücken",
+    "inputLabel": "Serverbefehl",
+    "send": "Senden",
+    "scrollToBottom": "Zu den neuesten Zeilen",
+    "reconnect": "Neu verbinden",
+    "truncated": "[Ausgabe gekürzt]",
+    "sleepingHint": "Der Server schläft. Ein Befehl weckt ihn auf, das kann einige Sekunden dauern.",
+    "notices": {
+      "waking": "Der schlafende Server wird geweckt…"
+    },
+    "ended": {
+      "stopped": "Der Server wurde beendet. Die Konsole verbindet sich automatisch neu, sobald er wieder läuft.",
+      "missing": "Der Container des Servers existiert nicht.",
+      "revoked": "Du hast keinen Zugriff mehr auf diesen Server.",
+      "failed": "Die Konsole konnte nicht verbunden werden."
+    },
+    "errors": {
+      "forbidden": "Du darfst an diesen Server keine Befehle senden.",
+      "invalid_message": "Die Nachricht wurde nicht verstanden.",
+      "invalid_command": "Ungültiger Befehl: Er darf nicht leer, länger als 1000 Bytes sein oder Steuerzeichen enthalten.",
+      "rate_limited": "Zu viele Befehle. Warte einen Moment.",
+      "busy": "Der vorherige Befehl läuft noch.",
+      "not_running": "Der Server läuft nicht.",
+      "wake_failed": "Der schlafende Server ist nicht rechtzeitig aufgewacht.",
+      "rcon_unavailable": "RCON ist nicht erreichbar. Der Server startet möglicherweise noch.",
+      "rcon_auth_failed": "RCON-Anmeldung fehlgeschlagen.",
+      "timeout": "Der Server hat nicht rechtzeitig geantwortet.",
+      "unavailable": "Der Befehl konnte nicht verarbeitet werden.",
+      "notConnected": "Nicht verbunden."
     }
   }
 }

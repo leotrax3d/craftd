@@ -1,0 +1,288 @@
+//! Minimal client for the Source RCON protocol, as spoken by Minecraft.
+//!
+//! # Why our own client
+//!
+//! The protocol is a few dozen lines, and the available crates either pull in
+//! another async runtime or expose no limits (response size, timeouts). This
+//! module keeps both under craftd's control and is generic over the stream,
+//! so it is tested against an in-memory server.
+//!
+//! # Protocol
+//!
+//! Every packet is `length: i32le | id: i32le | type: i32le | body | 0 | 0`,
+//! where `length` counts everything after itself. Types: `3` login, `2` run
+//! command (`2` is also the login reply), `0` command output.
+//!
+//! Minecraft splits output longer than 4096 bytes into several type-0
+//! packets with the same id and does not mark the last one. To know when the
+//! output is complete, [`RconClient::exec`] sends an unknown packet type
+//! right after the command; the server answers it in order (with "Unknown
+//! request") using the id we gave it, so everything before that reply belongs
+//! to the command.
+//!
+//! # Safety
+//!
+//! Outgoing bodies, incoming packets and the collected output are all
+//! bounded, and every exchange has a timeout. The password is never stored in
+//! the client, logged, or included in an error.
+
+use std::{net::SocketAddr, time::Duration};
+
+use tokio::{
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
+    net::TcpStream,
+    time::timeout,
+};
+
+/// Port the itzg image runs RCON on inside the container.
+pub const PORT: u16 = 25575;
+/// Largest body Minecraft accepts from a client.
+pub const MAX_BODY_OUT: usize = 1446;
+/// Largest packet (everything after the length) accepted from the server.
+/// Minecraft sends bodies of at most 4096 bytes.
+pub const MAX_PACKET_IN: usize = 8192;
+/// Output collected from one command; the rest is dropped.
+pub const MAX_OUTPUT: usize = 64 * 1024;
+/// Connect and login timeout.
+pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// Timeout for one command including its complete output.
+pub const EXEC_TIMEOUT: Duration = Duration::from_secs(10);
+/// Longest command in bytes (below [`MAX_BODY_OUT`] with room to spare).
+pub const MAX_COMMAND_BYTES: usize = 1000;
+
+const TYPE_RESPONSE: i32 = 0;
+const TYPE_COMMAND: i32 = 2;
+const TYPE_LOGIN: i32 = 3;
+/// Not defined by the protocol; makes the server answer with a marker.
+const TYPE_SENTINEL: i32 = 100;
+/// Smallest valid length field: id + type + two terminating zeros.
+const MIN_PACKET: usize = 10;
+
+#[derive(Debug, thiserror::Error)]
+pub enum RconError {
+    #[error("i/o error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("timed out")]
+    Timeout,
+    /// The server rejected the password.
+    #[error("authentication failed")]
+    AuthFailed,
+    #[error("protocol error: {0}")]
+    Protocol(&'static str),
+    #[error("command too long")]
+    TooLong,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Packet {
+    pub id: i32,
+    pub kind: i32,
+    pub body: Vec<u8>,
+}
+
+impl Packet {
+    /// Wire format. Fails if the body exceeds [`MAX_BODY_OUT`].
+    pub fn encode(&self) -> Result<Vec<u8>, RconError> {
+        if self.body.len() > MAX_BODY_OUT {
+            return Err(RconError::TooLong);
+        }
+        Ok(self.to_bytes())
+    }
+
+    /// Wire format without the size limit (a server may send larger bodies).
+    fn to_bytes(&self) -> Vec<u8> {
+        // Callers bound the body, so this cannot overflow an i32.
+        let length = (MIN_PACKET + self.body.len()) as i32;
+        let mut out = Vec::with_capacity(4 + MIN_PACKET + self.body.len());
+        out.extend_from_slice(&length.to_le_bytes());
+        out.extend_from_slice(&self.id.to_le_bytes());
+        out.extend_from_slice(&self.kind.to_le_bytes());
+        out.extend_from_slice(&self.body);
+        out.extend_from_slice(&[0, 0]);
+        out
+    }
+
+    /// Parses the part of a packet after the length field.
+    pub fn decode(payload: &[u8]) -> Result<Self, RconError> {
+        if payload.len() < MIN_PACKET {
+            return Err(RconError::Protocol("packet too short"));
+        }
+        let (head, rest) = payload.split_at(8);
+        let (body, end) = rest.split_at(rest.len() - 2);
+        if end != [0, 0] {
+            return Err(RconError::Protocol("missing terminator"));
+        }
+        let int = |b: &[u8]| i32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+        Ok(Self {
+            id: int(&head[..4]),
+            kind: int(&head[4..]),
+            body: body.to_vec(),
+        })
+    }
+}
+
+/// Reads one packet. The length is validated before anything is allocated.
+pub async fn read_packet<R: AsyncRead + Unpin>(r: &mut R) -> Result<Packet, RconError> {
+    let mut len = [0u8; 4];
+    r.read_exact(&mut len).await?;
+    let len = usize::try_from(i32::from_le_bytes(len))
+        .map_err(|_| RconError::Protocol("negative length"))?;
+    if !(MIN_PACKET..=MAX_PACKET_IN).contains(&len) {
+        return Err(RconError::Protocol("bad packet length"));
+    }
+    let mut payload = vec![0u8; len];
+    r.read_exact(&mut payload).await?;
+    Packet::decode(&payload)
+}
+
+/// Output of one command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Output {
+    /// Formatting codes (`§a`) removed.
+    pub text: String,
+    /// More than [`MAX_OUTPUT`] bytes were produced; the rest was dropped.
+    pub truncated: bool,
+}
+
+#[derive(Debug)]
+pub struct RconClient<S> {
+    stream: S,
+    next_id: i32,
+}
+
+impl RconClient<TcpStream> {
+    /// Connects and logs in, all within [`CONNECT_TIMEOUT`].
+    pub async fn connect(addr: SocketAddr, password: &str) -> Result<Self, RconError> {
+        timeout(CONNECT_TIMEOUT, async {
+            let stream = TcpStream::connect(addr).await?;
+            stream.set_nodelay(true)?;
+            Self::login(stream, password).await
+        })
+        .await
+        .map_err(|_| RconError::Timeout)?
+    }
+}
+
+impl<S: AsyncRead + AsyncWrite + Unpin> RconClient<S> {
+    /// Logs in on an established connection.
+    pub async fn login(stream: S, password: &str) -> Result<Self, RconError> {
+        let mut client = Self { stream, next_id: 1 };
+        let id = client.take_id();
+        client.send(id, TYPE_LOGIN, password.as_bytes()).await?;
+        // Some servers send an empty output packet before the reply.
+        loop {
+            let reply = read_packet(&mut client.stream).await?;
+            if reply.kind != TYPE_COMMAND {
+                continue;
+            }
+            return if reply.id == id {
+                Ok(client)
+            } else if reply.id == -1 {
+                Err(RconError::AuthFailed)
+            } else {
+                Err(RconError::Protocol("unexpected login reply"))
+            };
+        }
+    }
+
+    fn take_id(&mut self) -> i32 {
+        let id = self.next_id;
+        // Ids are only compared within one exchange; stay positive.
+        self.next_id = if id >= i32::MAX - 2 { 1 } else { id + 1 };
+        id
+    }
+
+    async fn send(&mut self, id: i32, kind: i32, body: &[u8]) -> Result<(), RconError> {
+        let packet = Packet {
+            id,
+            kind,
+            body: body.to_vec(),
+        };
+        self.stream.write_all(&packet.encode()?).await?;
+        Ok(())
+    }
+
+    /// Runs `command` and collects its complete output within
+    /// [`EXEC_TIMEOUT`]. The caller must validate the command (see
+    /// [`validate_command`]). After an error the connection must not be
+    /// reused.
+    pub async fn exec(&mut self, command: &str) -> Result<Output, RconError> {
+        timeout(EXEC_TIMEOUT, self.exec_inner(command))
+            .await
+            .map_err(|_| RconError::Timeout)?
+    }
+
+    async fn exec_inner(&mut self, command: &str) -> Result<Output, RconError> {
+        let id = self.take_id();
+        let sentinel = self.take_id();
+        self.send(id, TYPE_COMMAND, command.as_bytes()).await?;
+        self.send(sentinel, TYPE_SENTINEL, b"").await?;
+
+        let mut raw: Vec<u8> = Vec::new();
+        let mut truncated = false;
+        loop {
+            let packet = read_packet(&mut self.stream).await?;
+            if packet.id == sentinel {
+                break;
+            }
+            if packet.id != id || packet.kind != TYPE_RESPONSE {
+                continue;
+            }
+            let room = MAX_OUTPUT.saturating_sub(raw.len());
+            if packet.body.len() > room {
+                truncated = true;
+            }
+            raw.extend_from_slice(&packet.body[..packet.body.len().min(room)]);
+        }
+        Ok(Output {
+            text: strip_formatting(&String::from_utf8_lossy(&raw)),
+            truncated,
+        })
+    }
+}
+
+/// Removes Minecraft formatting codes (`§` plus one character).
+pub fn strip_formatting(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        if c == '§' {
+            chars.next();
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum CommandError {
+    #[error("command is empty")]
+    Empty,
+    #[error("command is too long")]
+    TooLong,
+    #[error("command contains control characters")]
+    ControlChars,
+}
+
+/// Checks a command typed by a user and returns it trimmed, without a
+/// leading `/`. Rejects empty commands, anything over [`MAX_COMMAND_BYTES`]
+/// and control characters (newlines would smuggle in a second command in
+/// other contexts and escape sequences mangle logs).
+pub fn validate_command(command: &str) -> Result<&str, CommandError> {
+    if command.chars().any(char::is_control) {
+        return Err(CommandError::ControlChars);
+    }
+    let command = command.trim();
+    let command = command.strip_prefix('/').unwrap_or(command).trim_start();
+    if command.is_empty() {
+        return Err(CommandError::Empty);
+    }
+    if command.len() > MAX_COMMAND_BYTES {
+        return Err(CommandError::TooLong);
+    }
+    Ok(command)
+}
+
+#[cfg(test)]
+mod tests;

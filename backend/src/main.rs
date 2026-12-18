@@ -9,6 +9,7 @@ mod error;
 mod frontend;
 mod live;
 mod minecraft;
+mod rcon;
 mod state;
 
 use std::net::SocketAddr;

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT rcon_password FROM servers WHERE id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "rcon_password",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "servers",
+            "name": "rcon_password"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ba79d3f75c4744a4182995b025701e5c302b737e7b11cd8b92f7afa658073abd"
+}

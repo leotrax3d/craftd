@@ -1,4 +1,6 @@
+import { lazy, Suspense } from 'react'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import AccountPage from '@/features/account/AccountPage'
@@ -13,6 +15,14 @@ import BackupsPage from '@/features/backups/BackupsPage'
 import ServersPage from '@/features/servers/ServersPage'
 import SettingsPage from '@/features/settings/SettingsPage'
 import UsersPage from '@/features/users/UsersPage'
+
+function PageLoading() {
+  const { t } = useTranslation()
+  return <p className="text-muted-foreground">{t('auth.loading')}</p>
+}
+
+/** xterm.js is only loaded when a console is opened. */
+const ConsolePage = lazy(() => import('@/features/console/ConsolePage'))
 
 /** An expired session on any request sends the user back to the login page. */
 function onApiError(error: Error) {
@@ -43,6 +53,14 @@ function App() {
             <Route element={<AppLayout />}>
               <Route index element={<Navigate to="/servers" replace />} />
               <Route path="servers" element={<ServersPage />} />
+              <Route
+                path="servers/:id/console"
+                element={
+                  <Suspense fallback={<PageLoading />}>
+                    <ConsolePage />
+                  </Suspense>
+                }
+              />
               <Route path="backups" element={<BackupsPage />} />
               <Route element={<RequireAdmin />}>
                 <Route path="users" element={<UsersPage />} />
