@@ -1,0 +1,26 @@
+# Mods, plugins and modpacks (Modrinth)
+
+craftd searches and installs from [Modrinth](https://modrinth.com) only (no CurseForge).
+
+## Mods and plugins on a server
+
+Open a server's **Mods** page. Everyone with `view` sees what was installed through craftd; searching, installing, updating and removing need the `settings` permission (the same one that guards `server.properties`; the file manager's `files` permission is not required).
+
+- **Filtering:** results are limited to the server's loader and Minecraft version. Paper shows plugins (`paper`, `spigot`, `bukkit`) and installs into `plugins/`; Fabric, Forge and NeoForge show mods and install into `mods/`. **Vanilla** servers cannot load either, so the page only shows a hint. A server on `LATEST` or `SNAPSHOT` is resolved to the current version from Mojang's manifest.
+- **Install:** the newest compatible release (or beta/alpha if there is no release) is downloaded. Required dependencies are listed after the install but are not installed automatically.
+- **Update:** *Check for updates* looks for newer compatible versions (one Modrinth request per installed project, at most 50, cached for 10 minutes); *Update* downloads the new file and deletes the old one.
+- **Remove:** deletes the file and forgets the project.
+- Restart the server to load changes. Install, update and remove are written to the audit log.
+- Installed projects are tracked in the database (project, version, file name, SHA-512). Files you add by hand are not tracked.
+
+## Safety
+
+- Only `https://api.modrinth.com/v2` is queried; files are only downloaded from `https://cdn.modrinth.com` (no redirects, no other hosts).
+- The download must match the SHA-512 Modrinth lists for the file, otherwise it is discarded. Size limit: 256 MiB.
+- File names must be plain `.jar` names (letters, digits, `. _ - + ( ) [ ]` and spaces). Files are written through craftd's symlink-safe file code: temporary file, verify, rename; an existing file is never overwritten by an install.
+- craftd sends `User-Agent: craftd/<version> (github.com/leotrax3d/craftd)`. Search results are cached for 5 minutes, projects for 1 hour, version lists for 10 minutes. After an HTTP 429 craftd stops calling Modrinth for the time it asked for (default 60 s, at most 5 min); the UI shows a "try again in a minute" error.
+- The only outgoing connections are Mojang (version list, player names) and Modrinth.
+
+## Modpacks at server creation
+
+In **Create server**, tick *Use a Modrinth modpack*, search, and pick a pack version. Only Fabric, Forge and NeoForge packs are offered (administrators only, like server creation). Server software and Minecraft version are taken from the pack. The container is created with the itzg variables `TYPE=MODRINTH`, `MODRINTH_MODPACK=<project id>`, `MODRINTH_VERSION=<version id>` and `VERSION=<Minecraft version>`; the itzg image downloads and installs the pack (and its loader) on first start, so the first start can take a while. See the [itzg documentation](https://docs.itzg.dev/types-and-platforms/mod-platforms/modrinth-modpacks/).

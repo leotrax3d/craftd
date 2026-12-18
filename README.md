@@ -116,7 +116,10 @@ server):
   manifest (`GET /api/v1/minecraft/versions`, releases only unless
   `?snapshots=true`), cached in memory for one hour; if Mojang cannot be
   reached the last list is served. This is the only outgoing connection craftd
-  makes by itself.
+  makes by itself (Modrinth is contacted only when you use it).
+- **Modrinth** (mods, plugins, modpacks): see [docs/mods.md](docs/mods.md). craftd
+  also connects to `api.modrinth.com` and `cdn.modrinth.com` when you use the
+  Mods page or pick a modpack.
 
 ### Login, cookies and `CRAFTD_PUBLIC_URL`
 

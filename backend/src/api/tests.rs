@@ -16,6 +16,7 @@ use tower::ServiceExt;
 mod console;
 mod files;
 mod live;
+mod mods;
 mod permissions;
 mod players;
 mod properties;
@@ -50,6 +51,7 @@ struct TestEnv {
     docker: std::sync::Arc<crate::docker::fake::FakeDocker>,
     paths: crate::config::ServerPaths,
     manifest: std::sync::Arc<FakeManifest>,
+    modrinth: std::sync::Arc<crate::modrinth::tests::FakeTransport>,
 }
 
 /// Mojang profile stand-in: every name exists except `Nobody`; the UUID is
@@ -108,6 +110,7 @@ async fn test_env() -> TestEnv {
         body: std::sync::Mutex::new(Some(MANIFEST.to_string())),
         fetches: std::sync::atomic::AtomicUsize::new(0),
     });
+    let modrinth = std::sync::Arc::new(crate::modrinth::tests::FakeTransport::default());
     let state = AppState::new(
         db.clone(),
         None,
@@ -118,6 +121,7 @@ async fn test_env() -> TestEnv {
         std::sync::Arc::new(FakeProfiles),
         TEST_MAX_UPLOAD,
         Default::default(),
+        modrinth.clone(),
     )
     .expect("state");
     TestEnv {
@@ -126,6 +130,7 @@ async fn test_env() -> TestEnv {
         docker,
         paths,
         manifest,
+        modrinth,
     }
 }
 

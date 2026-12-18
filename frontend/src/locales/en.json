@@ -150,7 +150,10 @@
       "server_file_rename": "File renamed/moved",
       "server_file_delete": "File deleted",
       "server_file_mkdir": "Folder created",
-      "server_file_unzip": "Archive extracted"
+      "server_file_unzip": "Archive extracted",
+      "server_mod_install": "Mod or plugin installed",
+      "server_mod_update": "Mod or plugin updated",
+      "server_mod_remove": "Mod or plugin removed"
     }
   },
   "errors": {
@@ -224,7 +227,29 @@
     "server_dir_invalid": "The server folder cannot be used. Check the craftd logs.",
     "archive_refused": "The archive was refused (unsafe paths, links, encryption or damaged).",
     "archive_too_large": "The archive is too large when extracted.",
-    "invalid_upload": "The upload was invalid."
+    "invalid_upload": "The upload was invalid.",
+    "modrinth_rate_limited": "Modrinth asked craftd to slow down. Please try again in a minute.",
+    "modrinth_not_found": "This project or version was not found on Modrinth.",
+    "modrinth_unavailable": "Modrinth is not reachable right now. Please try again later.",
+    "invalid_modrinth_input": "This Modrinth project or version ID is not valid.",
+    "no_mod_support": "Vanilla servers cannot load mods or plugins. Use Paper, Fabric, Forge or NeoForge.",
+    "not_a_mod": "This Modrinth project is not a mod or plugin.",
+    "mod_already_installed": "This project is already installed. Use update instead.",
+    "mod_not_installed": "This project is not installed.",
+    "mod_up_to_date": "The newest compatible version is already installed.",
+    "incompatible_version": "This version does not fit the server's loader and Minecraft version.",
+    "no_compatible_version": "No version of this project fits the server's loader and Minecraft version.",
+    "no_jar_file": "This version has no downloadable file.",
+    "mod_too_large": "The file is larger than the allowed size.",
+    "mod_hash_mismatch": "The download did not match its checksum and was discarded.",
+    "mod_url_not_allowed": "The download address is not on Modrinth's CDN and was refused.",
+    "unsafe_filename": "The file name is not allowed and the file was not installed.",
+    "mod_file_exists": "A file with this name already exists in the folder.",
+    "minecraft_versions_unavailable": "The server's Minecraft version could not be determined. Please try again later.",
+    "not_a_modpack": "This Modrinth project is not a modpack.",
+    "invalid_modpack_version": "This version does not belong to the modpack.",
+    "unsupported_modpack_loader": "Only Fabric, Forge and NeoForge modpacks are supported.",
+    "unsupported_modpack_version": "The modpack does not name a usable Minecraft version."
   },
   "account": {
     "currentPassword": "Current password",
@@ -320,14 +345,17 @@
       "autopause": "Sleep when nobody is online",
       "autopauseHint": "Suspends the server while it is empty to save power. The next player to connect wakes it up.",
       "eula": "I accept the Minecraft EULA.",
-      "eulaLink": "Read the EULA"
+      "eulaLink": "Read the EULA",
+      "modpack": "Use a Modrinth modpack",
+      "modpackHint": "The modpack decides the server software and Minecraft version. It is installed when the server starts for the first time."
     },
     "validation": {
       "name": "Name must be 1–{{max}} characters: letters, digits, space, _ . - (starting with a letter or digit).",
       "version": "Please choose a valid Minecraft version.",
       "port": "Port must be between {{portMin}} and {{portMax}}.",
       "memory": "Memory must be between {{memoryMin}} and {{memoryMax}} MiB.",
-      "eula": "You must accept the Minecraft EULA."
+      "eula": "You must accept the Minecraft EULA.",
+      "modpack": "Search for a modpack and choose a version. Only Fabric, Forge and NeoForge packs are supported."
     },
     "access": {
       "menu": "Manage access",
@@ -350,7 +378,8 @@
     "console": "Console",
     "playersPage": "Players",
     "settingsPage": "Settings",
-    "filesPage": "Files"
+    "filesPage": "Files",
+    "modsPage": "Mods"
   },
   "console": {
     "title": "Console: {{name}}",
@@ -653,5 +682,56 @@
       "managedHint": "craftd manages some keys in this file (ports, RCON) and resets them when the server starts. Changes apply on the next start.",
       "settingsLink": "Open the settings editor"
     }
+  },
+  "mods": {
+    "back": "Back to servers",
+    "title": "Mods and plugins: {{name}}",
+    "unsupported": "Vanilla servers cannot load mods or plugins. Create a Paper server for plugins, or a Fabric, Forge or NeoForge server for mods.",
+    "modpack": {
+      "placeholder": "Search modpacks",
+      "search": "Modpack search text",
+      "version": "Version of {{title}}",
+      "noVersions": "This modpack has no version that craftd can run."
+    },
+    "done": "{{title}} {{version}} is ready. Restart the server to load it.",
+    "dependencies": "Required dependencies (install them separately):",
+    "dependencyInstalled": "{{title}} (installed)",
+    "installed": {
+      "title": {
+        "mods": "Installed mods",
+        "plugins": "Installed plugins"
+      },
+      "description": "Files in the {{folder}} folder that were installed through craftd.",
+      "empty": "Nothing installed through craftd yet."
+    },
+    "checkUpdates": "Check for updates",
+    "allUpToDate": "Everything is up to date.",
+    "updatesAvailable_one": "{{count}} update available.",
+    "updatesAvailable_other": "{{count}} updates available.",
+    "newVersion": "{{version}} available",
+    "update": "Update",
+    "install": "Install",
+    "installedBadge": "Installed",
+    "restartHint": "Restart the server for changes to take effect.",
+    "remove": {
+      "label": "Remove {{title}}",
+      "title": "Remove {{title}}?",
+      "description": "The file {{file}} is deleted from the server. The server's data of this mod stays.",
+      "action": "Remove"
+    },
+    "search": {
+      "title": "Find on Modrinth",
+      "description": "Only projects for {{loader}} and Minecraft {{version}} are shown.",
+      "placeholder": "Search mods and plugins",
+      "label": "Search text",
+      "submit": "Search",
+      "empty": "Nothing found.",
+      "by": "by {{author}}",
+      "downloads": "{{count}} downloads",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}} of {{pages}}"
+    },
+    "attribution": "Mods and plugins come from Modrinth. Every download is checked against its SHA-512 checksum."
   }
 }

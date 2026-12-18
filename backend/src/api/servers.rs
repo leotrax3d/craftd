@@ -10,7 +10,10 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
-use super::{ApiJson, ApiPath, ClientIp};
+use super::{
+    mods::{resolve_modpack, ModpackSelection},
+    ApiJson, ApiPath, ClientIp,
+};
 use crate::{
     auth::{
         self,
@@ -80,6 +83,11 @@ pub struct CreateServerRequest {
     pub autopause: Option<bool>,
     /// The Minecraft EULA (https://aka.ms/MinecraftEULA) must be accepted.
     pub accept_eula: bool,
+    /// Run a Modrinth modpack. `type` and `version` are then taken from the
+    /// pack (the values sent are ignored).
+    #[serde(default)]
+    #[ts(optional)]
+    pub modpack: Option<ModpackSelection>,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -379,7 +387,8 @@ pub async fn create(
     ApiJson(req): ApiJson<CreateServerRequest>,
 ) -> Result<(StatusCode, Json<Server>), ApiError> {
     let name = validate_name(&req.name)?;
-    let version = validate_version(&req.version)?;
+    let mut version = validate_version(&req.version)?;
+    let mut server_type = req.server_type;
     let port = validate_port(req.port)?;
     let memory_mb = validate_memory(req.memory_mb)?;
     let autopause = req.autopause.unwrap_or(true);
@@ -390,6 +399,16 @@ pub async fn create(
         ));
     }
 
+    let modpack = match &req.modpack {
+        Some(sel) => {
+            let resolved = resolve_modpack(&state, sel).await?;
+            server_type = resolved.server_type;
+            version = resolved.game_version.clone();
+            Some(resolved.pack)
+        }
+        None => None,
+    };
+
     let id = new_server_id()?;
     let rcon_password = auth::random_hex(24)?;
     let now = db::now();
@@ -397,7 +416,7 @@ pub async fn create(
         id,
         name,
         owner_user_id: actor.id,
-        server_type: req.server_type,
+        server_type,
         version: &version,
         port,
         memory_mb,
@@ -416,6 +435,12 @@ pub async fn create(
             ),
             InsertError::Db(e) => e.into(),
         })?;
+    if let Some(pack) = &modpack {
+        if let Err(e) = db::mods::insert_modpack(&mut conn, id, pack).await {
+            db::servers::delete(&mut conn, id).await?;
+            return Err(e.into());
+        }
+    }
     drop(conn);
 
     let dir = state.paths.server_dir(id);
@@ -430,7 +455,7 @@ pub async fn create(
     }
     let spec = docker::container_spec(&docker::ServerSettings {
         server_id: id,
-        server_type: req.server_type,
+        server_type,
         version: &version,
         port,
         memory_mb,
@@ -438,17 +463,24 @@ pub async fn create(
         eula_accepted: req.accept_eula,
         rcon_password: &rcon_password,
         bind_source: state.paths.host_server_dir(id),
+        modpack: modpack.as_ref().map(|p| docker::ModpackSettings {
+            project_id: &p.project_id,
+            version_id: &p.version_id,
+        }),
     });
     state.provisioning.set(id, Provision::Pending);
     tokio::spawn(provision(state.clone(), id, spec));
 
-    let details = format!(
+    let mut details = format!(
         "{} {} port {} {} MiB",
-        req.server_type.as_str(),
+        server_type.as_str(),
         version,
         port,
         memory_mb
     );
+    if let Some(pack) = &modpack {
+        details.push_str(&format!(" modpack {} ({})", pack.title, pack.version_id));
+    }
     record(
         &state,
         Action::ServerCreate,

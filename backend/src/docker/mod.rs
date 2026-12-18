@@ -296,6 +296,15 @@ pub struct ServerSettings<'a> {
     pub eula_accepted: bool,
     pub rcon_password: &'a str,
     pub bind_source: PathBuf,
+    /// Run a Modrinth modpack (`TYPE=MODRINTH`) instead of plain software.
+    pub modpack: Option<ModpackSettings<'a>>,
+}
+
+/// A Modrinth modpack pinned to one version (itzg `MODRINTH_MODPACK` and
+/// `MODRINTH_VERSION`). Both values were validated as Modrinth IDs.
+pub struct ModpackSettings<'a> {
+    pub project_id: &'a str,
+    pub version_id: &'a str,
 }
 
 /// JVM overhead on top of the heap: 25 %, at least 512 MiB.
@@ -307,12 +316,23 @@ pub fn container_memory_mb(heap_mb: u32) -> u32 {
 /// the variables).
 pub fn container_spec(s: &ServerSettings<'_>) -> ContainerSpec {
     let mut env = vec![
-        format!("TYPE={}", s.server_type.as_str()),
+        format!(
+            "TYPE={}",
+            if s.modpack.is_some() {
+                "MODRINTH"
+            } else {
+                s.server_type.as_str()
+            }
+        ),
         format!("VERSION={}", s.version),
         format!("MEMORY={}M", s.memory_mb),
         "ENABLE_RCON=true".to_string(),
         format!("RCON_PASSWORD={}", s.rcon_password),
     ];
+    if let Some(pack) = &s.modpack {
+        env.push(format!("MODRINTH_MODPACK={}", pack.project_id));
+        env.push(format!("MODRINTH_VERSION={}", pack.version_id));
+    }
     if s.eula_accepted {
         env.push("EULA=TRUE".to_string());
     }
@@ -351,6 +371,7 @@ mod tests {
             eula_accepted: eula,
             rcon_password: "secret",
             bind_source: PathBuf::from("/srv/craftd/servers/x"),
+            modpack: None,
         }
     }
 
@@ -380,6 +401,25 @@ mod tests {
         }
         assert_eq!(spec.memory_bytes, 2560 * 1024 * 1024);
         assert_eq!(spec.host_port, 25570);
+    }
+
+    #[test]
+    fn modpack_uses_modrinth_type() {
+        let mut s = settings(true, true);
+        s.modpack = Some(ModpackSettings {
+            project_id: "abcd1234",
+            version_id: "Vers1on1",
+        });
+        let spec = container_spec(&s);
+        for var in [
+            "TYPE=MODRINTH",
+            "VERSION=1.21.4",
+            "MODRINTH_MODPACK=abcd1234",
+            "MODRINTH_VERSION=Vers1on1",
+        ] {
+            assert!(spec.env.iter().any(|e| e == var), "missing {var}");
+        }
+        assert!(!spec.env.iter().any(|e| e == "TYPE=PAPER"));
     }
 
     #[test]

@@ -49,6 +49,9 @@ pub enum Action {
     ServerFileDelete,
     ServerFileMkdir,
     ServerFileUnzip,
+    ServerModInstall,
+    ServerModUpdate,
+    ServerModRemove,
 }
 
 impl Action {
@@ -86,6 +89,9 @@ impl Action {
             Self::ServerFileDelete => "server.file_delete",
             Self::ServerFileMkdir => "server.file_mkdir",
             Self::ServerFileUnzip => "server.file_unzip",
+            Self::ServerModInstall => "server.mod_install",
+            Self::ServerModUpdate => "server.mod_update",
+            Self::ServerModRemove => "server.mod_remove",
         }
     }
 }

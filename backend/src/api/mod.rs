@@ -6,6 +6,7 @@ mod auth;
 mod console;
 mod files;
 mod minecraft;
+mod mods;
 mod players;
 mod properties;
 mod server_permissions;
@@ -151,6 +152,20 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route("/api/v1/servers/{id}/files/rename", post(files::rename))
         .route("/api/v1/servers/{id}/files/mkdir", post(files::mkdir))
         .route("/api/v1/servers/{id}/files/unzip", post(files::unzip))
+        .route(
+            "/api/v1/servers/{id}/mods",
+            get(mods::list).post(mods::install),
+        )
+        .route("/api/v1/servers/{id}/mods/search", get(mods::search))
+        .route("/api/v1/servers/{id}/mods/updates", get(mods::updates))
+        .route(
+            "/api/v1/servers/{id}/mods/{project_id}",
+            delete(mods::remove),
+        )
+        .route(
+            "/api/v1/servers/{id}/mods/{project_id}/update",
+            post(mods::update),
+        )
         .route("/api/v1/servers/{id}/start", post(servers::start))
         .route("/api/v1/servers/{id}/stop", post(servers::stop))
         .route("/api/v1/servers/{id}/restart", post(servers::restart))
@@ -158,6 +173,11 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         // WebSocket: the handler checks Origin, then View/Console permissions.
         .route("/api/v1/ws/servers/{id}/console", get(console::connect))
         .route("/api/v1/minecraft/versions", get(minecraft::versions))
+        .route("/api/v1/modrinth/modpacks", get(mods::modpack_search))
+        .route(
+            "/api/v1/modrinth/modpacks/{project_id}/versions",
+            get(mods::modpack_versions),
+        )
         .route_layer(from_fn(require_auth));
 
     let public = Router::new()

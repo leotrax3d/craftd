@@ -1,0 +1,717 @@
+//! Mods and plugins from Modrinth under `/api/v1/servers/{id}/mods`, and
+//! modpack lookups for the create-server dialog.
+//!
+//! Permissions: listing what is installed needs [`Permission::View`];
+//! searching, installing, updating and removing need [`Permission::Settings`]
+//! (the permission that guards `server.properties`: both change what the
+//! server runs, and the file manager's `Files` permission is not required).
+//! Modpack lookups are admin only, like server creation. Every handler
+//! checks permissions before it talks to Modrinth or touches a file.
+
+use std::sync::Arc;
+
+use axum::{extract::State, http::StatusCode, Json};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+use uuid::Uuid;
+
+use super::{servers::find, ApiJson, ApiPath, ApiQuery, ClientIp};
+use crate::{
+    auth::{
+        extract::{AdminUser, CurrentUser},
+        permissions::{require_server_permission, Permission},
+    },
+    db::{
+        self,
+        audit::{self, Action, NewEntry},
+        mods::{InstalledMod, Modpack},
+        servers::{ServerRecord, ServerType},
+        users::User,
+    },
+    error::ApiError,
+    modrinth::{
+        client::{pick_version, Project, SearchResult, Version, VersionInfo, MAX_PAGE},
+        facets::{self, Loader},
+        install::{self, InstallError},
+        validate_project_ref, validate_version_id, ModrinthError,
+    },
+    state::SharedState,
+};
+
+/// Installed projects checked per update check (Modrinth rate limit).
+const MAX_UPDATE_CHECKS: usize = 50;
+/// Dependencies whose names are looked up for one install.
+const MAX_DEPENDENCY_LOOKUPS: usize = 10;
+
+impl From<ModrinthError> for ApiError {
+    fn from(e: ModrinthError) -> Self {
+        use StatusCode as S;
+        let msg = e.to_string();
+        match e {
+            ModrinthError::RateLimited(_) => {
+                ApiError::new(S::TOO_MANY_REQUESTS, "modrinth_rate_limited", msg)
+            }
+            ModrinthError::NotFound => ApiError::not_found("modrinth_not_found", msg),
+            ModrinthError::Http(_) | ModrinthError::Network(_) | ModrinthError::BadResponse(_) => {
+                tracing::warn!("Modrinth request failed: {msg}");
+                ApiError::new(S::BAD_GATEWAY, "modrinth_unavailable", msg)
+            }
+            ModrinthError::TooLarge => ApiError::bad_request("mod_too_large", msg),
+            ModrinthError::HashMismatch => {
+                tracing::warn!("rejected a Modrinth download: {msg}");
+                ApiError::new(S::BAD_GATEWAY, "mod_hash_mismatch", msg)
+            }
+            ModrinthError::UrlNotAllowed => {
+                tracing::warn!("rejected a Modrinth download: {msg}");
+                ApiError::new(S::BAD_GATEWAY, "mod_url_not_allowed", msg)
+            }
+            ModrinthError::UnsafeFilename(_) => ApiError::bad_request("unsafe_filename", msg),
+            ModrinthError::Io(_) => ApiError::Internal(anyhow::anyhow!(msg)),
+            ModrinthError::Invalid(_) => ApiError::bad_request("invalid_modrinth_input", msg),
+        }
+    }
+}
+
+impl From<InstallError> for ApiError {
+    fn from(e: InstallError) -> Self {
+        use crate::files::FileError;
+        match e {
+            InstallError::Modrinth(e) => e.into(),
+            InstallError::File(FileError::Exists) => ApiError::new(
+                StatusCode::CONFLICT,
+                "mod_file_exists",
+                "a file with this name already exists in the folder",
+            ),
+            InstallError::File(FileError::Symlink | FileError::NotADirectory) => ApiError::new(
+                StatusCode::CONFLICT,
+                "symlink_refused",
+                "the mods folder is a symlink or not a folder",
+            ),
+            InstallError::File(e) => ApiError::Internal(e.into()),
+        }
+    }
+}
+
+// --- Types ----------------------------------------------------------------
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct ModsOverview {
+    /// `false` for Vanilla servers: they cannot load mods or plugins.
+    pub supported: bool,
+    /// `fabric`, `forge`, `neoforge` or `paper`.
+    #[ts(optional)]
+    pub loader: Option<String>,
+    /// `mods` or `plugins`.
+    #[ts(optional)]
+    pub folder: Option<String>,
+    /// The server's Minecraft version as configured (`LATEST` stays as is).
+    pub game_version: String,
+    /// Set if the server runs a Modrinth modpack.
+    #[ts(optional)]
+    pub modpack: Option<Modpack>,
+    pub mods: Vec<InstalledMod>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SearchQuery {
+    #[serde(default)]
+    query: String,
+    #[serde(default)]
+    offset: u32,
+    #[serde(default)]
+    limit: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[ts(export)]
+pub struct InstallRequest {
+    /// Modrinth project ID or slug.
+    pub project_id: String,
+    /// A specific version; the newest compatible one if omitted.
+    #[serde(default)]
+    #[ts(optional)]
+    pub version_id: Option<String>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct DependencyInfo {
+    pub project_id: String,
+    pub title: String,
+    /// Already installed on this server.
+    pub installed: bool,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct InstallResult {
+    pub installed: InstalledMod,
+    /// Required dependencies of the installed version. They are not
+    /// installed automatically.
+    pub dependencies: Vec<DependencyInfo>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct UpdateAvailable {
+    pub project_id: String,
+    pub latest: VersionInfo,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ModpackSearchQuery {
+    #[serde(default)]
+    query: String,
+    #[serde(default)]
+    offset: u32,
+    #[serde(default)]
+    limit: Option<u32>,
+    /// Only packs for this Minecraft version.
+    #[serde(default)]
+    game_version: Option<String>,
+}
+
+/// The modpack chosen in the create-server dialog.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[ts(export)]
+pub struct ModpackSelection {
+    /// Modrinth project ID or slug of a modpack.
+    pub project_id: String,
+    /// Modrinth version ID of the pack.
+    pub version_id: String,
+}
+
+/// A modpack checked against Modrinth: loader and Minecraft version come
+/// from the pack, not from the client.
+pub struct ResolvedModpack {
+    pub pack: Modpack,
+    pub server_type: ServerType,
+    pub game_version: String,
+}
+
+// --- Helpers --------------------------------------------------------------
+
+struct Ctx {
+    id: Uuid,
+    rec: ServerRecord,
+    loader: Loader,
+    game_version: String,
+}
+
+/// Minecraft version of the server; `LATEST` and `SNAPSHOT` are resolved
+/// with Mojang's manifest.
+async fn resolve_game_version(state: &SharedState, rec: &ServerRecord) -> Result<String, ApiError> {
+    let unavailable = |e: crate::minecraft::versions::VersionsError| {
+        tracing::warn!("cannot resolve the Minecraft version: {e}");
+        ApiError::new(
+            StatusCode::BAD_GATEWAY,
+            "minecraft_versions_unavailable",
+            "cannot determine the server's Minecraft version",
+        )
+    };
+    match rec.version.as_str() {
+        "LATEST" => Ok(state
+            .versions
+            .get()
+            .await
+            .map_err(unavailable)?
+            .latest_release
+            .clone()),
+        "SNAPSHOT" => Ok(state
+            .versions
+            .get()
+            .await
+            .map_err(unavailable)?
+            .latest_snapshot
+            .clone()),
+        v => Ok(v.to_string()),
+    }
+}
+
+/// Permission check, then everything needed to talk to Modrinth about this
+/// server. Fails with `no_mod_support` for Vanilla.
+async fn context(state: &SharedState, user: &User, id: Uuid) -> Result<Ctx, ApiError> {
+    require_server_permission(&state.db, user, id, Permission::Settings).await?;
+    let rec = find(state, id).await?;
+    let loader = Loader::for_server(rec.server_type).ok_or_else(|| {
+        ApiError::bad_request(
+            "no_mod_support",
+            "Vanilla servers cannot load mods or plugins; use Paper, Fabric, Forge or NeoForge",
+        )
+    })?;
+    let game_version = resolve_game_version(state, &rec).await?;
+    Ok(Ctx {
+        id,
+        rec,
+        loader,
+        game_version,
+    })
+}
+
+fn loader_name(l: Loader) -> &'static str {
+    match l {
+        Loader::Fabric => "fabric",
+        Loader::Forge => "forge",
+        Loader::NeoForge => "neoforge",
+        Loader::Paper => "paper",
+    }
+}
+
+fn is_compatible(v: &Version, ctx: &Ctx) -> bool {
+    v.loaders
+        .iter()
+        .any(|l| ctx.loader.loaders().contains(&l.as_str()))
+        && v.game_versions.contains(&ctx.game_version)
+}
+
+async fn mod_project(state: &SharedState, project: &str) -> Result<Arc<Project>, ApiError> {
+    validate_project_ref(project)?;
+    let p = state.modrinth.project(project).await?;
+    if matches!(p.project_type.as_str(), "mod" | "plugin") {
+        Ok(p)
+    } else {
+        Err(ApiError::bad_request(
+            "not_a_mod",
+            "this Modrinth project is not a mod or plugin",
+        ))
+    }
+}
+
+/// The version to install: the requested one if it fits the server, else
+/// the newest compatible release (or beta/alpha if there is no release).
+async fn compatible_version(
+    state: &SharedState,
+    ctx: &Ctx,
+    project_id: &str,
+    version_id: Option<&str>,
+    fresh: bool,
+) -> Result<Version, ApiError> {
+    if let Some(vid) = version_id {
+        validate_version_id(vid)?;
+        let v = state.modrinth.version(vid).await?;
+        if v.project_id != project_id || !is_compatible(&v, ctx) {
+            return Err(ApiError::bad_request(
+                "incompatible_version",
+                "this version does not fit the server's loader and Minecraft version",
+            ));
+        }
+        return Ok((*v).clone());
+    }
+    let versions = state
+        .modrinth
+        .project_versions(
+            project_id,
+            ctx.loader.loaders(),
+            Some(&ctx.game_version),
+            fresh,
+        )
+        .await?;
+    // The API filters already; re-check so a surprising answer cannot
+    // install something that does not fit.
+    let fitting: Vec<Version> = versions
+        .iter()
+        .filter(|v| is_compatible(v, ctx))
+        .cloned()
+        .collect();
+    pick_version(&fitting).cloned().ok_or_else(|| {
+        ApiError::new(
+            StatusCode::NOT_FOUND,
+            "no_compatible_version",
+            "no version of this project fits the server's loader and Minecraft version",
+        )
+    })
+}
+
+async fn record(
+    state: &SharedState,
+    action: Action,
+    actor: &User,
+    ip: Option<std::net::IpAddr>,
+    ctx: &Ctx,
+    details: String,
+) -> Result<(), ApiError> {
+    let entry = NewEntry::new(action, ip)
+        .actor(actor)
+        .target_server(ctx.id, &ctx.rec.name)
+        .details(details);
+    audit::record(&state.db, entry, db::now()).await?;
+    Ok(())
+}
+
+async fn dependencies(
+    state: &SharedState,
+    server_id: Uuid,
+    version: &Version,
+) -> Result<Vec<DependencyInfo>, ApiError> {
+    let installed = db::mods::list(&state.db, server_id).await?;
+    let mut out = Vec::new();
+    for project_id in version
+        .required_projects()
+        .into_iter()
+        .take(MAX_DEPENDENCY_LOOKUPS)
+    {
+        let title = match state.modrinth.project(&project_id).await {
+            Ok(p) => p.title.clone(),
+            Err(_) => project_id.clone(),
+        };
+        out.push(DependencyInfo {
+            installed: installed.iter().any(|m| m.project_id == project_id),
+            project_id,
+            title,
+        });
+    }
+    Ok(out)
+}
+
+/// Runs the blocking download in the background pool.
+async fn install_blocking(
+    state: &SharedState,
+    id: Uuid,
+    folder: &'static str,
+    version: &Version,
+    overwrite: bool,
+) -> Result<String, ApiError> {
+    let file = version
+        .primary_file()
+        .cloned()
+        .ok_or_else(|| ApiError::bad_request("no_jar_file", "this version has no file"))?;
+    let dir = state.paths.server_dir(id);
+    let st = state.clone();
+    tokio::task::spawn_blocking(move || {
+        install::install_file(&st.modrinth, &dir, folder, &file, overwrite)
+    })
+    .await
+    .map_err(|e| ApiError::Internal(e.into()))?
+    .map_err(ApiError::from)
+}
+
+fn installed_row(
+    project: &Project,
+    version: &Version,
+    folder: &str,
+    sha512: String,
+) -> InstalledMod {
+    InstalledMod {
+        project_id: project.id.clone(),
+        slug: project.slug.clone(),
+        title: project.title.clone(),
+        version_id: version.id.clone(),
+        version_number: version.version_number.clone(),
+        folder: folder.to_string(),
+        filename: version
+            .primary_file()
+            .map(|f| f.filename.clone())
+            .unwrap_or_default(),
+        sha512,
+        installed_at: db::now(),
+    }
+}
+
+fn page_limit(limit: Option<u32>) -> u32 {
+    limit.unwrap_or(MAX_PAGE).clamp(1, MAX_PAGE)
+}
+
+// --- Handlers: server mods ------------------------------------------------
+
+/// What is installed on the server and whether it supports mods at all.
+pub async fn list(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<ModsOverview>, ApiError> {
+    require_server_permission(&state.db, &user, id, Permission::View).await?;
+    let rec = find(&state, id).await?;
+    let loader = Loader::for_server(rec.server_type);
+    Ok(Json(ModsOverview {
+        supported: loader.is_some(),
+        loader: loader.map(|l| loader_name(l).to_string()),
+        folder: loader.map(|l| l.folder().to_string()),
+        game_version: rec.version.clone(),
+        modpack: db::mods::find_modpack(&state.db, id).await?,
+        mods: db::mods::list(&state.db, id).await?,
+    }))
+}
+
+/// Searches Modrinth for mods or plugins that fit the server.
+pub async fn search(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiQuery(q): ApiQuery<SearchQuery>,
+) -> Result<Json<SearchResult>, ApiError> {
+    let ctx = context(&state, &user, id).await?;
+    let facets = facets::mod_facets(ctx.loader, &ctx.game_version);
+    let found = state
+        .modrinth
+        .search(&q.query, &facets, q.offset, page_limit(q.limit))
+        .await?;
+    let installed = db::mods::list(&state.db, id).await?;
+    let mut result = (*found).clone();
+    for hit in &mut result.hits {
+        hit.installed = installed.iter().any(|m| m.project_id == hit.project_id);
+    }
+    Ok(Json(result))
+}
+
+pub async fn install(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ClientIp(ip): ClientIp,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiJson(req): ApiJson<InstallRequest>,
+) -> Result<(StatusCode, Json<InstallResult>), ApiError> {
+    let ctx = context(&state, &user, id).await?;
+    let project = mod_project(&state, &req.project_id).await?;
+    if db::mods::find(&state.db, id, &project.id).await?.is_some() {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "mod_already_installed",
+            "this project is already installed; update it instead",
+        ));
+    }
+    let version =
+        compatible_version(&state, &ctx, &project.id, req.version_id.as_deref(), false).await?;
+    let folder = ctx.loader.folder();
+    let sha512 = install_blocking(&state, id, folder, &version, false).await?;
+    let row = installed_row(&project, &version, folder, sha512);
+    if !db::mods::insert(&state.db, id, &row).await? {
+        // Installed concurrently; do not leave a second copy behind.
+        let _ = install::remove_file(&state.paths.server_dir(id), folder, &row.filename);
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "mod_already_installed",
+            "this project is already installed; update it instead",
+        ));
+    }
+    record(
+        &state,
+        Action::ServerModInstall,
+        &user,
+        ip,
+        &ctx,
+        format!("{} {} ({})", row.title, row.version_number, row.filename),
+    )
+    .await?;
+    let dependencies = dependencies(&state, id, &version).await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(InstallResult {
+            installed: row,
+            dependencies,
+        }),
+    ))
+}
+
+/// Versions newer than the installed ones, for every installed project.
+pub async fn updates(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<Vec<UpdateAvailable>>, ApiError> {
+    let ctx = context(&state, &user, id).await?;
+    let installed = db::mods::list(&state.db, id).await?;
+    let mut out = Vec::new();
+    for m in installed.iter().take(MAX_UPDATE_CHECKS) {
+        let latest = match compatible_version(&state, &ctx, &m.project_id, None, false).await {
+            Ok(v) => v,
+            // Nothing fits any more (e.g. after a Minecraft upgrade).
+            Err(ApiError::Client {
+                code: "no_compatible_version",
+                ..
+            }) => continue,
+            Err(e) => return Err(e),
+        };
+        if latest.id != m.version_id {
+            out.push(UpdateAvailable {
+                project_id: m.project_id.clone(),
+                latest: latest.info(),
+            });
+        }
+    }
+    Ok(Json(out))
+}
+
+pub async fn update(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ClientIp(ip): ClientIp,
+    ApiPath((id, project_id)): ApiPath<(Uuid, String)>,
+) -> Result<Json<InstallResult>, ApiError> {
+    let ctx = context(&state, &user, id).await?;
+    validate_project_ref(&project_id)?;
+    let old = db::mods::find(&state.db, id, &project_id)
+        .await?
+        .ok_or_else(|| ApiError::not_found("mod_not_installed", "this project is not installed"))?;
+    let project = mod_project(&state, &project_id).await?;
+    let version = compatible_version(&state, &ctx, &project.id, None, true).await?;
+    if version.id == old.version_id {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "mod_up_to_date",
+            "the newest compatible version is already installed",
+        ));
+    }
+    let folder = ctx.loader.folder();
+    let new_name = version
+        .primary_file()
+        .map(|f| f.filename.as_str())
+        .unwrap_or_default();
+    let same_name = new_name == old.filename;
+    let sha512 = install_blocking(&state, id, folder, &version, same_name).await?;
+    let row = installed_row(&project, &version, folder, sha512);
+    db::mods::set_version(&state.db, id, &row).await?;
+    if !same_name {
+        if let Err(e) =
+            install::remove_file(&state.paths.server_dir(id), &old.folder, &old.filename)
+        {
+            tracing::warn!(server = %id, "could not remove the old file {}: {e}", old.filename);
+        }
+    }
+    record(
+        &state,
+        Action::ServerModUpdate,
+        &user,
+        ip,
+        &ctx,
+        format!(
+            "{} {} -> {}",
+            row.title, old.version_number, row.version_number
+        ),
+    )
+    .await?;
+    let dependencies = dependencies(&state, id, &version).await?;
+    Ok(Json(InstallResult {
+        installed: row,
+        dependencies,
+    }))
+}
+
+pub async fn remove(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ClientIp(ip): ClientIp,
+    ApiPath((id, project_id)): ApiPath<(Uuid, String)>,
+) -> Result<StatusCode, ApiError> {
+    // No Modrinth call and no game version needed here, so Vanilla servers
+    // (e.g. after a type change in the future) can still clean up.
+    require_server_permission(&state.db, &user, id, Permission::Settings).await?;
+    validate_project_ref(&project_id)?;
+    let rec = find(&state, id).await?;
+    let m = db::mods::find(&state.db, id, &project_id)
+        .await?
+        .ok_or_else(|| ApiError::not_found("mod_not_installed", "this project is not installed"))?;
+    let dir = state.paths.server_dir(id);
+    let (folder, filename) = (m.folder.clone(), m.filename.clone());
+    tokio::task::spawn_blocking(move || install::remove_file(&dir, &folder, &filename))
+        .await
+        .map_err(|e| ApiError::Internal(e.into()))??;
+    db::mods::delete(&state.db, id, &project_id).await?;
+    let entry = NewEntry::new(Action::ServerModRemove, ip)
+        .actor(&user)
+        .target_server(id, &rec.name)
+        .details(format!("{} ({})", m.title, m.filename));
+    audit::record(&state.db, entry, db::now()).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// --- Handlers: modpacks ---------------------------------------------------
+
+pub async fn modpack_search(
+    State(state): State<SharedState>,
+    AdminUser(_admin): AdminUser,
+    ApiQuery(q): ApiQuery<ModpackSearchQuery>,
+) -> Result<Json<SearchResult>, ApiError> {
+    if let Some(v) = &q.game_version {
+        super::servers::validate_version(v)?;
+    }
+    let facets = facets::modpack_facets(q.game_version.as_deref());
+    let found = state
+        .modrinth
+        .search(&q.query, &facets, q.offset, page_limit(q.limit))
+        .await?;
+    Ok(Json((*found).clone()))
+}
+
+/// Newest versions of a modpack with their loaders and Minecraft versions.
+pub async fn modpack_versions(
+    State(state): State<SharedState>,
+    AdminUser(_admin): AdminUser,
+    ApiPath(project_id): ApiPath<String>,
+) -> Result<Json<Vec<VersionInfo>>, ApiError> {
+    validate_project_ref(&project_id)?;
+    let versions = state
+        .modrinth
+        .project_versions(&project_id, &[], None, false)
+        .await?;
+    Ok(Json(
+        versions
+            .iter()
+            .filter(|v| modpack_loader(v).is_some())
+            .take(30)
+            .map(Version::info)
+            .collect(),
+    ))
+}
+
+/// The server type matching the loader of a modpack version.
+fn modpack_loader(v: &Version) -> Option<ServerType> {
+    let has = |l: &str| v.loaders.iter().any(|x| x == l);
+    if has("fabric") {
+        Some(ServerType::Fabric)
+    } else if has("neoforge") {
+        Some(ServerType::Neoforge)
+    } else if has("forge") {
+        Some(ServerType::Forge)
+    } else {
+        None
+    }
+}
+
+/// Checks a modpack selection against Modrinth. Used by server creation.
+pub async fn resolve_modpack(
+    state: &SharedState,
+    sel: &ModpackSelection,
+) -> Result<ResolvedModpack, ApiError> {
+    validate_project_ref(&sel.project_id)?;
+    validate_version_id(&sel.version_id)?;
+    let project = state.modrinth.project(&sel.project_id).await?;
+    if project.project_type != "modpack" {
+        return Err(ApiError::bad_request(
+            "not_a_modpack",
+            "this Modrinth project is not a modpack",
+        ));
+    }
+    let version = state.modrinth.version(&sel.version_id).await?;
+    if version.project_id != project.id {
+        return Err(ApiError::bad_request(
+            "invalid_modpack_version",
+            "this version does not belong to the modpack",
+        ));
+    }
+    let server_type = modpack_loader(&version).ok_or_else(|| {
+        ApiError::bad_request(
+            "unsupported_modpack_loader",
+            "only Fabric, Forge and NeoForge modpacks are supported",
+        )
+    })?;
+    let game_version = version
+        .game_versions
+        .iter()
+        .find_map(|v| super::servers::validate_version(v).ok())
+        .ok_or_else(|| {
+            ApiError::bad_request(
+                "unsupported_modpack_version",
+                "the modpack does not name a usable Minecraft version",
+            )
+        })?;
+    Ok(ResolvedModpack {
+        pack: Modpack {
+            project_id: project.id.clone(),
+            version_id: version.id.clone(),
+            title: project.title.clone(),
+        },
+        server_type,
+        game_version,
+    })
+}

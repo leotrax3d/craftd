@@ -11,6 +11,7 @@ use crate::{
     docker::DockerApi,
     live::{CpuTracker, Provisioning},
     minecraft::versions::{ManifestSource, VersionCache, CACHE_TTL},
+    modrinth::{http::Transport, Client as ModrinthClient},
     players::mojang::{ProfileCache, ProfileSource},
 };
 
@@ -41,6 +42,8 @@ pub struct AppState {
     pub max_upload_bytes: u64,
     /// Proxies whose forwarded client IP is believed (`CRAFTD_TRUSTED_PROXY`).
     pub trusted_proxies: TrustedProxies,
+    /// Modrinth API client with its caches.
+    pub modrinth: ModrinthClient,
 }
 
 impl AppState {
@@ -55,6 +58,7 @@ impl AppState {
         profiles: Arc<dyn ProfileSource>,
         max_upload_bytes: u64,
         trusted_proxies: TrustedProxies,
+        modrinth: Arc<dyn Transport>,
     ) -> anyhow::Result<SharedState> {
         Ok(Arc::new(Self {
             db,
@@ -72,6 +76,7 @@ impl AppState {
             profiles: ProfileCache::new(profiles),
             max_upload_bytes,
             trusted_proxies,
+            modrinth: ModrinthClient::new(modrinth),
         }))
     }
 }
