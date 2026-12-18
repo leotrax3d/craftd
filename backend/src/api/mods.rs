@@ -8,6 +8,8 @@
 //! Modpack lookups are admin only, like server creation. Every handler
 //! checks permissions before it talks to Modrinth or touches a file.
 
+pub(crate) mod deps;
+
 use std::sync::Arc;
 
 use axum::{extract::State, http::StatusCode, Json};
@@ -37,6 +39,7 @@ use crate::{
     },
     state::SharedState,
 };
+use deps::{Planner, RemoveResult, UnresolvedDependency};
 
 /// Installed projects checked per update check (Modrinth rate limit).
 const MAX_UPDATE_CHECKS: usize = 50;
@@ -149,9 +152,16 @@ pub struct DependencyInfo {
 #[ts(export)]
 pub struct InstallResult {
     pub installed: InstalledMod,
-    /// Required dependencies of the installed version. They are not
-    /// installed automatically.
+    /// Required dependencies of the installed version, and whether they are
+    /// installed now.
     pub dependencies: Vec<DependencyInfo>,
+    /// Required dependencies (also theirs) that craftd installed along with
+    /// the project.
+    pub auto_installed: Vec<InstalledMod>,
+    /// Required dependencies that could not be installed.
+    pub unresolved: Vec<UnresolvedDependency>,
+    /// Optional dependencies; only listed.
+    pub optional_dependencies: Vec<DependencyInfo>,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -341,29 +351,39 @@ async fn record(
     Ok(())
 }
 
-async fn dependencies(
+async fn describe_projects(
     state: &SharedState,
     server_id: Uuid,
-    version: &Version,
+    project_ids: Vec<String>,
 ) -> Result<Vec<DependencyInfo>, ApiError> {
     let installed = db::mods::list(&state.db, server_id).await?;
     let mut out = Vec::new();
-    for project_id in version
-        .required_projects()
-        .into_iter()
-        .take(MAX_DEPENDENCY_LOOKUPS)
-    {
-        let title = match state.modrinth.project(&project_id).await {
-            Ok(p) => p.title.clone(),
-            Err(_) => project_id.clone(),
-        };
+    for project_id in project_ids.into_iter().take(MAX_DEPENDENCY_LOOKUPS) {
         out.push(DependencyInfo {
             installed: installed.iter().any(|m| m.project_id == project_id),
+            title: deps::title_of(state, &project_id).await,
             project_id,
-            title,
         });
     }
     Ok(out)
+}
+
+/// The result sent after installing or updating `row`.
+async fn install_result(
+    state: &SharedState,
+    id: Uuid,
+    row: InstalledMod,
+    version: &Version,
+    auto_installed: Vec<InstalledMod>,
+    planner: &Planner,
+) -> Result<InstallResult, ApiError> {
+    Ok(InstallResult {
+        installed: row,
+        dependencies: describe_projects(state, id, version.required_projects()).await?,
+        auto_installed,
+        unresolved: planner.unresolved(state).await,
+        optional_dependencies: describe_projects(state, id, version.optional_projects()).await?,
+    })
 }
 
 /// Runs the blocking download in the background pool.
@@ -407,6 +427,7 @@ fn installed_row(
             .unwrap_or_default(),
         sha512,
         installed_at: db::now(),
+        auto_installed: false,
     }
 }
 
@@ -486,17 +507,29 @@ pub async fn install(
     let version =
         compatible_version(&state, &ctx, &project.id, req.version_id.as_deref(), false).await?;
     let folder = ctx.loader.folder();
-    let sha512 = install_blocking(&state, id, folder, &version, false).await?;
+    // Required dependencies first: a mod without them crashes the server.
+    let mut planner = Planner::new(&db::mods::list(&state.db, id).await?);
+    planner.add(&state, &ctx, &project.id, &version).await?;
+    let auto_installed = planner.install_missing(&state, &ctx).await?;
+    let sha512 = match install_blocking(&state, id, folder, &version, false).await {
+        Ok(sha512) => sha512,
+        Err(e) => {
+            deps::rollback(&state, &ctx, &auto_installed).await;
+            return Err(e);
+        }
+    };
     let row = installed_row(&project, &version, folder, sha512);
     if !db::mods::insert(&state.db, id, &row).await? {
         // Installed concurrently; do not leave a second copy behind.
         let _ = install::remove_file(&state.paths.server_dir(id), folder, &row.filename);
+        deps::rollback(&state, &ctx, &auto_installed).await;
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "mod_already_installed",
             "this project is already installed; update it instead",
         ));
     }
+    planner.write_edges(&state, id).await?;
     record(
         &state,
         Action::ServerModInstall,
@@ -506,14 +539,9 @@ pub async fn install(
         format!("{} {} ({})", row.title, row.version_number, row.filename),
     )
     .await?;
-    let dependencies = dependencies(&state, id, &version).await?;
-    Ok((
-        StatusCode::CREATED,
-        Json(InstallResult {
-            installed: row,
-            dependencies,
-        }),
-    ))
+    deps::record_installs(&state, &user, ip, &ctx, &auto_installed).await?;
+    let result = install_result(&state, id, row, &version, auto_installed, &planner).await?;
+    Ok((StatusCode::CREATED, Json(result)))
 }
 
 /// Versions newer than the installed ones, for every installed project.
@@ -607,10 +635,22 @@ async fn apply_update(
         .map(|f| f.filename.as_str())
         .unwrap_or_default();
     let same_name = new_name == old.filename;
+    // The new version may need dependencies the old one did not.
+    let mut planner = Planner::new(&db::mods::list(&state.db, id).await?);
+    planner.add(&state, &ctx, &project.id, &version).await?;
+    let auto_installed = planner.install_missing(&state, &ctx).await?;
     snapshot(&state, id, &old).await?;
-    let sha512 = install_blocking(&state, id, folder, &version, same_name).await?;
-    let row = installed_row(&project, &version, folder, sha512);
+    let sha512 = match install_blocking(&state, id, folder, &version, same_name).await {
+        Ok(sha512) => sha512,
+        Err(e) => {
+            deps::rollback(&state, &ctx, &auto_installed).await;
+            return Err(e);
+        }
+    };
+    let mut row = installed_row(&project, &version, folder, sha512);
+    row.auto_installed = old.auto_installed;
     db::mods::set_version(&state.db, id, &row).await?;
+    planner.write_edges(&state, id).await?;
     if !same_name {
         if let Err(e) =
             install::remove_file(&state.paths.server_dir(id), &old.folder, &old.filename)
@@ -630,11 +670,10 @@ async fn apply_update(
         ),
     )
     .await?;
-    let dependencies = dependencies(&state, id, &version).await?;
-    Ok(Json(InstallResult {
-        installed: row,
-        dependencies,
-    }))
+    deps::record_installs(&state, &user, ip, &ctx, &auto_installed).await?;
+    Ok(Json(
+        install_result(&state, id, row, &version, auto_installed, &planner).await?,
+    ))
 }
 
 pub async fn remove(
@@ -642,7 +681,7 @@ pub async fn remove(
     CurrentUser(user): CurrentUser,
     ClientIp(ip): ClientIp,
     ApiPath((id, project_id)): ApiPath<(Uuid, String)>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<Json<RemoveResult>, ApiError> {
     let _operation = state.operation(id).await;
     // No Modrinth call and no game version needed here, so Vanilla servers
     // (e.g. after a type change in the future) can still clean up.
@@ -663,7 +702,11 @@ pub async fn remove(
         .target_server(id, &rec.name)
         .details(format!("{} ({})", m.title, m.filename));
     audit::record(&state.db, entry, db::now()).await?;
-    Ok(StatusCode::NO_CONTENT)
+    // Dependencies nobody needs now are offered for removal, not removed.
+    let orphans = db::mods::orphans(&state.db, id).await?;
+    Ok(Json(RemoveResult {
+        orphans: deps::mod_refs(&orphans),
+    }))
 }
 
 // --- Handlers: modpacks ---------------------------------------------------

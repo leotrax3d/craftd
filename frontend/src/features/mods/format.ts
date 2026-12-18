@@ -27,3 +27,17 @@ export function modpackServerType(loaders: readonly string[]): ServerType | unde
 export function isProjectRef(s: string): boolean {
   return /^[A-Za-z0-9_-]{2,64}$/.test(s)
 }
+
+const UNRESOLVED_REASONS = [
+  'no_compatible_version',
+  'modrinth_not_found',
+  'not_a_mod',
+  'file_exists',
+  'too_many_dependencies',
+] as const
+
+/** i18n key for why a required dependency could not be installed. */
+export function unresolvedReasonKey(reason: string): string {
+  const known = (UNRESOLVED_REASONS as readonly string[]).includes(reason)
+  return `mods.unresolved.${known ? reason : 'unknown'}`
+}

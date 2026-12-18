@@ -20,6 +20,10 @@ pub struct InstalledMod {
     pub sha512: String,
     /// Unix seconds.
     pub installed_at: i64,
+    /// Installed by craftd as a required dependency of another project, not
+    /// chosen by a user.
+    #[serde(default)]
+    pub auto_installed: bool,
 }
 
 /// The modpack a server was created from.
@@ -36,7 +40,7 @@ pub async fn list(db: &SqlitePool, server_id: Uuid) -> sqlx::Result<Vec<Installe
     sqlx::query_as!(
         InstalledMod,
         r#"SELECT project_id, slug, title, version_id, version_number, folder, filename, sha512,
-                  installed_at
+                  installed_at, auto_installed AS "auto_installed: bool"
            FROM server_mods WHERE server_id = ?1
            ORDER BY title COLLATE NOCASE, project_id"#,
         server_id,
@@ -54,7 +58,7 @@ pub async fn find(
     sqlx::query_as!(
         InstalledMod,
         r#"SELECT project_id, slug, title, version_id, version_number, folder, filename, sha512,
-                  installed_at
+                  installed_at, auto_installed AS "auto_installed: bool"
            FROM server_mods WHERE server_id = ?1 AND project_id = ?2"#,
         server_id,
         project_id,
@@ -68,8 +72,8 @@ pub async fn insert(db: &SqlitePool, server_id: Uuid, m: &InstalledMod) -> sqlx:
     let server_id = server_id.to_string();
     let res = sqlx::query!(
         r#"INSERT INTO server_mods (server_id, project_id, slug, title, version_id, version_number,
-                                    folder, filename, sha512, installed_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"#,
+                                    folder, filename, sha512, installed_at, auto_installed)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"#,
         server_id,
         m.project_id,
         m.slug,
@@ -80,6 +84,7 @@ pub async fn insert(db: &SqlitePool, server_id: Uuid, m: &InstalledMod) -> sqlx:
         m.filename,
         m.sha512,
         m.installed_at,
+        m.auto_installed,
     )
     .execute(db)
     .await;
@@ -119,7 +124,68 @@ pub async fn delete(db: &SqlitePool, server_id: Uuid, project_id: &str) -> sqlx:
     )
     .execute(db)
     .await?;
+    // What it needed is no longer needed by it.
+    sqlx::query!(
+        "DELETE FROM server_mod_deps WHERE server_id = ?1 AND project_id = ?2",
+        server_id,
+        project_id,
+    )
+    .execute(db)
+    .await?;
     Ok(res.rows_affected() > 0)
+}
+
+/// Replaces the list of projects `project_id` requires.
+pub async fn set_dependencies(
+    db: &SqlitePool,
+    server_id: Uuid,
+    project_id: &str,
+    depends_on: &[String],
+) -> sqlx::Result<()> {
+    let server_id = server_id.to_string();
+    let mut tx = db.begin().await?;
+    sqlx::query!(
+        "DELETE FROM server_mod_deps WHERE server_id = ?1 AND project_id = ?2",
+        server_id,
+        project_id,
+    )
+    .execute(&mut *tx)
+    .await?;
+    for dep in depends_on {
+        sqlx::query!(
+            "INSERT OR IGNORE INTO server_mod_deps (server_id, project_id, depends_on)
+             VALUES (?1, ?2, ?3)",
+            server_id,
+            project_id,
+            dep,
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await
+}
+
+/// Auto-installed projects that no installed project needs any more.
+pub async fn orphans(db: &SqlitePool, server_id: Uuid) -> sqlx::Result<Vec<InstalledMod>> {
+    let server_id = server_id.to_string();
+    sqlx::query_as!(
+        InstalledMod,
+        r#"SELECT m.project_id, m.slug, m.title, m.version_id, m.version_number, m.folder,
+                  m.filename, m.sha512, m.installed_at,
+                  m.auto_installed AS "auto_installed: bool"
+           FROM server_mods m
+           WHERE m.server_id = ?1 AND m.auto_installed = 1
+             AND NOT EXISTS (
+                 SELECT 1 FROM server_mod_deps d
+                 JOIN server_mods needer ON needer.server_id = d.server_id
+                                      AND needer.project_id = d.project_id
+                 WHERE d.server_id = m.server_id AND d.depends_on = m.project_id
+                   AND d.project_id <> m.project_id)
+           ORDER BY m.title COLLATE NOCASE, m.project_id"#,
+        server_id,
+    )
+    .fetch_all(db)
+    .await
 }
 
 pub async fn insert_modpack(

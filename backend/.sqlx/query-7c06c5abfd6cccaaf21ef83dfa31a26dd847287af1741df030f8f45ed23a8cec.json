@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT project_id, slug, title, version_id, version_number, folder, filename, sha512,\n                  installed_at\n           FROM server_mods WHERE server_id = ?1 AND project_id = ?2",
+  "query": "SELECT m.project_id, m.slug, m.title, m.version_id, m.version_number, m.folder,\n                  m.filename, m.sha512, m.installed_at,\n                  m.auto_installed AS \"auto_installed: bool\"\n           FROM server_mods m\n           WHERE m.server_id = ?1 AND m.auto_installed = 1\n             AND NOT EXISTS (\n                 SELECT 1 FROM server_mod_deps d\n                 JOIN server_mods needer ON needer.server_id = d.server_id\n                                      AND needer.project_id = d.project_id\n                 WHERE d.server_id = m.server_id AND d.depends_on = m.project_id\n                   AND d.project_id <> m.project_id)\n           ORDER BY m.title COLLATE NOCASE, m.project_id",
   "describe": {
     "columns": [
       {
@@ -101,12 +101,24 @@
             "name": "installed_at"
           }
         }
+      },
+      {
+        "name": "auto_installed: bool",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "server_mods",
+            "name": "auto_installed"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 1
     },
     "nullable": [
+      false,
       false,
       false,
       false,
@@ -118,5 +130,5 @@
       false
     ]
   },
-  "hash": "0883b76a1a35857271e36337abdb28477208e078b04169caad4bc701aff4f16d"
+  "hash": "7c06c5abfd6cccaaf21ef83dfa31a26dd847287af1741df030f8f45ed23a8cec"
 }

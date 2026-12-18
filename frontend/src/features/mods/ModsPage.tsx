@@ -5,7 +5,9 @@ import { ArrowLeft, Download, Package, RefreshCw, Search, Trash2 } from 'lucide-
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import type { InstallResult } from '@/api/types/InstallResult'
+import type { DependencyCheck } from '@/api/types/DependencyCheck'
 import type { InstalledMod } from '@/api/types/InstalledMod'
+import type { ModRef } from '@/api/types/ModRef'
 import { FormDialog } from '@/components/FormDialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -19,14 +21,16 @@ import { StatusBadge } from '@/features/servers/StatusBadge'
 import {
   PAGE_SIZE,
   useAutomaticUpdates,
+  useCheckDependencies,
   useInstallMod,
   useModSearch,
   useMods,
   useModUpdates,
   useRemoveMod,
+  useRemoveOrphans,
   useUpdateMod,
 } from './api'
-import { formatCount } from './format'
+import { formatCount, unresolvedReasonKey } from './format'
 
 export default function ModsPage() {
   const { id = '' } = useParams()
@@ -47,11 +51,15 @@ function Mods({ id }: { id: string }) {
   const install = useInstallMod(id)
   const update = useUpdateMod(id)
   const remove = useRemoveMod(id)
+  const checkDeps = useCheckDependencies(id)
+  const removeOrphans = useRemoveOrphans(id)
   const [query, setQuery] = useState('')
   const [submitted, setSubmitted] = useState('')
   const [page, setPage] = useState(0)
   const [removing, setRemoving] = useState<InstalledMod>()
   const [result, setResult] = useState<InstallResult>()
+  const [checked, setChecked] = useState<DependencyCheck>()
+  const [orphans, setOrphans] = useState<ModRef[]>([])
 
   const server = servers.data?.find((s) => s.id === id)
   const status = live.data?.find((l) => l.id === id)?.status ?? server?.status
@@ -59,8 +67,9 @@ function Mods({ id }: { id: string }) {
   const canManage = server?.permissions.includes('settings') ?? false
   const updates = useModUpdates(id, canManage && !!data?.supported && data.mods.length > 0)
   const search = useModSearch(id, submitted, page, canManage && data?.supported === true)
-  const busy = rollback.isPending || install.isPending || update.isPending || remove.isPending
-  const error = overview.error ?? rollback.error ?? automatic.error ?? install.error ?? update.error ?? remove.error ?? search.error ?? updates.error
+  const busy =
+    rollback.isPending || install.isPending || update.isPending || remove.isPending || checkDeps.isPending || removeOrphans.isPending
+  const error = overview.error ?? rollback.error ?? automatic.error ?? install.error ?? update.error ?? remove.error ?? checkDeps.error ?? removeOrphans.error ?? search.error ?? updates.error
   const updateFor = (projectId: string) => updates.data?.find((u) => u.project_id === projectId)
 
   const doSearch = (e: FormEvent) => {
@@ -70,6 +79,7 @@ function Mods({ id }: { id: string }) {
   }
   const doInstall = (projectId: string) => {
     setResult(undefined)
+    setChecked(undefined)
     install.mutate(projectId, { onSuccess: setResult })
   }
   const doUpdate = (projectId: string) => {
@@ -114,14 +124,43 @@ function Mods({ id }: { id: string }) {
         <Alert role="status">
           <AlertDescription className="flex flex-col gap-1">
             <span>{t('mods.done', { title: result.installed.title, version: result.installed.version_number })}</span>
-            {result.dependencies.length > 0 && (
+            {result.auto_installed.length > 0 && (
               <span>
-                {t('mods.dependencies')}{' '}
-                {result.dependencies
-                  .map((d) => (d.installed ? t('mods.dependencyInstalled', { title: d.title }) : d.title))
-                  .join(', ')}
+                {t('mods.dependenciesInstalled', {
+                  titles: result.auto_installed.map((d) => d.title).join(', '),
+                })}
               </span>
             )}
+            {result.unresolved.map((d) => (
+              <span key={d.project_id} className="text-destructive">
+                {t('mods.dependencyMissing', { title: d.title, reason: t(unresolvedReasonKey(d.reason)) })}
+              </span>
+            ))}
+            {result.optional_dependencies.length > 0 && (
+              <span>
+                {t('mods.optionalDependencies', {
+                  titles: result.optional_dependencies.map((d) => d.title).join(', '),
+                })}
+              </span>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+      {checked && (
+        <Alert role="status">
+          <AlertDescription className="flex flex-col gap-1">
+            <span>
+              {checked.installed.length === 0 && checked.unresolved.length === 0
+                ? t('mods.checkDependenciesOk', { count: checked.checked })
+                : checked.installed.length > 0
+                  ? t('mods.dependenciesInstalled', { titles: checked.installed.map((d) => d.title).join(', ') })
+                  : null}
+            </span>
+            {checked.unresolved.map((d) => (
+              <span key={d.project_id} className="text-destructive">
+                {t('mods.dependencyMissing', { title: d.title, reason: t(unresolvedReasonKey(d.reason)) })}
+              </span>
+            ))}
           </AlertDescription>
         </Alert>
       )}
@@ -154,6 +193,18 @@ function Mods({ id }: { id: string }) {
                     <RefreshCw className={updates.isFetching ? 'animate-spin' : undefined} />
                     {t('mods.checkUpdates')}
                   </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => {
+                      setResult(undefined)
+                      checkDeps.mutate(undefined, { onSuccess: setChecked })
+                    }}
+                  >
+                    <Package />
+                    {t('mods.checkDependencies')}
+                  </Button>
                   {updates.isSuccess && (
                     <span className="text-sm text-muted-foreground">
                       {updates.data.length === 0
@@ -176,6 +227,7 @@ function Mods({ id }: { id: string }) {
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="truncate font-medium">{m.title}</span>
                             <Badge variant="outline">{m.version_number}</Badge>
+                            {m.auto_installed && <Badge variant="secondary">{t('mods.dependencyBadge')}</Badge>}
                             {available && (
                               <Badge>{t('mods.newVersion', { version: available.latest.version_number })}</Badge>
                             )}
@@ -317,9 +369,26 @@ function Mods({ id }: { id: string }) {
           error={remove.isError ? errorMessage(t, remove.error) : undefined}
           onSubmit={() => {
             setResult(undefined)
-            remove.mutate(removing.project_id, { onSuccess: () => setRemoving(undefined) })
+            remove.mutate(removing.project_id, {
+              onSuccess: (r) => {
+                setRemoving(undefined)
+                setOrphans(r.orphans)
+              },
+            })
           }}
           onClose={() => setRemoving(undefined)}
+        />
+      )}
+      {orphans.length > 0 && (
+        <FormDialog
+          title={t('mods.orphans.title')}
+          description={t('mods.orphans.description', { titles: orphans.map((o) => o.title).join(', ') })}
+          submitLabel={t('mods.orphans.action')}
+          destructive
+          pending={removeOrphans.isPending}
+          error={removeOrphans.isError ? errorMessage(t, removeOrphans.error) : undefined}
+          onSubmit={() => removeOrphans.mutate(undefined, { onSuccess: () => setOrphans([]) })}
+          onClose={() => setOrphans([])}
         />
       )}
     </div>

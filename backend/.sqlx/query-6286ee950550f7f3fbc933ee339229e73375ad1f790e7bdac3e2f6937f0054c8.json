@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM server_mod_deps WHERE server_id = ?1 AND project_id = ?2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "6286ee950550f7f3fbc933ee339229e73375ad1f790e7bdac3e2f6937f0054c8"
+}

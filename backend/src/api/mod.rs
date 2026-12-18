@@ -229,6 +229,14 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         )
         .route("/api/v1/servers/{id}/mods/search", get(mods::search))
         .route("/api/v1/servers/{id}/mods/updates", get(mods::updates))
+        .route(
+            "/api/v1/servers/{id}/mods/check-dependencies",
+            post(mods::deps::check),
+        )
+        .route(
+            "/api/v1/servers/{id}/mods/remove-orphans",
+            post(mods::deps::remove_orphans),
+        )
         .route("/api/v1/servers/{id}/mods/automatic", put(mods::automatic))
         .route(
             "/api/v1/servers/{id}/mods/{project_id}",

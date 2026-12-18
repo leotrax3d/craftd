@@ -1055,6 +1055,25 @@
       "previous": "Previous",
       "next": "Next",
       "page": "Page {{page}} of {{pages}}"
+    },
+    "dependenciesInstalled": "Required dependencies installed: {{titles}}.",
+    "dependencyMissing": "Required dependency {{title}} could not be installed: {{reason}}",
+    "optionalDependencies": "Optional dependencies (not installed): {{titles}}.",
+    "dependencyBadge": "Dependency",
+    "checkDependencies": "Check dependencies",
+    "checkDependenciesOk": "All required dependencies of {{count}} installed projects are present.",
+    "unresolved": {
+      "no_compatible_version": "no version fits this server's loader and Minecraft version",
+      "modrinth_not_found": "not found on Modrinth",
+      "not_a_mod": "not a mod or plugin",
+      "file_exists": "a file with this name exists already",
+      "too_many_dependencies": "too many dependencies",
+      "unknown": "unknown reason"
+    },
+    "orphans": {
+      "title": "Remove unused dependencies?",
+      "description": "Installed only as dependencies and no longer needed: {{titles}}.",
+      "action": "Remove"
     }
   },
   "wizard": {

@@ -162,11 +162,20 @@ impl Version {
 
     /// Projects this version cannot work without.
     pub fn required_projects(&self) -> Vec<String> {
+        self.projects_of_type("required")
+    }
+
+    /// Projects that add features but are not needed.
+    pub fn optional_projects(&self) -> Vec<String> {
+        self.projects_of_type("optional")
+    }
+
+    fn projects_of_type(&self, kind: &str) -> Vec<String> {
         let mut ids: Vec<String> = Vec::new();
         for id in self
             .dependencies
             .iter()
-            .filter(|d| d.dependency_type == "required")
+            .filter(|d| d.dependency_type == kind)
             .filter_map(|d| d.project_id.clone())
         {
             if !ids.contains(&id) {

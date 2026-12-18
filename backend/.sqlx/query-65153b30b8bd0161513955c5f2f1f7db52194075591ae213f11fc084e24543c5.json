@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT project_id, slug, title, version_id, version_number, folder, filename, sha512,\n                  installed_at\n           FROM server_mods WHERE server_id = ?1\n           ORDER BY title COLLATE NOCASE, project_id",
+  "query": "SELECT project_id, slug, title, version_id, version_number, folder, filename, sha512,\n                  installed_at, auto_installed AS \"auto_installed: bool\"\n           FROM server_mods WHERE server_id = ?1\n           ORDER BY title COLLATE NOCASE, project_id",
   "describe": {
     "columns": [
       {
@@ -101,6 +101,17 @@
             "name": "installed_at"
           }
         }
+      },
+      {
+        "name": "auto_installed: bool",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "server_mods",
+            "name": "auto_installed"
+          }
+        }
       }
     ],
     "parameters": {
@@ -115,8 +126,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "fb5e95e412550dcc2dac6dac2ba17f30b5f14e81c6269c8daeeef3fccddb380d"
+  "hash": "65153b30b8bd0161513955c5f2f1f7db52194075591ae213f11fc084e24543c5"
 }

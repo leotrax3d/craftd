@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO server_mod_deps (server_id, project_id, depends_on)\n             VALUES (?1, ?2, ?3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "8db7a8a06eb78eaf3ea5d79263bf9163ca0ccbaa5b5871db42b64b2e24bdc3e0"
+}

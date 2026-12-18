@@ -11,4 +11,9 @@ folder: string, filename: string, sha512: string,
 /**
  * Unix seconds.
  */
-installed_at: number, };
+installed_at: number, 
+/**
+ * Installed by craftd as a required dependency of another project, not
+ * chosen by a user.
+ */
+auto_installed: boolean, };

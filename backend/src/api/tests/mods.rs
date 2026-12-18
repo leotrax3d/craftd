@@ -44,6 +44,8 @@ fn fake_modrinth(t: &FakeTransport, jar: &[u8]) {
         )]),
     );
     t.route("cdn.modrinth.com", Reply::Ok(jar.to_vec()));
+    // No version of the dependency fits (tests that need one add it).
+    t.route("/project/depproj1/version", Reply::NotFound);
 }
 
 async fn setup() -> Setup {
@@ -196,7 +198,8 @@ async fn install_update_remove_flow() {
         .cookie(&s.admin)
         .send(&s.env.app)
         .await;
-    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(json_body(res).await["orphans"], json!([]));
     assert!(!s.dir().join("plugins/EssentialsX-2.0.jar").exists());
     assert_eq!(s.row_count().await, 0);
     let res = Req::delete(format!("{}/essx1234", s.base))
@@ -724,4 +727,208 @@ async fn automatic_installs_a_newer_release_once() {
     let list = json_body(Req::get(&s.base).cookie(&s.admin).send(&s.env.app).await).await;
     assert_eq!(list["automatic"], false);
     assert_eq!(list["mods"][0]["version_id"], "verA0001");
+}
+
+// --- Required dependencies --------------------------------------------------
+
+const VAULT: &[u8] = b"vault v1";
+
+/// Modrinth knows a compatible version of the dependency (Vault).
+fn fake_dependency(s: &Setup) {
+    s.env.modrinth.json(
+        "/project/depproj1/version",
+        &json!([version_json(
+            "verD0001",
+            "depproj1",
+            &["paper"],
+            "1.21.4",
+            "Vault-1.0.jar",
+            "https://cdn.modrinth.com/data/depproj1/versions/verD0001/Vault-1.0.jar",
+            VAULT
+        )]),
+    );
+    s.env
+        .modrinth
+        .route("Vault-1.0.jar", Reply::Ok(VAULT.to_vec()));
+}
+
+async fn post(s: &Setup, path: &str) -> Response {
+    Req::post(format!("{}{path}", s.base), None)
+        .cookie(&s.admin)
+        .send(&s.env.app)
+        .await
+}
+
+#[tokio::test]
+async fn required_dependencies_are_installed_with_the_mod() {
+    let s = setup().await;
+    let jar = b"essentials v1".to_vec();
+    fake_modrinth(&s.env.modrinth, &jar);
+    fake_dependency(&s);
+
+    let res = s.install(json!({ "project_id": "essx1234" })).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    let body = json_body(res).await;
+    assert_eq!(body["auto_installed"][0]["project_id"], "depproj1");
+    assert_eq!(body["auto_installed"][0]["auto_installed"], true);
+    assert_eq!(body["auto_installed"][0]["sha512"], sha512_hex(VAULT));
+    assert_eq!(body["dependencies"][0]["installed"], true);
+    assert_eq!(body["unresolved"], json!([]));
+    // Optional dependencies are listed, not installed.
+    assert_eq!(body["optional_dependencies"][0]["project_id"], "optproj1");
+    assert_eq!(body["optional_dependencies"][0]["installed"], false);
+    assert_eq!(s.row_count().await, 2);
+    assert_eq!(
+        std::fs::read(s.dir().join("plugins/Vault-1.0.jar")).expect("jar"),
+        VAULT
+    );
+    let list = json_body(Req::get(&s.base).cookie(&s.admin).send(&s.env.app).await).await;
+    let flags: Vec<(&str, bool)> = list["mods"]
+        .as_array()
+        .expect("mods")
+        .iter()
+        .map(|m| {
+            (
+                m["project_id"].as_str().expect("id"),
+                m["auto_installed"].as_bool().expect("flag"),
+            )
+        })
+        .collect();
+    assert!(flags.contains(&("essx1234", false)) && flags.contains(&("depproj1", true)));
+    assert!(
+        s.actions()
+            .await
+            .iter()
+            .filter(|a| *a == "server.mod_install")
+            .count()
+            >= 2
+    );
+
+    // Removing the project offers its dependency; nothing is removed yet.
+    let res = Req::delete(format!("{}/essx1234", s.base))
+        .cookie(&s.admin)
+        .send(&s.env.app)
+        .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let orphans = json_body(res).await["orphans"].clone();
+    assert_eq!(orphans[0]["project_id"], "depproj1");
+    assert_eq!(orphans[0]["title"], "Vault");
+    assert!(s.dir().join("plugins/Vault-1.0.jar").exists());
+
+    let res = post(&s, "/remove-orphans").await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(json_body(res).await[0]["project_id"], "depproj1");
+    assert!(!s.dir().join("plugins/Vault-1.0.jar").exists());
+    assert_eq!(s.row_count().await, 0);
+}
+
+#[tokio::test]
+async fn dependencies_in_use_are_not_orphans() {
+    let s = setup().await;
+    let jar = b"essentials v1".to_vec();
+    fake_modrinth(&s.env.modrinth, &jar);
+    fake_dependency(&s);
+    assert_eq!(
+        s.install(json!({ "project_id": "essx1234" }))
+            .await
+            .status(),
+        StatusCode::CREATED
+    );
+    // Vault was installed by craftd, but a user wants it as well: it is
+    // still needed by EssentialsX until that goes.
+    let res = post(&s, "/remove-orphans").await;
+    assert_eq!(json_body(res).await, json!([]));
+    assert_eq!(s.row_count().await, 2);
+}
+
+#[tokio::test]
+async fn a_failed_install_removes_the_dependencies_again() {
+    let s = setup().await;
+    let jar = b"essentials v1".to_vec();
+    fake_modrinth(&s.env.modrinth, &jar);
+    fake_dependency(&s);
+    // The mod's own download does not match its checksum.
+    s.env
+        .modrinth
+        .route("EssentialsX-1.0.jar", Reply::Ok(b"tampered".to_vec()));
+    let res = s.install(json!({ "project_id": "essx1234" })).await;
+    assert_eq!(error_code(res).await, "mod_hash_mismatch");
+    assert_eq!(s.row_count().await, 0);
+    assert!(!s.dir().join("plugins/Vault-1.0.jar").exists());
+    assert!(!s.dir().join("plugins/EssentialsX-1.0.jar").exists());
+}
+
+#[tokio::test]
+async fn a_dependency_with_a_bad_checksum_is_refused_like_any_download() {
+    let s = setup().await;
+    let jar = b"essentials v1".to_vec();
+    fake_modrinth(&s.env.modrinth, &jar);
+    fake_dependency(&s);
+    s.env
+        .modrinth
+        .route("Vault-1.0.jar", Reply::Ok(b"tampered".to_vec()));
+    let res = s.install(json!({ "project_id": "essx1234" })).await;
+    assert_eq!(error_code(res).await, "mod_hash_mismatch");
+    assert_eq!(s.row_count().await, 0);
+    assert!(!s.dir().join("plugins/EssentialsX-1.0.jar").exists());
+}
+
+#[tokio::test]
+async fn unresolvable_dependencies_are_reported_not_fatal_and_can_be_checked_later() {
+    let s = setup().await;
+    let jar = b"essentials v1".to_vec();
+    fake_modrinth(&s.env.modrinth, &jar);
+    // Modrinth has no version of Vault for this server (yet).
+    let res = s.install(json!({ "project_id": "essx1234" })).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    let body = json_body(res).await;
+    assert_eq!(body["unresolved"][0]["project_id"], "depproj1");
+    assert_eq!(body["unresolved"][0]["reason"], "modrinth_not_found");
+    assert_eq!(body["dependencies"][0]["installed"], false);
+    assert_eq!(s.row_count().await, 1);
+
+    // Later it exists: the check installs it for the installed mod.
+    s.env.modrinth.json(
+        "/version/verA0001",
+        &version_json(
+            "verA0001",
+            "essx1234",
+            &["paper", "spigot"],
+            "1.21.4",
+            "EssentialsX-1.0.jar",
+            &format!("{CDN}/verA0001/EssentialsX-1.0.jar"),
+            &jar,
+        ),
+    );
+    fake_dependency(&s);
+    let res = post(&s, "/check-dependencies").await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = json_body(res).await;
+    assert_eq!(body["installed"][0]["project_id"], "depproj1");
+    assert_eq!(body["unresolved"], json!([]));
+    assert_eq!(body["checked"], 1);
+    assert!(s.dir().join("plugins/Vault-1.0.jar").exists());
+
+    // Nothing is missing any more, and the dependency is in use.
+    let res = post(&s, "/check-dependencies").await;
+    assert_eq!(json_body(res).await["installed"], json!([]));
+    assert_eq!(
+        json_body(post(&s, "/remove-orphans").await).await,
+        json!([])
+    );
+}
+
+#[tokio::test]
+async fn dependency_endpoints_need_the_settings_permission() {
+    let s = setup().await;
+    let viewer_id = create_user(&s.env.app, &s.admin, "viewer", "viewer").await;
+    grant(&s.env, viewer_id, &s.id, &[Permission::View]).await;
+    let viewer = login_cookie(&s.env.app, "viewer").await;
+    for path in ["/check-dependencies", "/remove-orphans"] {
+        let res = Req::post(format!("{}{path}", s.base), None)
+            .cookie(&viewer)
+            .send(&s.env.app)
+            .await;
+        assert_eq!(res.status(), StatusCode::FORBIDDEN, "{path}");
+    }
 }

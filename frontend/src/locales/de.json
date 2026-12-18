@@ -1055,6 +1055,25 @@
       "previous": "Zurück",
       "next": "Weiter",
       "page": "Seite {{page}} von {{pages}}"
+    },
+    "dependenciesInstalled": "Benötigte Abhängigkeiten installiert: {{titles}}.",
+    "dependencyMissing": "Benötigte Abhängigkeit {{title}} konnte nicht installiert werden: {{reason}}",
+    "optionalDependencies": "Optionale Abhängigkeiten (nicht installiert): {{titles}}.",
+    "dependencyBadge": "Abhängigkeit",
+    "checkDependencies": "Abhängigkeiten prüfen",
+    "checkDependenciesOk": "Alle benötigten Abhängigkeiten von {{count}} installierten Projekten sind vorhanden.",
+    "unresolved": {
+      "no_compatible_version": "keine Version passt zu Loader und Minecraft-Version des Servers",
+      "modrinth_not_found": "auf Modrinth nicht gefunden",
+      "not_a_mod": "keine Mod und kein Plugin",
+      "file_exists": "eine Datei mit diesem Namen existiert bereits",
+      "too_many_dependencies": "zu viele Abhängigkeiten",
+      "unknown": "unbekannter Grund"
+    },
+    "orphans": {
+      "title": "Nicht mehr benötigte Abhängigkeiten entfernen?",
+      "description": "Nur als Abhängigkeit installiert und nicht mehr gebraucht: {{titles}}.",
+      "action": "Entfernen"
     }
   },
   "wizard": {

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO server_mods (server_id, project_id, slug, title, version_id, version_number,\n                                    folder, filename, sha512, installed_at, auto_installed)\n           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 11
+    },
+    "nullable": []
+  },
+  "hash": "2c71a76f1fd3a5558831cce0ff9f1114e82e9485a8dc3cf0754b78888841dd9b"
+}

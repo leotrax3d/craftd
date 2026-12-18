@@ -7,9 +7,11 @@ craftd searches and installs from [Modrinth](https://modrinth.com) only (no Curs
 Open a server's **Mods** page. Everyone with `view` sees what was installed through craftd; searching, installing, updating and removing need the `settings` permission (the same one that guards `server.properties`; the file manager's `files` permission is not required).
 
 - **Filtering:** results are limited to the server's loader and Minecraft version. Paper shows plugins (`paper`, `spigot`, `bukkit`) and installs into `plugins/`; Fabric, Forge and NeoForge show mods and install into `mods/`. **Vanilla** servers cannot load either, so the page only shows a hint. A server on `LATEST` or `SNAPSHOT` is resolved to the current version from Mojang's manifest.
-- **Install:** the newest compatible release (or beta/alpha if there is no release) is downloaded. Required dependencies are listed after the install but are not installed automatically.
+- **Install:** the newest compatible release (or beta/alpha if there is no release) is downloaded. Its **required dependencies** (Modrinth `dependency_type = required`) are installed too, recursively, each in the newest version that fits the server's loader and Minecraft version, with the same checks as any download (host, file name, SHA-512, size). A mod without them would stop the server at startup (Fabric: "Incompatible mods found"). If one of them fails to download, everything installed by that request is removed again. A required dependency that does not exist for this server (no fitting version, not on Modrinth, or a file of that name is there already) does not block the install; it is shown as a warning. **Optional** dependencies are only listed.
+- **Dependencies are tracked:** dependencies installed this way carry a *Dependency* badge. When you remove the last project that needs one, craftd offers to remove it as well (nothing is removed without confirmation).
+- **Check dependencies** installs the missing required dependencies of projects that are installed already (for example from before craftd did this). It reads each installed version from Modrinth (at most 50 projects).
 - **Update:** *Check for updates* looks for newer compatible versions (one Modrinth request per installed project, at most 50, cached for 10 minutes); *Update* downloads the new file and deletes the old one.
-- **Remove:** deletes the file and forgets the project.
+- **Remove:** deletes the file and forgets the project; unused auto-installed dependencies are offered for removal.
 - Restart the server to load changes. Install, update and remove are written to the audit log.
 - Installed projects are tracked in the database (project, version, file name, SHA-512). Files you add by hand are not tracked.
 
