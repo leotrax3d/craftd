@@ -233,3 +233,36 @@ async fn grant_players(s: &Setup, uid: i64) {
         .await
         .expect("grant");
 }
+
+async fn online_source(s: &Setup) -> Value {
+    let res = Req::get(&s.base).cookie(&s.admin).send(&s.env.app).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let view = json_body(res).await;
+    assert_eq!(view["online"], Value::Null);
+    view["online_source"].clone()
+}
+
+#[tokio::test]
+async fn online_list_tells_not_running_from_not_answering() {
+    let s = setup().await;
+    let container = container_id(&s.env, &s.id).await;
+    assert_eq!(online_source(&s).await, "not_running");
+
+    // Up, but the fake container has no address, so neither RCON nor the
+    // ping can answer: a failure of its own, not "not running".
+    s.env
+        .docker
+        .set_container_state(&container, ContainerState::Running, Health::Healthy);
+    assert_eq!(online_source(&s).await, "unavailable");
+
+    // A server whose health check is still starting has players too.
+    s.env
+        .docker
+        .set_container_state(&container, ContainerState::Running, Health::Starting);
+    assert_eq!(online_source(&s).await, "unavailable");
+
+    s.env
+        .docker
+        .set_container_state(&container, ContainerState::Exited, Health::None);
+    assert_eq!(online_source(&s).await, "not_running");
+}

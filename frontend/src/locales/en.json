@@ -535,7 +535,9 @@
     "online": {
       "title": "Online",
       "empty": "Nobody is online.",
-      "unavailable": "Only available while the server is running."
+      "unavailable": "Only available while the server is running.",
+      "failed": "Could not read the player list right now.",
+      "countOnly": "{{count}} online (names unavailable right now)."
     },
     "whitelist": {
       "title": "Whitelist",

@@ -114,6 +114,62 @@ pub fn choose_method(status: ServerStatus) -> Option<Method> {
     }
 }
 
+/// Where the online list of the players view came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum OnlineSource {
+    /// RCON `list`: names and count.
+    Rcon,
+    /// Server list ping: the count only.
+    Ping,
+    /// The server is not up, so nobody was asked.
+    NotRunning,
+    /// The server is up but neither RCON nor the ping answered.
+    Unavailable,
+}
+
+/// The players online, as far as they could be found out.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Online {
+    pub source: OnlineSource,
+    pub names: Option<Vec<String>>,
+    pub count: Option<u32>,
+}
+
+/// Combines the answers of RCON `list` and of the server list ping. `asked`
+/// is false when the server is not up (nothing was asked at all). RCON wins;
+/// the ping is the fallback and knows the count only.
+pub fn summarize_online(asked: bool, rcon_reply: Option<&str>, ping_online: Option<u32>) -> Online {
+    if !asked {
+        return Online {
+            source: OnlineSource::NotRunning,
+            names: None,
+            count: None,
+        };
+    }
+    if let Some(text) = rcon_reply {
+        let names = parse_online(text);
+        return Online {
+            source: OnlineSource::Rcon,
+            count: u32::try_from(names.len()).ok(),
+            names: Some(names),
+        };
+    }
+    match ping_online {
+        Some(count) => Online {
+            source: OnlineSource::Ping,
+            names: None,
+            count: Some(count),
+        },
+        None => Online {
+            source: OnlineSource::Unavailable,
+            names: None,
+            count: None,
+        },
+    }
+}
+
 /// Parses the reply to `list`: `There are 2 of a max of 20 players online: a, b`.
 pub fn parse_online(text: &str) -> Vec<String> {
     let Some((_, names)) = text.split_once(':') else {
@@ -239,6 +295,29 @@ mod tests {
             vec!["Alice", "Bob_1"]
         );
         assert!(parse_online("There are 0 of a max of 20 players online: ").is_empty());
+    }
+
+    #[test]
+    fn online_list_falls_back_from_rcon_to_ping() {
+        let reply = "There are 2 of a max of 20 players online: Alice, Bob_1";
+        let rcon = summarize_online(true, Some(reply), Some(5));
+        assert_eq!(rcon.source, OnlineSource::Rcon);
+        assert_eq!(rcon.names, Some(vec!["Alice".into(), "Bob_1".into()]));
+        assert_eq!(rcon.count, Some(2));
+
+        let ping = summarize_online(true, None, Some(3));
+        assert_eq!(
+            (ping.source, ping.names, ping.count),
+            (OnlineSource::Ping, None, Some(3))
+        );
+
+        // Up, but nobody answers: a failure, not "not running".
+        let none = summarize_online(true, None, None);
+        assert_eq!(none.source, OnlineSource::Unavailable);
+
+        let down = summarize_online(false, Some(reply), Some(1));
+        assert_eq!(down.source, OnlineSource::NotRunning);
+        assert_eq!(down.names, None);
     }
 
     #[test]

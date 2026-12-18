@@ -13,6 +13,7 @@ import { useServers, useServersLive } from '@/features/servers/api'
 import { StatusBadge } from '@/features/servers/StatusBadge'
 import { useAddPlayer, useKickPlayer, usePlayers, useRemovePlayer } from './api'
 import { hasName, suggestNames } from './names'
+import { onlineEmptyMessage } from './online'
 import { avatarUrl, isValidPlayerName, isValidReason, REASON_MAX } from './validation'
 
 export default function PlayersPage() {
@@ -80,7 +81,10 @@ function Players({ id }: { id: string }) {
         <div className="grid gap-4 lg:grid-cols-2">
           <Section
             title={t('players.online.title')}
-            empty={view.online === null ? t('players.online.unavailable') : t('players.online.empty')}
+            empty={(() => {
+              const m = onlineEmptyMessage(view.online_source, view.online_count)
+              return t(m.key, m.values ?? {})
+            })()}
             rows={(view.online ?? []).map((name) => ({
               name,
               badge: hasName(opNames, name) ? t('players.op') : null,

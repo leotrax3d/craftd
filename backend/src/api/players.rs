@@ -29,11 +29,12 @@ use crate::{
     docker::{Managed, ServerStatus},
     error::ApiError,
     live,
+    minecraft::ping,
     players::{
         choose_method,
         files::{self, Change, FileError, ListFile},
         mojang::ProfileError,
-        parse_online, validate_name, validate_reason, Method, PlayerList,
+        summarize_online, validate_name, validate_reason, Method, OnlineSource, PlayerList,
     },
     rcon::{self, RconError},
     state::SharedState,
@@ -85,9 +86,14 @@ pub struct PlayersView {
     /// How changes would be applied right now; `None` while the server is
     /// starting, stopping or paused (changes are refused).
     pub method: Option<Method>,
-    /// Names of the players online; `None` if the server is not running or
-    /// RCON did not answer.
+    /// Names of the players online; `None` if the server is not up or RCON
+    /// did not answer (see `online_source`).
     pub online: Option<Vec<String>>,
+    /// Number of players online, from RCON or, if RCON failed, the server
+    /// list ping (then without names).
+    pub online_count: Option<u32>,
+    /// Where `online` and `online_count` came from, or why they are empty.
+    pub online_source: OnlineSource,
     /// Players seen on this server recently (from the statistics), newest
     /// first. For name suggestions.
     pub recent: Vec<String>,
@@ -251,25 +257,33 @@ pub async fn list(
     CurrentUser(user): CurrentUser,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Json<PlayersView>, ApiError> {
-    let (_, status, managed) = context(&state, &user, id).await?;
+    let (rec, status, managed) = context(&state, &user, id).await?;
     let whitelist = read_file(&state, id, ListFile::Whitelist).await?;
     let ops = read_file(&state, id, ListFile::Ops).await?;
     let bans = read_file(&state, id, ListFile::Bans).await?;
     let ip_bans = read_file(&state, id, ListFile::BannedIps).await?;
 
-    // Never wakes a sleeping server: only a running one is asked.
-    let online = match (status, &managed) {
-        (ServerStatus::Running, Some(m)) => rcon_exec(&state, id, m, "list")
-            .await
-            .ok()
-            .map(|text| parse_online(&text)),
-        _ => None,
-    };
+    // Never wakes a sleeping server: only an awake one is asked. A server
+    // that is still starting (health check not yet green) already has
+    // players, so it is asked too.
+    let awake = matches!(status, ServerStatus::Running | ServerStatus::Starting);
+    let (mut reply, mut ping) = (None, None);
+    if let (true, Some(m)) = (awake, &managed) {
+        reply = rcon_exec(&state, id, m, "list").await.ok();
+        if reply.is_none() {
+            ping = ping::ping_any(&live::ping_addrs(m, rec.port))
+                .await
+                .map(|p| p.online);
+        }
+    }
+    let online = summarize_online(awake && managed.is_some(), reply.as_deref(), ping);
     let s = |v: &Value, k: &str| files::str_field(v, k);
     Ok(Json(PlayersView {
         status,
         method: choose_method(status),
-        online,
+        online: online.names,
+        online_count: online.count,
+        online_source: online.source,
         recent: db::stats::recent_names(&state.db, id, RECENT_PLAYERS).await?,
         whitelist: whitelist
             .iter()

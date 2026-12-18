@@ -2,6 +2,7 @@
 import type { BanEntry } from "./BanEntry";
 import type { IpBanEntry } from "./IpBanEntry";
 import type { Method } from "./Method";
+import type { OnlineSource } from "./OnlineSource";
 import type { OpEntry } from "./OpEntry";
 import type { PlayerEntry } from "./PlayerEntry";
 import type { ServerStatus } from "./ServerStatus";
@@ -13,10 +14,19 @@ export type PlayersView = { status: ServerStatus,
  */
 method: Method | null, 
 /**
- * Names of the players online; `None` if the server is not running or
- * RCON did not answer.
+ * Names of the players online; `None` if the server is not up or RCON
+ * did not answer (see `online_source`).
  */
 online: Array<string> | null, 
+/**
+ * Number of players online, from RCON or, if RCON failed, the server
+ * list ping (then without names).
+ */
+online_count: number | null, 
+/**
+ * Where `online` and `online_count` came from, or why they are empty.
+ */
+online_source: OnlineSource, 
 /**
  * Players seen on this server recently (from the statistics), newest
  * first. For name suggestions.

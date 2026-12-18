@@ -535,7 +535,9 @@
     "online": {
       "title": "Online",
       "empty": "Niemand ist online.",
-      "unavailable": "Nur verfügbar, solange der Server läuft."
+      "unavailable": "Nur verfügbar, solange der Server läuft.",
+      "failed": "Die Spielerliste konnte gerade nicht gelesen werden.",
+      "countOnly": "{{count}} online (Namen gerade nicht verfügbar)."
     },
     "whitelist": {
       "title": "Whitelist",
