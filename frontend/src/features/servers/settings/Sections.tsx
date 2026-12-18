@@ -1,3 +1,4 @@
+import { Gamerules } from '../LiveGameplay'
 import { PublicVisibility } from '../PublicStatus'
 import { useMe } from '@/features/auth/api'
 import { useState } from 'react'
@@ -67,7 +68,10 @@ export function General({ server }: { server: Server }) {
 }
 
 export function Properties({ server, section }: { server: Server; section: 'gameplay' | 'world' }) {
-  return <PropertiesSection serverId={server.id} pick={keysOf(section)} />
+  return <div className="space-y-4">
+    <PropertiesSection serverId={server.id} pick={keysOf(section)} />
+    {section === 'gameplay' && <Gamerules id={server.id} running={server.status === 'running'} />}
+  </div>
 }
 
 export function Network({ server }: { server: Server }) {

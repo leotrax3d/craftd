@@ -294,12 +294,16 @@ pub async fn profile(
                     .or_else(|| v.get("minecraft:play_one_minute").and_then(Value::as_u64))
             })
             .map(|t| t / 20);
-        let deaths = custom.map(|v| {
-            v.get("minecraft:deaths")
-                .and_then(Value::as_u64)
-                .unwrap_or(0)
-        });
-        Ok(Json(json!({"seconds":play,"deaths":deaths})))
+        let counter =
+            |key: &str| custom.map(|stats| stats.get(key).and_then(Value::as_u64).unwrap_or(0));
+        Ok(Json(json!({
+            "seconds": play,
+            "deaths": counter("minecraft:deaths"),
+            "mobKills": counter("minecraft:mob_kills"),
+            "playerKills": counter("minecraft:player_kills"),
+            "walkedMeters": counter("minecraft:walk_one_cm").map(|value| value / 100),
+            "jumps": counter("minecraft:jump"),
+        })))
     })
     .await
 }

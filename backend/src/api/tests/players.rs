@@ -316,7 +316,10 @@ async fn profile_and_chunk_map_read_local_world() {
     let get =
         |suffix: &str| Req::get(format!("/api/v1/servers/{}/{suffix}", s.id)).cookie(&s.admin);
     let profile = json_body(get("profile/Sam").send(&s.env.app).await).await;
-    assert_eq!(profile, json!({"deaths":4,"seconds":1200}));
+    assert_eq!(
+        profile,
+        json!({"deaths":4,"seconds":1200,"mobKills":0,"playerKills":0,"walkedMeters":0,"jumps":0})
+    );
     let map = json_body(get("map?x=-1&z=0").send(&s.env.app).await).await;
     assert_eq!(map["chunks"], json!([[-512, 0]]));
 }

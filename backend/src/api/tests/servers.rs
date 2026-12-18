@@ -636,3 +636,18 @@ async fn public_status_requires_explicit_publication_and_hides_internal_fields()
     );
     assert_eq!(json_body(list().send(&env.app).await).await, json!([]));
 }
+
+#[tokio::test]
+async fn live_gameplay_tools_require_login_and_a_running_server() {
+    let env = test_env().await;
+    let admin = setup_admin(&env.app).await;
+    let server = create_server(&env, &admin, "Survival", 25570).await;
+    let id = server["id"].as_str().expect("server ID");
+    for feature in ["gamerules", "spark"] {
+        let path = format!("/api/v1/servers/{id}/{feature}");
+        let anonymous = Req::get(&path).send(&env.app).await;
+        assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+        let stopped = Req::get(&path).cookie(&admin).send(&env.app).await;
+        assert_eq!(stopped.status(), StatusCode::CONFLICT);
+    }
+}

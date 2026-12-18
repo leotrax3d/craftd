@@ -7,6 +7,7 @@ mod backups;
 mod console;
 pub(crate) mod discord;
 mod files;
+mod gameplay;
 mod icon;
 mod initial;
 mod minecraft;
@@ -130,6 +131,11 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route("/api/v1/users/{id}/totp", delete(users::reset_totp))
         .route("/api/v1/discord", get(discord::status).post(discord::save))
         .route("/api/v1/servers/{id}/history", get(servers::history))
+        .route(
+            "/api/v1/servers/{id}/gamerules",
+            get(gameplay::read).put(gameplay::write),
+        )
+        .route("/api/v1/servers/{id}/spark", get(gameplay::spark))
         .route(
             "/api/v1/servers/{id}/world",
             get(worlds::overview).post(worlds::import),

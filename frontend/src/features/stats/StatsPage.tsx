@@ -1,3 +1,4 @@
+import { Spark } from '../servers/LiveGameplay'
 import { analyze } from './lag'
 import { useMemo, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
@@ -96,6 +97,7 @@ function Stats({ id }: { id: string }) {
         </CardContent>
       </Card>}
       {stats.data && <Charts data={stats.data} />}
+      {server?.permissions.includes("console") && <Spark id={id} running={status === "running"} />}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

@@ -48,10 +48,11 @@ function Profile(props: Props) {
   const profile = useQuery({
     queryKey: ['profile', props.id, props.name],
     queryFn: () =>
-      apiFetch<{ seconds: number | null; deaths: number | null }>(
+      apiFetch<{ seconds: number | null; deaths: number | null; mobKills: number | null; playerKills: number | null; walkedMeters: number | null; jumps: number | null }>(
         `/api/v1/servers/${props.id}/profile/${encodeURIComponent(props.name)}`,
       ),
   })
+  const counters = ['mobKills', 'playerKills', 'walkedMeters', 'jumps'] as const
   const seconds = profile.data?.seconds
   return (
     <>
@@ -64,6 +65,7 @@ function Profile(props: Props) {
         <span>
           {t('tools.deaths')} · {profile.data?.deaths ?? '—'}
         </span>
+        {counters.map(key => <span key={key}>{t('liveGameplay.' + key)} · {profile.data?.[key]?.toLocaleString() ?? '—'}</span>)}
       </div>
       {!props.offline && (
         <>

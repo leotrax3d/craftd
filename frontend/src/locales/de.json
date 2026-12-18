@@ -1,4 +1,5 @@
 {
+  "liveGameplay": {"mobKills": "Getötete Kreaturen", "playerKills": "Getötete Spieler", "walkedMeters": "Gegangen (m)", "jumps": "Sprünge", "title": "Spielregeln", "running": "Starte den Server, um Spielregeln zu ändern.", "inventory": "Inventar beim Tod behalten", "mobGriefing": "Kreaturen dürfen Blöcke verändern", "daylight": "Tageszeit läuft weiter", "weather": "Wetter wechselt", "fire": "Feuerschaden", "spark": "Tickdaten abrufen", "sparkHint": "Liest TPS und Tickdauer über Spark. Spark muss auf dem Server verfügbar sein."},
   "crashAdvice": {"memory": "Das Log meldet einen JVM-Speicherfehler. Prüfe Heap und Garbage Collection vor einer RAM-Erhöhung.", "port": "Der Server konnte den Port nicht belegen. Prüfe, ob die Portzuweisung doppelt ist.", "java": "Die Java-Laufzeit kann den Server oder einen Mod nicht laden. Prüfe die erforderliche Java-Version.", "mods": "Prüfe, ob die genannten Mods und Abhängigkeiten zur Minecraft-Version und zum Loader passen.", "disk": "Prüfe vor dem Neustart den freien Platz auf dem Serverlaufwerk."},
   "publicStatus": {"title": "Serverstatus", "empty": "Keine Server veröffentlicht.", "players": "{{count}} online", "publish": "Server auf der öffentlichen Statusseite anzeigen", "drag": "Zum Sortieren ziehen", "up": "{{name}} nach oben", "down": "{{name}} nach unten", "memory": "Speichernutzung im gewählten Zeitraum · {{percent}} % der Messintervalle lagen bei mindestens 90 % des Containerlimits.", "memoryAdvice": "Prüfe vor einer RAM-Erhöhung die JVM-Speichernutzung und Garbage Collection. Halte auch auf dem Host genügend Speicher frei."},
   "logs": {
@@ -284,6 +285,7 @@
     }
   },
   "errors": {
+    "gamerule_unavailable": "Die Spielregel ist auf diesem Server nicht verfügbar oder konnte nicht geprüft werden.",
     "discord_failed": "Discord konnte nicht erreicht werden. Prüfe die Webhook-URL und die Verbindung.",
     "recent_backup": "Erstelle zuerst ein vollständiges Backup. Es darf höchstens eine Stunde alt sein.",
     "software_locked": "Ein bestätigter Wechsel ist nur für Administratoren und Server ohne verwaltetes Modpack möglich.",
