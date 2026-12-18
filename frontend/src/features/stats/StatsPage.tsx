@@ -146,7 +146,7 @@ function Charts({ data }: { data: StatsSeries }) {
 
   const charts = useMemo(() => {
     const peak = data.step > 30
-    const list: { key: string; title: string; series: ChartSeries[]; format: (v: number) => string; max?: number; min?: number }[] = [
+    const list: { key: string; title: string; series: ChartSeries[]; format: (v: number) => string; max?: number; min?: number; integer?: boolean }[] = [
       {
         key: 'players',
         title: t('stats.players'),
@@ -155,6 +155,7 @@ function Charts({ data }: { data: StatsSeries }) {
           ...(peak ? [line(t('stats.peak'), data.players_max, BLUE, { step: true, dashed: true })] : []),
         ],
         format: formatNumber,
+        integer: true,
       },
       {
         key: 'tps',
@@ -203,7 +204,7 @@ function Charts({ data }: { data: StatsSeries }) {
       {
         key: 'disk',
         title: t('stats.disk'),
-        series: [line(t('stats.disk'), data.disk, VIOLET)],
+        series: [line(t('stats.disk'), data.disk, VIOLET, { join: true })],
         format: formatMegabytes,
       },
     ]
@@ -223,7 +224,7 @@ function Charts({ data }: { data: StatsSeries }) {
         <div className="grid gap-4 lg:grid-cols-2">
           {charts.map((c) => (
             <ChartCard key={c.key} title={c.title}>
-              <UPlotChart ts={ts} series={c.series} format={c.format} min={c.min} max={c.max} />
+              <UPlotChart ts={ts} series={c.series} format={c.format} min={c.min} max={c.max} integer={c.integer} />
             </ChartCard>
           ))}
         </div>

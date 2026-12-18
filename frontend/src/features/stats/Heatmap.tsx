@@ -15,8 +15,8 @@ export function Heatmap({ cells }: { cells: HeatmapCell[] }) {
   const days = useMemo(() => weekdayNames(i18n.language), [i18n.language])
   const max = Math.max(0, ...cells.map((c) => c.avg))
   return (
-    <div className="overflow-x-auto">
-      <div className="grid min-w-[28rem] gap-0.5" style={{ gridTemplateColumns: `2.5rem repeat(${HOURS}, 1fr)` }}>
+    <div>
+      <div className="grid gap-0.5" style={{ gridTemplateColumns: `2rem repeat(${HOURS}, 1fr)` }}>
         <span />
         {Array.from({ length: HOURS }, (_, h) => (
           <span key={h} className="text-center text-[10px] text-muted-foreground">
