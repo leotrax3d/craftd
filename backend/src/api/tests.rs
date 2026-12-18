@@ -117,6 +117,7 @@ async fn test_env() -> TestEnv {
         manifest.clone(),
         std::sync::Arc::new(FakeProfiles),
         TEST_MAX_UPLOAD,
+        Default::default(),
     )
     .expect("state");
     TestEnv {

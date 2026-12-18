@@ -17,6 +17,9 @@ services:
       # URL you open craftd at. Required for login over plain HTTP
       # (e.g. http://192.168.1.10:8080) and behind a reverse proxy.
       # CRAFTD_PUBLIC_URL: https://craftd.example.com
+      # Reverse proxy IPs/CIDRs (IPv4/IPv6, comma-separated) whose
+      # X-Forwarded-For is trusted for rate limiting and the audit log.
+      # CRAFTD_TRUSTED_PROXY: 172.18.0.0/16
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /srv/craftd:/data

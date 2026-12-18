@@ -4,6 +4,8 @@ use std::{net::SocketAddr, path::PathBuf};
 
 use anyhow::{bail, Context};
 
+use crate::clientip::TrustedProxies;
+
 #[derive(Debug, Clone)]
 pub struct Config {
     pub bind: SocketAddr,
@@ -18,6 +20,8 @@ pub struct Config {
     pub docker_network: Option<String>,
     /// `CRAFTD_MAX_UPLOAD_MB`: largest file-manager upload in bytes.
     pub max_upload_bytes: u64,
+    /// `CRAFTD_TRUSTED_PROXY`: reverse proxies whose `X-Forwarded-For` is trusted.
+    pub trusted_proxies: TrustedProxies,
 }
 
 /// Default for `CRAFTD_MAX_UPLOAD_MB`.
@@ -105,6 +109,10 @@ impl Config {
             Ok(v) if !v.trim().is_empty() => parse_upload_mb(&v)?,
             _ => DEFAULT_MAX_UPLOAD_MB,
         };
+        let trusted_proxies = match std::env::var("CRAFTD_TRUSTED_PROXY") {
+            Ok(v) => TrustedProxies::parse(&v).context("invalid CRAFTD_TRUSTED_PROXY")?,
+            _ => TrustedProxies::default(),
+        };
         Ok(Self {
             bind,
             data_dir: PathBuf::from(data_dir),
@@ -112,6 +120,7 @@ impl Config {
             public_url,
             docker_network,
             max_upload_bytes: max_upload_mb * 1024 * 1024,
+            trusted_proxies,
         })
     }
 }

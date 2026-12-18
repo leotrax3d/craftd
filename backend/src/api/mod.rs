@@ -55,18 +55,30 @@ pub struct ApiPath<T>(pub T);
 #[from_request(via(axum::extract::Query), rejection(ApiError))]
 pub struct ApiQuery<T>(pub T);
 
-/// Peer address of the TCP connection. Behind a reverse proxy this is the
-/// proxy's address; forwarded headers are not trusted.
+/// The client's IP address, used for rate limiting and the audit log. This
+/// is the TCP peer, unless the peer is a trusted proxy (`CRAFTD_TRUSTED_PROXY`),
+/// in which case it comes from `X-Forwarded-For`.
 pub struct ClientIp(pub Option<IpAddr>);
 
-impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
+impl FromRequestParts<SharedState> for ClientIp {
     type Rejection = Infallible;
 
-    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Infallible> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &SharedState,
+    ) -> Result<Self, Infallible> {
         let ip = parts
             .extensions
             .get::<ConnectInfo<SocketAddr>>()
-            .map(|c| c.0.ip());
+            .map(|c| c.0.ip())
+            .map(|peer| {
+                let xff = parts
+                    .headers
+                    .get_all("x-forwarded-for")
+                    .iter()
+                    .map(|v| v.to_str().unwrap_or_default());
+                state.trusted_proxies.resolve(peer, xff)
+            });
         Ok(Self(ip))
     }
 }

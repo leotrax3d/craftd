@@ -6,6 +6,7 @@ use sqlx::SqlitePool;
 
 use crate::{
     auth::{limiter::LoginLimiter, password::Passwords, totp::SecretBox},
+    clientip::TrustedProxies,
     config::ServerPaths,
     docker::DockerApi,
     live::{CpuTracker, Provisioning},
@@ -38,6 +39,8 @@ pub struct AppState {
     pub profiles: ProfileCache,
     /// Largest file-manager upload in bytes (`CRAFTD_MAX_UPLOAD_MB`).
     pub max_upload_bytes: u64,
+    /// Proxies whose forwarded client IP is believed (`CRAFTD_TRUSTED_PROXY`).
+    pub trusted_proxies: TrustedProxies,
 }
 
 impl AppState {
@@ -51,6 +54,7 @@ impl AppState {
         manifest: Arc<dyn ManifestSource>,
         profiles: Arc<dyn ProfileSource>,
         max_upload_bytes: u64,
+        trusted_proxies: TrustedProxies,
     ) -> anyhow::Result<SharedState> {
         Ok(Arc::new(Self {
             db,
@@ -67,6 +71,7 @@ impl AppState {
             versions: VersionCache::new(manifest, CACHE_TTL),
             profiles: ProfileCache::new(profiles),
             max_upload_bytes,
+            trusted_proxies,
         }))
     }
 }

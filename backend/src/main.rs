@@ -2,6 +2,7 @@
 
 mod api;
 mod auth;
+mod clientip;
 mod config;
 mod db;
 mod docker;
@@ -90,6 +91,7 @@ async fn main() -> anyhow::Result<()> {
         std::sync::Arc::new(minecraft::versions::MojangSource::new()),
         std::sync::Arc::new(players::mojang::MojangProfiles::new()),
         config.max_upload_bytes,
+        config.trusted_proxies.clone(),
     )?;
 
     let listener = tokio::net::TcpListener::bind(config.bind)

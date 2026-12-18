@@ -21,6 +21,7 @@ create the first administrator account; afterwards the wizard is disabled.
 | `CRAFTD_HOST_DATA_DIR` | – | absolute path of `CRAFTD_DATA_DIR` on the Docker host; required when craftd itself runs in a container (see below) |
 | `CRAFTD_DOCKER_NETWORK` | – | Docker network server containers join; set it to the network craftd runs in so craftd can read player counts (the provided compose file does) |
 | `CRAFTD_MAX_UPLOAD_MB` | `100` | largest file-manager upload in MB (1–10240); see [docs/files.md](docs/files.md) |
+| `CRAFTD_TRUSTED_PROXY` | – | comma-separated IPs/CIDRs (IPv4 and IPv6) of your reverse proxy, e.g. `172.18.0.0/16, fd00::/8`; only then is `X-Forwarded-For` used for the client IP (see below) |
 | `CRAFTD_LOG` | `info` | log level |
 | `DOCKER_HOST` | local socket | Docker connection |
 
@@ -128,7 +129,15 @@ server):
   Behind a reverse proxy, set `CRAFTD_PUBLIC_URL`.
 - Sessions expire 7 days after login. After 5 failed logins an account is
   locked for 15 minutes; each client IP may try 10 logins, then one every 30 s.
-  Behind a reverse proxy all clients share the proxy's IP for this limit.
+  By default craftd uses the TCP peer address, so behind a reverse proxy all
+  clients share the proxy's IP for this limit and in the audit log.
+- To use the real client IP, set `CRAFTD_TRUSTED_PROXY` to your proxy's
+  address(es). Requests from other peers ignore `X-Forwarded-For` (so it cannot
+  be spoofed). For trusted peers the header is read right to left, skipping
+  trusted proxies; the first other entry is the client. A malformed header
+  falls back to the peer address. An invalid value stops craftd at startup.
+  Make sure the proxy sets or appends `X-Forwarded-For` and that craftd's port
+  is not reachable except through it.
 
 ### Two-factor authentication (TOTP)
 
