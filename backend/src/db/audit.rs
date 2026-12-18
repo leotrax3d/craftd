@@ -40,6 +40,7 @@ pub enum Action {
     ServerPlayerAdd,
     ServerPlayerRemove,
     ServerPlayerKick,
+    ServerPropertiesUpdate,
     ServerPermissionSet,
     ServerPermissionRevoke,
 }
@@ -70,6 +71,7 @@ impl Action {
             Self::ServerPlayerAdd => "server.player_add",
             Self::ServerPlayerRemove => "server.player_remove",
             Self::ServerPlayerKick => "server.player_kick",
+            Self::ServerPropertiesUpdate => "server.properties_update",
             Self::ServerPermissionSet => "server.permission_set",
             Self::ServerPermissionRevoke => "server.permission_revoke",
         }

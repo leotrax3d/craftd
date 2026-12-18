@@ -143,7 +143,8 @@
       "server_console_command": "Sent console command",
       "server_player_add": "Added a player to a list",
       "server_player_remove": "Removed a player from a list",
-      "server_player_kick": "Kicked a player"
+      "server_player_kick": "Kicked a player",
+      "server_properties_update": "Changed server.properties"
     }
   },
   "errors": {
@@ -199,7 +200,11 @@
     "player_not_listed": "The player is not on this list.",
     "server_not_running": "This is only possible while the server is running.",
     "rcon_auth_failed": "RCON rejected the password.",
-    "rcon_timeout": "The server did not answer in time."
+    "rcon_timeout": "The server did not answer in time.",
+    "managed_property": "This key is managed by craftd and cannot be changed here.",
+    "invalid_property": "A value is invalid.",
+    "invalid_property_key": "This is not a valid property key.",
+    "properties_file_invalid": "server.properties cannot be used (symlink, too large or not UTF-8)."
   },
   "account": {
     "currentPassword": "Current password",
@@ -323,7 +328,8 @@
       }
     },
     "console": "Console",
-    "playersPage": "Players"
+    "playersPage": "Players",
+    "settingsPage": "Settings"
   },
   "console": {
     "title": "Console: {{name}}",
@@ -408,6 +414,157 @@
     "ipBans": {
       "title": "Banned IP addresses",
       "description": "Read-only. Manage them from the console."
+    }
+  },
+  "serverSettings": {
+    "title": "Server settings: {{name}}",
+    "back": "Back to servers",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "fixErrors": "Fix the highlighted fields first.",
+    "noFile": "server.properties does not exist yet. It is created when the server starts for the first time; saving now creates it with only your changes.",
+    "restartRequired_zero": "No changes to save.",
+    "restartRequired_one": "Saved {{count}} change. Restart the server for it to take effect.",
+    "restartRequired_other": "Saved {{count}} changes. Restart the server for them to take effect.",
+    "range": "Allowed: {{min}} to {{max}}",
+    "known": {
+      "title": "Game settings",
+      "description": "Common options of server.properties. Changes apply after the next restart."
+    },
+    "extra": {
+      "title": "Other properties",
+      "description": "Entries craftd has no form for. Keys: letters, digits, . _ - ; values: a single line.",
+      "empty": "No other properties.",
+      "key": "Key",
+      "value": "Value",
+      "add": "Add property",
+      "remove": "Remove {{key}}",
+      "problem": {
+        "key": "Invalid key (1–64 characters: letters, digits, . _ -).",
+        "duplicate": "This key is used twice.",
+        "known": "This option has its own field above.",
+        "managed": "This key is managed by craftd and cannot be set.",
+        "value": "The value must be a single line (at most 1024 characters)."
+      }
+    },
+    "managed": {
+      "title": "Managed by craftd",
+      "description": "These keys are set by craftd (ports and RCON). They are locked and their values are not shown, so the server stays reachable by the panel."
+    },
+    "problem": {
+      "number": "Enter a whole number.",
+      "range": "The number is out of range.",
+      "option": "Choose one of the allowed values.",
+      "long": "The text is too long.",
+      "control": "Control characters are not allowed."
+    },
+    "options": {
+      "peaceful": "Peaceful",
+      "easy": "Easy",
+      "normal": "Normal",
+      "hard": "Hard",
+      "survival": "Survival",
+      "creative": "Creative",
+      "adventure": "Adventure",
+      "spectator": "Spectator"
+    },
+    "fields": {
+      "motd": {
+        "label": "Message of the day",
+        "description": "Text shown below the server name in the multiplayer list. Use a line break for a second line."
+      },
+      "difficulty": {
+        "label": "Difficulty",
+        "description": "How hard the game is. Applies to new worlds and is enforced on restart."
+      },
+      "gamemode": {
+        "label": "Default game mode",
+        "description": "Game mode new players start in."
+      },
+      "force-gamemode": {
+        "label": "Force game mode",
+        "description": "Reset players to the default game mode every time they join."
+      },
+      "hardcore": {
+        "label": "Hardcore",
+        "description": "Players are banned (spectator) after dying and the difficulty is locked to hard."
+      },
+      "max-players": {
+        "label": "Maximum players",
+        "description": "How many players can be online at the same time."
+      },
+      "pvp": {
+        "label": "Player versus player",
+        "description": "Allow players to damage each other."
+      },
+      "online-mode": {
+        "label": "Online mode",
+        "description": "Verify players with Mojang's account servers. Turn off only for cracked or proxy setups; it makes impersonation possible."
+      },
+      "white-list": {
+        "label": "Whitelist",
+        "description": "Only players on the whitelist can join."
+      },
+      "enforce-whitelist": {
+        "label": "Enforce whitelist",
+        "description": "Kick players that are not on the whitelist when it changes."
+      },
+      "view-distance": {
+        "label": "View distance",
+        "description": "How many chunks around a player the server sends. Higher values use more CPU and RAM."
+      },
+      "simulation-distance": {
+        "label": "Simulation distance",
+        "description": "How far around a player entities and blocks are ticked. Higher values use more CPU."
+      },
+      "spawn-protection": {
+        "label": "Spawn protection",
+        "description": "Radius around the world spawn that only operators can change. 0 disables it."
+      },
+      "allow-flight": {
+        "label": "Allow flight",
+        "description": "Do not kick players for flying (needed by some mods and plugins)."
+      },
+      "allow-nether": {
+        "label": "Allow the Nether",
+        "description": "Players can travel to the Nether."
+      },
+      "enable-command-block": {
+        "label": "Command blocks",
+        "description": "Allow command blocks to run commands."
+      },
+      "spawn-monsters": {
+        "label": "Spawn monsters",
+        "description": "Hostile mobs spawn naturally."
+      },
+      "spawn-animals": {
+        "label": "Spawn animals",
+        "description": "Animals spawn naturally."
+      },
+      "spawn-npcs": {
+        "label": "Spawn villagers",
+        "description": "Villagers spawn naturally."
+      },
+      "generate-structures": {
+        "label": "Generate structures",
+        "description": "Generate villages, strongholds and other structures in new chunks."
+      },
+      "level-name": {
+        "label": "World folder name",
+        "description": "Name of the world folder. Changing it makes the server create or load another world."
+      },
+      "level-seed": {
+        "label": "World seed",
+        "description": "Seed for new worlds. It has no effect on a world that already exists."
+      },
+      "max-world-size": {
+        "label": "Maximum world size",
+        "description": "Maximum radius of the world border in blocks."
+      },
+      "player-idle-timeout": {
+        "label": "Idle timeout (minutes)",
+        "description": "Kick players that are idle for this many minutes. 0 disables it."
+      }
     }
   }
 }

@@ -7,6 +7,7 @@ import {
   Play,
   RotateCw,
   ShieldCheck,
+  Settings,
   Skull,
   Square,
   Terminal,
@@ -60,6 +61,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
   // Logs of a stopped server stay readable; there is nothing without a container.
   const showConsole = !['creating', 'failed', 'missing', 'unknown'].includes(status)
   const showPlayers = server.permissions.includes('players') && showConsole
+  const showSettings = server.permissions.includes('settings') && showConsole
   const showKill = canControl && isRunning
   const showMenu = showKill || server.can_delete || isAdmin
 
@@ -157,7 +159,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
         )}
       </CardContent>
 
-      {(showControls || showConsole || showPlayers) && (
+      {(showControls || showConsole || showPlayers || showSettings) && (
         <CardFooter className="gap-2">
           {showControls &&
             (status === 'stopped' ? (
@@ -196,6 +198,12 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
             <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/players`} />}>
               <UsersRound />
               {t('servers.playersPage')}
+            </Button>
+          )}
+          {showSettings && (
+            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/settings`} />}>
+              <Settings />
+              {t('servers.settingsPage')}
             </Button>
           )}
         </CardFooter>

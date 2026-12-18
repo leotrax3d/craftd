@@ -5,20 +5,12 @@
 //!
 //! - Only the four fixed file names are used; no part of a path comes from
 //!   the user. The server directory itself is built from the server UUID.
-//! - Symlinks are refused (checked with `lstat`): the server directory, the
-//!   file and the temporary file must not be links, because the container
-//!   can create them.
-//! - Writes are atomic: a temporary file next to the target is written,
-//!   synced and renamed over it. Mode and owner of the old file are kept so
-//!   the container user can still write it.
+//! - Symlink refusal and atomic writes come from [`crate::safefile`].
 //! - Entries are handled as raw JSON objects, so fields craftd does not
 //!   know survive an edit.
 //! - Edits are serialized by a process-wide lock (read-modify-write).
 
 use std::{
-    fs,
-    io::{Read, Write},
-    os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -27,9 +19,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::{format_ban_date, PlayerList};
-
-/// Refuse to load files larger than this.
-const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
+use crate::safefile::{self, SafeFileError};
 
 static EDIT_LOCK: Mutex<()> = Mutex::new(());
 
@@ -43,6 +33,16 @@ pub enum FileError {
     Malformed,
     #[error(transparent)]
     Io(#[from] std::io::Error),
+}
+
+impl From<SafeFileError> for FileError {
+    fn from(e: SafeFileError) -> Self {
+        match e {
+            SafeFileError::Unsafe => Self::Unsafe,
+            SafeFileError::TooLarge => Self::TooLarge,
+            SafeFileError::Io(e) => Self::Io(e),
+        }
+    }
 }
 
 /// Files with player lists.
@@ -77,35 +77,13 @@ impl From<PlayerList> for ListFile {
 
 /// Opens-free path check: `lstat` must say regular file (or nothing).
 fn check_target(dir: &Path, file: ListFile) -> Result<PathBuf, FileError> {
-    let dir_meta = fs::symlink_metadata(dir)?;
-    if !dir_meta.is_dir() {
-        return Err(FileError::Unsafe);
-    }
-    let path = dir.join(file.file_name());
-    match fs::symlink_metadata(&path) {
-        Ok(m) if m.is_file() => Ok(path),
-        Ok(_) => Err(FileError::Unsafe),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(path),
-        Err(e) => Err(e.into()),
-    }
+    Ok(safefile::check_target(dir, file.file_name())?)
 }
 
 fn read_entries(path: &Path) -> Result<Vec<Value>, FileError> {
-    // O_NOFOLLOW closes the gap between the lstat and the open.
-    let f = match fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW)
-        .open(path)
-    {
-        Ok(f) => f,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(_) => return Err(FileError::Unsafe),
+    let Some(text) = safefile::read_text(path)? else {
+        return Ok(Vec::new());
     };
-    if f.metadata()?.len() > MAX_FILE_BYTES {
-        return Err(FileError::TooLarge);
-    }
-    let mut text = String::new();
-    f.take(MAX_FILE_BYTES).read_to_string(&mut text)?;
     if text.trim().is_empty() {
         return Ok(Vec::new());
     }
@@ -122,47 +100,9 @@ pub fn read(dir: &Path, file: ListFile) -> Result<Vec<Value>, FileError> {
 }
 
 fn write_atomic(dir: &Path, path: &Path, entries: &[Value]) -> Result<(), FileError> {
-    let tmp = dir.join(format!(
-        ".{}.craftd-tmp",
-        path.file_name().and_then(|n| n.to_str()).unwrap_or("list")
-    ));
-    // A leftover from a crash. lstat first: never remove through a link.
-    if let Ok(m) = fs::symlink_metadata(&tmp) {
-        if m.is_file() {
-            fs::remove_file(&tmp)?;
-        } else {
-            return Err(FileError::Unsafe);
-        }
-    }
-    let old = fs::symlink_metadata(path).ok();
-    let (mode, uid, gid) = match &old {
-        Some(m) => (m.permissions().mode() & 0o777, m.uid(), m.gid()),
-        None => {
-            let m = fs::symlink_metadata(dir)?;
-            (0o644, m.uid(), m.gid())
-        }
-    };
-    let result = (|| -> Result<(), FileError> {
-        let mut f = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(mode)
-            .custom_flags(libc::O_NOFOLLOW)
-            .open(&tmp)?;
-        let mut text = serde_json::to_string_pretty(entries).map_err(|_| FileError::Malformed)?;
-        text.push('\n');
-        f.write_all(text.as_bytes())?;
-        f.sync_all()?;
-        // Hand the file to the owner of the old one (the container user).
-        // Fails without privileges; the mode keeps it readable then.
-        let _ = std::os::unix::fs::chown(&tmp, Some(uid), Some(gid));
-        fs::rename(&tmp, path)?;
-        Ok(())
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    result
+    let mut text = serde_json::to_string_pretty(entries).map_err(|_| FileError::Malformed)?;
+    text.push('\n');
+    Ok(safefile::write_atomic(dir, path, text.as_bytes())?)
 }
 
 /// Name (case-insensitive) of an entry.
@@ -250,6 +190,8 @@ pub fn str_field(entry: &Value, key: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     fn temp_dir() -> PathBuf {

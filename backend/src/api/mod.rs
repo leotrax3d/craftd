@@ -6,6 +6,7 @@ mod auth;
 mod console;
 mod minecraft;
 mod players;
+mod properties;
 mod server_permissions;
 mod servers;
 mod setup;
@@ -111,6 +112,10 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route(
             "/api/v1/servers/{id}/players/{list}/{name}",
             delete(players::remove),
+        )
+        .route(
+            "/api/v1/servers/{id}/properties",
+            get(properties::get).put(properties::put),
         )
         .route("/api/v1/servers/{id}/start", post(servers::start))
         .route("/api/v1/servers/{id}/stop", post(servers::stop))

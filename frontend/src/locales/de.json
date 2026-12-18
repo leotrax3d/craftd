@@ -143,7 +143,8 @@
       "server_console_command": "Konsolenbefehl gesendet",
       "server_player_add": "Spieler zu Liste hinzugefügt",
       "server_player_remove": "Spieler von Liste entfernt",
-      "server_player_kick": "Spieler gekickt"
+      "server_player_kick": "Spieler gekickt",
+      "server_properties_update": "server.properties geändert"
     }
   },
   "errors": {
@@ -199,7 +200,11 @@
     "player_not_listed": "Der Spieler steht nicht auf dieser Liste.",
     "server_not_running": "Das geht nur, solange der Server läuft.",
     "rcon_auth_failed": "RCON hat das Passwort abgelehnt.",
-    "rcon_timeout": "Der Server hat nicht rechtzeitig geantwortet."
+    "rcon_timeout": "Der Server hat nicht rechtzeitig geantwortet.",
+    "managed_property": "Dieser Schlüssel wird von craftd verwaltet und kann hier nicht geändert werden.",
+    "invalid_property": "Ein Wert ist ungültig.",
+    "invalid_property_key": "Das ist kein gültiger Eigenschaftsschlüssel.",
+    "properties_file_invalid": "Die server.properties kann nicht verwendet werden (Symlink, zu groß oder kein UTF-8)."
   },
   "account": {
     "currentPassword": "Aktuelles Passwort",
@@ -323,7 +328,8 @@
       }
     },
     "console": "Konsole",
-    "playersPage": "Spieler"
+    "playersPage": "Spieler",
+    "settingsPage": "Einstellungen"
   },
   "console": {
     "title": "Konsole: {{name}}",
@@ -408,6 +414,157 @@
     "ipBans": {
       "title": "Gebannte IP-Adressen",
       "description": "Nur lesbar. Verwalte sie über die Konsole."
+    }
+  },
+  "serverSettings": {
+    "title": "Servereinstellungen: {{name}}",
+    "back": "Zurück zu den Servern",
+    "save": "Änderungen speichern",
+    "saving": "Speichern…",
+    "fixErrors": "Bitte zuerst die markierten Felder korrigieren.",
+    "noFile": "server.properties existiert noch nicht. Sie wird beim ersten Start des Servers angelegt; Speichern legt sie jetzt nur mit deinen Änderungen an.",
+    "restartRequired_zero": "Keine Änderungen zu speichern.",
+    "restartRequired_one": "{{count}} Änderung gespeichert. Starte den Server neu, damit sie wirksam wird.",
+    "restartRequired_other": "{{count}} Änderungen gespeichert. Starte den Server neu, damit sie wirksam werden.",
+    "range": "Erlaubt: {{min}} bis {{max}}",
+    "known": {
+      "title": "Spieleinstellungen",
+      "description": "Häufige Optionen der server.properties. Änderungen gelten nach dem nächsten Neustart."
+    },
+    "extra": {
+      "title": "Weitere Eigenschaften",
+      "description": "Einträge, für die craftd kein Formular hat. Schlüssel: Buchstaben, Ziffern, . _ - ; Werte: eine Zeile.",
+      "empty": "Keine weiteren Eigenschaften.",
+      "key": "Schlüssel",
+      "value": "Wert",
+      "add": "Eigenschaft hinzufügen",
+      "remove": "{{key}} entfernen",
+      "problem": {
+        "key": "Ungültiger Schlüssel (1–64 Zeichen: Buchstaben, Ziffern, . _ -).",
+        "duplicate": "Dieser Schlüssel kommt doppelt vor.",
+        "known": "Für diese Option gibt es oben ein eigenes Feld.",
+        "managed": "Dieser Schlüssel wird von craftd verwaltet und kann nicht gesetzt werden.",
+        "value": "Der Wert muss einzeilig sein (höchstens 1024 Zeichen)."
+      }
+    },
+    "managed": {
+      "title": "Von craftd verwaltet",
+      "description": "Diese Schlüssel setzt craftd (Ports und RCON). Sie sind gesperrt und ihre Werte werden nicht angezeigt, damit das Panel den Server weiter erreicht."
+    },
+    "problem": {
+      "number": "Bitte eine ganze Zahl eingeben.",
+      "range": "Die Zahl liegt außerhalb des erlaubten Bereichs.",
+      "option": "Bitte einen erlaubten Wert wählen.",
+      "long": "Der Text ist zu lang.",
+      "control": "Steuerzeichen sind nicht erlaubt."
+    },
+    "options": {
+      "peaceful": "Friedlich",
+      "easy": "Leicht",
+      "normal": "Normal",
+      "hard": "Schwer",
+      "survival": "Überleben",
+      "creative": "Kreativ",
+      "adventure": "Abenteuer",
+      "spectator": "Zuschauer"
+    },
+    "fields": {
+      "motd": {
+        "label": "Nachricht des Tages (MOTD)",
+        "description": "Text unter dem Servernamen in der Serverliste. Ein Zeilenumbruch erzeugt eine zweite Zeile."
+      },
+      "difficulty": {
+        "label": "Schwierigkeitsgrad",
+        "description": "Wie schwer das Spiel ist."
+      },
+      "gamemode": {
+        "label": "Standard-Spielmodus",
+        "description": "Spielmodus, in dem neue Spieler starten."
+      },
+      "force-gamemode": {
+        "label": "Spielmodus erzwingen",
+        "description": "Setzt Spieler bei jedem Beitritt auf den Standard-Spielmodus zurück."
+      },
+      "hardcore": {
+        "label": "Hardcore",
+        "description": "Spieler werden nach dem Tod gesperrt (Zuschauer) und die Schwierigkeit ist auf Schwer festgelegt."
+      },
+      "max-players": {
+        "label": "Maximale Spielerzahl",
+        "description": "Wie viele Spieler gleichzeitig online sein können."
+      },
+      "pvp": {
+        "label": "PvP",
+        "description": "Spieler dürfen sich gegenseitig Schaden zufügen."
+      },
+      "online-mode": {
+        "label": "Online-Modus",
+        "description": "Prüft Spieler über die Mojang-Kontoserver. Nur für Cracked- oder Proxy-Setups ausschalten, sonst kann man sich als andere Spieler ausgeben."
+      },
+      "white-list": {
+        "label": "Whitelist",
+        "description": "Nur Spieler auf der Whitelist dürfen beitreten."
+      },
+      "enforce-whitelist": {
+        "label": "Whitelist durchsetzen",
+        "description": "Wirft Spieler, die nicht auf der Whitelist stehen, bei Änderungen sofort hinaus."
+      },
+      "view-distance": {
+        "label": "Sichtweite",
+        "description": "Wie viele Chunks um den Spieler gesendet werden. Höhere Werte brauchen mehr CPU und RAM."
+      },
+      "simulation-distance": {
+        "label": "Simulationsdistanz",
+        "description": "Wie weit um den Spieler Entitäten und Blöcke berechnet werden. Höhere Werte brauchen mehr CPU."
+      },
+      "spawn-protection": {
+        "label": "Spawn-Schutz",
+        "description": "Radius um den Welt-Spawn, den nur Operatoren verändern dürfen. 0 schaltet ihn aus."
+      },
+      "allow-flight": {
+        "label": "Fliegen erlauben",
+        "description": "Spieler nicht für Fliegen kicken (nötig für manche Mods und Plugins)."
+      },
+      "allow-nether": {
+        "label": "Nether erlauben",
+        "description": "Spieler können in den Nether reisen."
+      },
+      "enable-command-block": {
+        "label": "Befehlsblöcke",
+        "description": "Befehlsblöcke dürfen Befehle ausführen."
+      },
+      "spawn-monsters": {
+        "label": "Monster spawnen",
+        "description": "Feindliche Mobs erscheinen von selbst."
+      },
+      "spawn-animals": {
+        "label": "Tiere spawnen",
+        "description": "Tiere erscheinen von selbst."
+      },
+      "spawn-npcs": {
+        "label": "Dorfbewohner spawnen",
+        "description": "Dorfbewohner erscheinen von selbst."
+      },
+      "generate-structures": {
+        "label": "Strukturen generieren",
+        "description": "Erzeugt Dörfer, Festungen und andere Strukturen in neuen Chunks."
+      },
+      "level-name": {
+        "label": "Name des Weltordners",
+        "description": "Name des Weltordners. Eine Änderung lässt den Server eine andere Welt erstellen oder laden."
+      },
+      "level-seed": {
+        "label": "Welt-Seed",
+        "description": "Seed für neue Welten. Auf bestehende Welten hat er keine Wirkung."
+      },
+      "max-world-size": {
+        "label": "Maximale Weltgröße",
+        "description": "Maximaler Radius der Weltgrenze in Blöcken."
+      },
+      "player-idle-timeout": {
+        "label": "Inaktivitäts-Timeout (Minuten)",
+        "description": "Wirft Spieler nach so vielen Minuten Inaktivität hinaus. 0 schaltet es aus."
+      }
     }
   }
 }

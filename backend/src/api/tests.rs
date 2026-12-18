@@ -17,6 +17,7 @@ mod console;
 mod live;
 mod permissions;
 mod players;
+mod properties;
 mod servers;
 mod totp;
 

@@ -10,7 +10,9 @@ mod frontend;
 mod live;
 mod minecraft;
 mod players;
+mod properties;
 mod rcon;
+mod safefile;
 mod state;
 
 use std::net::SocketAddr;
