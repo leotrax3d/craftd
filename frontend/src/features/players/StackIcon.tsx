@@ -1,4 +1,21 @@
-import { Apple, Axe, Box, BrickWall, Fish, FlaskRound, Gem, Hammer, Leaf, Pickaxe, Shield, Sword, Flame, TreePine, Wheat } from 'lucide-react'
+import { useTexture } from './textures'
+import {
+  Apple,
+  Axe,
+  Box,
+  BrickWall,
+  Fish,
+  FlaskRound,
+  Gem,
+  Hammer,
+  Leaf,
+  Pickaxe,
+  Shield,
+  Sword,
+  Flame,
+  TreePine,
+  Wheat,
+} from 'lucide-react'
 
 const categories = [
   [/sword|blade/, Sword, 'text-sky-300'],
@@ -18,6 +35,9 @@ const categories = [
 ] as const
 
 export function StackIcon({ item }: { item: string }) {
+  const src = useTexture(item)
+  if (src)
+    return <img alt="" src={src} className="size-5 object-cover object-top [image-rendering:pixelated] sm:size-9" />
   const match = categories.find(([pattern]) => pattern.test(item.split(':')[1]))
   const Icon = match?.[1] ?? Box
   return <Icon aria-hidden className={`size-4 sm:size-6 ${match?.[2] ?? 'text-muted-foreground'}`} />

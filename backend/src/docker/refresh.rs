@@ -109,8 +109,8 @@ pub(crate) async fn recreate(
     let new = guard(&*state.docker, &created, id).await?;
     // Commit the replacement and its resources together. A concurrent port
     // reservation or deletion must leave the previous container usable.
-    let saved = sqlx::query("UPDATE servers SET container_id=?, port=?, memory_mb=?, autopause=?, updated_at=? WHERE id=? AND container_id=?")
-        .bind(new.id()).bind(rec.port).bind(rec.memory_mb).bind(rec.autopause)
+    let saved = sqlx::query("UPDATE servers SET container_id=?, server_type=?, version=?, port=?, memory_mb=?, autopause=?, updated_at=? WHERE id=? AND container_id=?")
+        .bind(new.id()).bind(rec.server_type.as_str()).bind(&rec.version).bind(rec.port).bind(rec.memory_mb).bind(rec.autopause)
         .bind(db::now()).bind(id.to_string()).bind(old.id()).execute(&state.db).await;
     if !matches!(&saved, Ok(r) if r.rows_affected()==1) {
         state.docker.remove(&new).await?;

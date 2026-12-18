@@ -256,6 +256,7 @@ documentation for current details, and corrections are welcome.
 - [Performance measurements](docs/performance.md)
 - [Schedules](docs/scheduling.md)
 - [Mods and plugins](docs/mods.md)
+- [Worlds, profiles, cloning, console filters, Discord and app installation](docs/server-tools.md)
 - [Statistics](docs/statistics.md)
 
 - [Backups](docs/backups.md)

@@ -291,3 +291,32 @@ async fn inventory_requires_players_and_writes_also_need_console() {
     let read = Req::get(&path).cookie(&other_cookie).send(app).await;
     assert_eq!(read.status(), StatusCode::FORBIDDEN);
 }
+
+#[tokio::test]
+async fn profile_and_chunk_map_read_local_world() {
+    let s = setup().await;
+    let dir = server_dir(&s);
+    let uuid = uuid::Uuid::nil();
+    std::fs::create_dir_all(dir.join("world/stats")).expect("mkdir");
+    std::fs::create_dir_all(dir.join("world/region")).expect("mkdir");
+    std::fs::write(
+        dir.join("usercache.json"),
+        json!([{"name":"Sam","uuid":uuid}]).to_string(),
+    )
+    .expect("write");
+    std::fs::write(
+        dir.join(format!("world/stats/{uuid}.json")),
+        json!({"stats":{"minecraft:custom":{"minecraft:play_time":24000,"minecraft:deaths":4}}})
+            .to_string(),
+    )
+    .expect("write");
+    let mut header = [0; 4096];
+    header[3] = 1;
+    std::fs::write(dir.join("world/region/r.-1.0.mca"), header).expect("write");
+    let get =
+        |suffix: &str| Req::get(format!("/api/v1/servers/{}/{suffix}", s.id)).cookie(&s.admin);
+    let profile = json_body(get("profile/Sam").send(&s.env.app).await).await;
+    assert_eq!(profile, json!({"deaths":4,"seconds":1200}));
+    let map = json_body(get("map?x=-1&z=0").send(&s.env.app).await).await;
+    assert_eq!(map["chunks"], json!([[-512, 0]]));
+}

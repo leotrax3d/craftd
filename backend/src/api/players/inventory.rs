@@ -174,6 +174,24 @@ pub async fn read(
     Ok(Json(load(&state, id, &managed, &name).await?))
 }
 
+pub async fn ender(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ApiPath((id, name)): ApiPath<(Uuid, String)>,
+) -> Result<Json<Vec<Stack>>, ApiError> {
+    let (_, managed) = online(&state, &user, id, &name).await?;
+    let text = rcon_exec(
+        &state,
+        id,
+        &managed,
+        &format!("data get entity {name} EnderItems"),
+    )
+    .await?;
+    parse(&text)
+        .map(Json)
+        .ok_or_else(|| ApiError::bad_request("inventory_unavailable", "cannot read EnderItems"))
+}
+
 fn command(name: &str, req: &Edit) -> Result<String, ApiError> {
     let invalid = || ApiError::bad_request("invalid_stack", "invalid slot, item or count");
     let slot = match req.slot {

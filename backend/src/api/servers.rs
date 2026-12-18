@@ -646,6 +646,9 @@ enum Lifecycle {
 
 #[derive(Deserialize)]
 pub struct Resources {
+    software: Option<ServerType>,
+    version: Option<String>,
+    confirmed: Option<bool>,
     memory_mb: u32,
     port: u16,
     autopause: bool,
@@ -672,6 +675,35 @@ pub async fn resources(
             "stop the server before editing resources",
         ));
     }
+    let software = req.software.unwrap_or(rec.server_type);
+    let version = match req.version {
+        Some(v) => validate_version(&v)?,
+        None => rec.version.clone(),
+    };
+    if software != rec.server_type || version != rec.version {
+        if user.role != Role::Admin
+            || req.confirmed != Some(true)
+            || db::mods::find_modpack(&state.db, id).await?.is_some()
+        {
+            return Err(ApiError::bad_request(
+                "software_locked",
+                "admin confirmation required, modpacks are locked",
+            ));
+        }
+        let backups = db::backups::list_for_server(&state.db, id).await?;
+        if !backups.iter().any(|b| {
+            b.status == db::backups::BackupStatus::Complete
+                && b.created_at >= db::now() - 3600
+                && std::path::Path::new(&b.path).is_file()
+        }) {
+            return Err(ApiError::bad_request(
+                "recent_backup",
+                "create a backup first",
+            ));
+        }
+        rec.version = version;
+        rec.server_type = software;
+    }
     rec.port = validate_port(req.port)?.into();
     rec.memory_mb = validate_memory(req.memory_mb)?.into();
     rec.autopause = req.autopause;
@@ -692,12 +724,27 @@ pub async fn resources(
         .actor(&user)
         .target_server(id, &rec.name)
         .details(format!(
-            "{} MiB, port {}, autopause {}",
-            rec.memory_mb, rec.port, rec.autopause
+            "{} {} · {} MiB, port {}, autopause {}",
+            rec.server_type.as_str(),
+            rec.version,
+            rec.memory_mb,
+            rec.port,
+            rec.autopause
         ));
     audit::record(&state.db, entry, db::now()).await?;
     docker::refresh::recreate(&state, id, &rec, &managed).await?;
     Ok(Json(true))
+}
+
+pub async fn history(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    require_server_permission(&state.db, &user, id, Permission::Settings).await?;
+    let rows=sqlx::query_as::<_,(i64,i64,String,String,i64,i64,bool)>("SELECT id,at,software,version,port,memory_mb,autopause FROM server_revisions WHERE server_id=? ORDER BY id DESC LIMIT 50")
+        .bind(id.to_string()).fetch_all(&state.db).await?;
+    Ok(Json(serde_json::Value::Array(rows.into_iter().map(|(key,at,software,version,port,memory_mb,autopause)|serde_json::json!({ "key":key,"at":at,"software":software,"version":version,"port":port,"memory_mb":memory_mb,"autopause":autopause})).collect())))
 }
 
 async fn lifecycle(

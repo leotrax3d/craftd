@@ -1,3 +1,4 @@
+import { groups, group, type Group } from './filter'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, Send } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -41,8 +42,7 @@ function Console({ id }: { id: string }) {
   const servers = useServers()
   const live = useServersLive()
   const server = servers.data?.find((s) => s.id === id)
-  const status: ServerStatus | undefined =
-    live.data?.find((l) => l.id === id)?.status ?? server?.status
+  const status: ServerStatus | undefined = live.data?.find((l) => l.id === id)?.status ?? server?.status
 
   const termHost = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal | null>(null)
@@ -50,15 +50,56 @@ function Console({ id }: { id: string }) {
   const [command, setCommand] = useState('')
   const history = useRef(new CommandHistory())
 
-  const writeLine = useCallback((text: string) => {
-    for (const line of text.split('\n')) term.current?.writeln(sanitizeLine(line))
+  const storage = 'console-filter-' + id
+  const [hidden, setHidden] = useState(() => (localStorage.getItem(storage) ?? 'rcon').split(',').filter(Boolean))
+  const [search, setSearch] = useState('')
+  const [reverse, setReverse] = useState(false)
+  const buffer = useRef<{ text: string; plain: string; kind: Group }[]>([])
+  const options = useRef({ hidden, search, reverse })
+  const frame = useRef<number | null>(null)
+  const redraw = useCallback(() => {
+    if (frame.current !== null) return
+    frame.current = requestAnimationFrame(() => {
+      frame.current = null
+      const f = options.current
+      const lines = buffer.current.filter((l) => !f.hidden.includes(l.kind) && l.plain.includes(f.search.toLowerCase()))
+      if (f.reverse) lines.reverse()
+      term.current?.write('\x1bc' + lines.map((l) => l.text).join('\r\n'), () => {
+        if (f.reverse) term.current?.scrollToTop()
+      })
+    })
   }, [])
+  useEffect(() => {
+    options.current = { hidden, search, reverse }
+    localStorage.setItem(storage, hidden.join(','))
+    redraw()
+    return () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current)
+      frame.current = null
+    }
+  }, [storage, hidden, search, reverse, redraw])
+  const writeLine = useCallback(
+    (raw: string, log = false) => {
+      const f = options.current
+      for (const line of raw.split('\n')) {
+        const text = sanitizeLine(line)
+        const plain = text.replace(new RegExp(String.fromCharCode(27) + '\\[[0-9;]*m', 'g'), '')
+        const kind = log ? group(plain) : 'command'
+        buffer.current.push({ text, plain: plain.toLowerCase(), kind })
+        if (buffer.current.length > 5000) buffer.current.shift()
+        if (f.reverse) redraw()
+        else if (!f.hidden.includes(kind) && plain.toLowerCase().includes(f.search.toLowerCase()))
+          term.current?.writeln(text)
+      }
+    },
+    [redraw],
+  )
 
   const onMessage = useCallback(
     (msg: ConsoleServerMessage) => {
       switch (msg.type) {
         case 'log':
-          for (const line of msg.lines) term.current?.writeln(sanitizeLine(line))
+          for (const line of msg.lines) writeLine(line, true)
           break
         case 'output':
           if (msg.text) writeLine(msg.text)
@@ -77,7 +118,10 @@ function Console({ id }: { id: string }) {
     },
     [t, writeLine],
   )
-  const onReset = useCallback(() => term.current?.reset(), [])
+  const onReset = useCallback(() => {
+    buffer.current = []
+    term.current?.reset()
+  }, [])
   const { state, canSend, endReason, send, reconnect } = useConsoleSocket(id, {
     onReset,
     onMessage,
@@ -197,14 +241,52 @@ function Console({ id }: { id: string }) {
         </Alert>
       )}
 
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="search"
+          className="min-w-36 flex-1"
+          aria-label={t('logs.search')}
+          placeholder={t('logs.search')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <Button size="sm" variant="outline" onClick={() => setReverse(!reverse)}>
+          {t(reverse ? 'logs.new' : 'logs.old')}
+        </Button>
+        <div className="flex w-full flex-wrap gap-1">
+          {groups.map((key) => (
+            <Button
+              key={key}
+              size="sm"
+              variant={hidden.includes(key) ? 'outline' : 'secondary'}
+              className={hidden.includes(key) ? 'opacity-50 line-through' : ''}
+              aria-pressed={!hidden.includes(key)}
+              onClick={() => setHidden(hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key])}
+            >
+              {t('logs.' + key)}
+            </Button>
+          ))}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setSearch('')
+              setHidden([])
+              setReverse(false)
+            }}
+          >
+            {t('logs.all')}
+          </Button>
+        </div>
+      </div>
       <div className="relative">
         <div
           ref={termHost}
           role="log"
           aria-label={t('console.logLabel')}
-          className="h-[60vh] min-h-64 overflow-hidden rounded-lg border bg-[#0a0a0a] p-2"
+          className="h-[clamp(12rem,calc(100dvh-24rem),60dvh)] sm:h-[clamp(14rem,calc(100dvh-20rem),60dvh)] overflow-hidden rounded-lg border bg-[#0a0a0a] p-2"
         />
-        {!atBottom && (
+        {!reverse && !atBottom && (
           <Button
             size="sm"
             variant="secondary"
@@ -222,7 +304,7 @@ function Console({ id }: { id: string }) {
 
       {canSend && (
         <form
-          className="flex gap-2"
+          className="sticky bottom-0 z-10 flex gap-2 bg-background py-1"
           onSubmit={(e) => {
             e.preventDefault()
             submit()

@@ -1,3 +1,4 @@
+import { WorldTools } from './WorldTools'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -23,13 +24,36 @@ export default function ServersPage() {
     const server = servers.data?.find((item) => item.id === id)
     return (
       <div className="mx-auto flex max-w-4xl flex-col gap-5">
-        <Link to="/servers" className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          to="/servers"
+          className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        >
           <ArrowLeft className="size-4" /> {t('pages.servers.title')}
         </Link>
         {server ? (
-          <ServerCard key={id} detail server={server} live={liveById.get(id)} isAdmin={isAdmin} onboarding={onboarding} />
+          <>
+            <ServerCard
+              key={id}
+              detail
+              server={server}
+              live={liveById.get(id)}
+              isAdmin={isAdmin}
+              onboarding={onboarding}
+            />
+            <WorldTools
+              key={id + '-tools'}
+              server={{ ...server, status: liveById.get(id)?.status ?? server.status }}
+              admin={isAdmin}
+            />
+          </>
         ) : (
-          <p>{servers.isPending ? t('auth.loading') : servers.isError ? errorMessage(t, servers.error) : t('serverUi.missing')}</p>
+          <p>
+            {servers.isPending
+              ? t('auth.loading')
+              : servers.isError
+                ? errorMessage(t, servers.error)
+                : t('serverUi.missing')}
+          </p>
         )}
       </div>
     )
@@ -56,24 +80,16 @@ export default function ServersPage() {
       )}
       {servers.isPending && <p className="text-muted-foreground">{t('auth.loading')}</p>}
       {servers.data?.length === 0 && (
-        <p className="text-muted-foreground">
-          {isAdmin ? t('servers.emptyAdmin') : t('servers.empty')}
-        </p>
+        <p className="text-muted-foreground">{isAdmin ? t('servers.emptyAdmin') : t('servers.empty')}</p>
       )}
 
       {servers.data && servers.data.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {servers.data.map((server) => (
-            <ServerCard
-              key={server.id}
-              server={server}
-              live={liveById.get(server.id)}
-              isAdmin={isAdmin}
-            />
+            <ServerCard key={server.id} server={server} live={liveById.get(server.id)} isAdmin={isAdmin} />
           ))}
         </div>
       )}
-
     </div>
   )
 }

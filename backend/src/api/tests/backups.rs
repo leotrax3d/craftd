@@ -645,3 +645,21 @@ async fn deleting_a_server_deletes_its_backups_unless_data_is_kept() {
     assert_eq!(count, 0);
     s.cleanup();
 }
+
+#[tokio::test]
+async fn backed_up_software_switch_and_undo_preserve_world() {
+    let s = setup().await;
+    assert_eq!(s.backup().await["status"], "complete");
+    for (kind, version) in [("FABRIC", "1.21.5"), ("PAPER", "1.21.4")] {
+        let url = format!("/api/v1/servers/{}", s.id);
+        let result=s.post(&format!("{url}/resources"),Some(json!({"software":kind,"version":version,"confirmed":true,"memory_mb":2048,"port":25570,"autopause":true}))).await;
+        assert_eq!(result.status(), StatusCode::OK);
+        let rec = json_body(s.get(&url).await).await;
+        assert_eq!(rec["type"], kind);
+        assert_eq!(rec["version"], version);
+        assert_eq!(
+            std::fs::read_to_string(s.dir.join("world/level.dat")).expect("world"),
+            "v1"
+        );
+    }
+}

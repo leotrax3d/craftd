@@ -533,3 +533,71 @@ async fn resources_replace_only_stopped_containers() {
         StatusCode::CONFLICT
     );
 }
+
+#[tokio::test]
+async fn import_world_preserves_old_data_and_rejects_live_changes() {
+    let env = test_env().await;
+    let admin = setup_admin(&env.app).await;
+    let a = create_server(&env, &admin, "Original", 25571).await;
+    let b = create_server(&env, &admin, "Copy", 25572).await;
+    let src = a["id"].as_str().expect("id");
+    let dst = b["id"].as_str().expect("id");
+    let dir = env.paths.server_dir(dst.parse().expect("uuid"));
+    for id in [src, dst] {
+        let world = env
+            .paths
+            .server_dir(id.parse().expect("uuid"))
+            .join("world");
+        std::fs::create_dir_all(&world).expect("mkdir");
+        std::fs::write(world.join("level.dat"), id).expect("write");
+    }
+    let url = format!("/api/v1/servers/{dst}/world");
+    let copy = || Req::post(&url, Some(json!({"source":src}))).cookie(&admin);
+    let response = copy().send(&env.app).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let name = json_body(response).await;
+    assert_eq!(
+        std::fs::read_to_string(dir.join(name.as_str().expect("name")).join("level.dat"))
+            .expect("new"),
+        src
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("world/level.dat")).expect("old"),
+        dst
+    );
+    let export = Req::get(format!("{url}/export"))
+        .cookie(&admin)
+        .send(&env.app)
+        .await;
+    assert_eq!(export.status(), StatusCode::OK);
+    let _ = Req::post(format!("/api/v1/servers/{dst}/start"), None)
+        .cookie(&admin)
+        .send(&env.app)
+        .await;
+    assert!(!copy().send(&env.app).await.status().is_success());
+}
+
+#[tokio::test]
+async fn revisions_capture_old_settings_and_software_requires_backup() {
+    let env = test_env().await;
+    let admin = setup_admin(&env.app).await;
+    let a = create_server(&env, &admin, "Original", 25571).await;
+    let id = a["id"].as_str().expect("id");
+    let base = format!("/api/v1/servers/{id}");
+    let edit = |software| {
+        Req::post(format!("{base}/resources"),Some(json!({"memory_mb":4096,"port":25571,"autopause":true,"software":software,"confirmed":true}))).cookie(&admin)
+    };
+    assert_eq!(
+        error_code(edit("FABRIC").send(&env.app).await).await,
+        "recent_backup"
+    );
+    assert_eq!(edit("PAPER").send(&env.app).await.status(), StatusCode::OK);
+    let history = json_body(
+        Req::get(format!("{base}/history"))
+            .cookie(&admin)
+            .send(&env.app)
+            .await,
+    )
+    .await;
+    assert_eq!(history[0]["memory_mb"], 2048);
+}

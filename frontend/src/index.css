@@ -146,3 +146,10 @@
     width: 8px;
     height: 8px;
 }
+
+main {
+  background-image: var(--wallpaper);
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}

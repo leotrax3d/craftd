@@ -185,7 +185,7 @@ fn rcon_error(e: &RconError) -> ApiError {
 }
 
 /// Runs one command over the server's shared RCON connection.
-async fn rcon_exec(
+pub(super) async fn rcon_exec(
     state: &SharedState,
     id: Uuid,
     managed: &Managed,
@@ -207,7 +207,7 @@ async fn rcon_exec(
 }
 
 /// Permission check plus everything needed to act on the server.
-async fn context(
+pub(super) async fn context(
     state: &SharedState,
     user: &User,
     id: Uuid,

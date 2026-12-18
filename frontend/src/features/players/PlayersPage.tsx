@@ -121,6 +121,12 @@ function Players({ id }: { id: string }) {
                 : undefined
             }
           />
+          {!!view.recent?.length && <Section
+            title={t('tools.recent')}
+            empty="—"
+            rows={view.recent.filter(name=>!hasName(view.online??[],name)).map(name=>({name}))}
+            action={row=><Inventory offline id={id} name={row.name} editable={false} />}
+          />}
           <ListSection
             list="whitelist"
             rows={view.whitelist.map((w) => ({ ...w, badge: hasName(opNames, w.name) ? t('players.op') : null }))}

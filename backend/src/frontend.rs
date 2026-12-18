@@ -32,7 +32,7 @@ pub async fn serve(uri: Uri) -> Response {
 
 fn asset(path: &str, file: rust_embed::EmbeddedFile) -> Response {
     let mime = mime_guess::from_path(path).first_or_octet_stream();
-    let cache = if path == "index.html" {
+    let cache = if matches!(path, "index.html" | "sw.js" | "manifest.webmanifest") {
         "no-cache"
     } else {
         "public, max-age=31536000, immutable"

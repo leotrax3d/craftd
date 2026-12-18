@@ -127,7 +127,7 @@ pub struct UploadResult {
     pub uploaded: Vec<String>,
 }
 
-fn file_error(e: FileError) -> ApiError {
+pub(super) fn file_error(e: FileError) -> ApiError {
     use StatusCode as S;
     let msg = e.to_string();
     match e {

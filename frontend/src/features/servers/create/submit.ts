@@ -65,7 +65,7 @@ export async function importWorld(
 }
 
 /** Polls until the container exists (the first image pull can take minutes). */
-async function waitForContainer(id: string, signal: AbortSignal): Promise<void> {
+export async function waitForContainer(id: string, signal: AbortSignal): Promise<void> {
   const until = Date.now() + WAIT_MS
   while (!signal.aborted && Date.now() < until) {
     const server = await apiFetch<Server>(`/api/v1/servers/${id}`)

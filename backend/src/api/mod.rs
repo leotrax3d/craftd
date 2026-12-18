@@ -5,6 +5,7 @@ mod audit;
 mod auth;
 mod backups;
 mod console;
+pub(crate) mod discord;
 mod files;
 mod icon;
 mod initial;
@@ -23,6 +24,7 @@ mod stats;
 mod tests;
 mod update;
 mod users;
+mod worlds;
 
 use std::{
     convert::Infallible,
@@ -125,6 +127,19 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route("/api/v1/users/{id}/role", put(users::set_role))
         .route("/api/v1/users/{id}/password", put(users::reset_password))
         .route("/api/v1/users/{id}/totp", delete(users::reset_totp))
+        .route("/api/v1/discord", get(discord::status).post(discord::save))
+        .route("/api/v1/servers/{id}/history", get(servers::history))
+        .route(
+            "/api/v1/servers/{id}/world",
+            get(worlds::overview).post(worlds::import),
+        )
+        .route("/api/v1/servers/{id}/world/export", get(worlds::export))
+        .route("/api/v1/servers/{id}/map", get(worlds::map))
+        .route("/api/v1/servers/{id}/profile/{name}", get(worlds::profile))
+        .route(
+            "/api/v1/servers/{id}/ender/{name}",
+            get(players::inventory::ender),
+        )
         .route("/api/v1/audit", get(audit::list))
         .route(
             "/api/v1/system/update",

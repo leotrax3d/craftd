@@ -1,3 +1,4 @@
+import { Personal } from './Personal'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMe } from '@/features/auth/api'
@@ -24,6 +25,7 @@ export default function SettingsPage() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold tracking-tight">{t('pages.settings.title')}</h1>
+      <Personal admin={admin} />
       {admin && (
         <Card>
           <CardHeader><CardTitle>craftd · {current}</CardTitle></CardHeader>

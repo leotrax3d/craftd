@@ -1,3 +1,4 @@
+import { analyze } from './lag'
 import { useMemo, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -34,6 +35,7 @@ function Stats({ id }: { id: string }) {
   const servers = useServers()
   const live = useServersLive()
   const stats = useStats(id, range)
+  const lag = stats.data ? analyze(stats.data) : null
   const players = usePlayerStats(id, range)
   const server = servers.data?.find((s) => s.id === id)
   const status = live.data?.find((l) => l.id === id)?.status ?? server?.status
@@ -69,6 +71,21 @@ function Stats({ id }: { id: string }) {
         </Alert>
       )}
       {stats.isPending && <Skeleton className="h-64 w-full" />}
+      {lag && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {t('tools.lag')} · {lag.slow} / {lag.sampled}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <p>{t('tools.limits')}</p>
+            {lag.hints.map((h) => (
+              <p key={h}>{t('tools.' + h)}</p>
+            ))}
+          </CardContent>
+        </Card>
+      )}
       {stats.data && <Charts data={stats.data} />}
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -146,7 +163,15 @@ function Charts({ data }: { data: StatsSeries }) {
 
   const charts = useMemo(() => {
     const peak = data.step > 30
-    const list: { key: string; title: string; series: ChartSeries[]; format: (v: number) => string; max?: number; min?: number; integer?: boolean }[] = [
+    const list: {
+      key: string
+      title: string
+      series: ChartSeries[]
+      format: (v: number) => string
+      max?: number
+      min?: number
+      integer?: boolean
+    }[] = [
       {
         key: 'players',
         title: t('stats.players'),
