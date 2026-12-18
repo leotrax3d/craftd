@@ -462,7 +462,6 @@
     "filesPage": "Dateien",
     "backupsPage": "Backups",
     "crashedHint": "Abgestürzt.",
-    "schedulesPage": "Zeitpläne",
     "modsPage": "Mods",
     "statsPage": "Statistiken",
     "progress": {
@@ -556,7 +555,6 @@
   },
   "serverSettings": {
     "title": "Servereinstellungen: {{name}}",
-    "back": "Zurück zu den Servern",
     "save": "Änderungen speichern",
     "saving": "Speichern…",
     "fixErrors": "Bitte zuerst die markierten Felder korrigieren.",
@@ -565,9 +563,6 @@
     "restartRequired_one": "{{count}} Änderung gespeichert. Starte den Server neu, damit sie wirksam wird.",
     "restartRequired_other": "{{count}} Änderungen gespeichert. Starte den Server neu, damit sie wirksam werden.",
     "range": "Erlaubt: {{min}} bis {{max}}",
-    "known": {
-      "title": "Spieleinstellungen"
-    },
     "extra": {
       "title": "Weitere Eigenschaften",
       "empty": "Keine weiteren Eigenschaften.",
@@ -703,8 +698,20 @@
     },
     "icon": {
       "title": "Symbol",
-      "remove": "Entfernen",
-      "restart": "Gilt nach Neustart"
+      "remove": "Entfernen"
+    },
+    "nav": "Bereiche",
+    "sections": {
+      "general": "Allgemein",
+      "gameplay": "Spielablauf",
+      "world": "Welt",
+      "network": "Netzwerk & Zugriff",
+      "schedules": "Zeitpläne",
+      "advanced": "Erweitert",
+      "danger": "Gefahrenzone"
+    },
+    "danger": {
+      "delete": "Diesen Server löschen"
     }
   },
   "files": {
@@ -886,9 +893,7 @@
     "empty": "Noch keine Daten"
   },
   "schedules": {
-    "back": "Zurück zu den Servern",
     "title": "Zeitpläne",
-    "pageTitle": "Zeitpläne von {{name}}",
     "empty": "Noch keine Zeitpläne.",
     "paused": "Pausiert",
     "pause": "Zeitplan pausieren",

@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import AppLayout from '@/app/AppLayout'
 import { meKey } from '@/features/auth/api'
@@ -16,7 +16,7 @@ const CreateServerPage = lazy(() => import('@/features/servers/create/CreateServ
 const AuditPage = lazy(() => import('@/features/audit/AuditPage'))
 const BackupsPage = lazy(() => import('@/features/backups/BackupsPage'))
 const PlayersPage = lazy(() => import('@/features/players/PlayersPage'))
-const ServerSettingsPage = lazy(() => import('@/features/servers/ServerSettingsPage'))
+const ServerSettingsPage = lazy(() => import('@/features/servers/settings/ServerSettingsLayout'))
 const UsersPage = lazy(() => import('@/features/users/UsersPage'))
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
 function PageLoading() {
@@ -30,7 +30,6 @@ const ConsolePage = lazy(() => import('@/features/console/ConsolePage'))
 const FilesPage = lazy(() => import('@/features/files/FilesPage'))
 /** The per-server backup page is loaded on first use. */
 const ServerBackupsPage = lazy(() => import('@/features/backups/ServerBackupsPage'))
-const SchedulesPage = lazy(() => import('@/features/schedules/SchedulesPage'))
 /** Statistics charts (uPlot), loaded on first use. */
 const StatsPage = lazy(() => import('@/features/stats/StatsPage'))
 /** Modrinth search and install, loaded on first use. */
@@ -53,6 +52,12 @@ const queryClient: QueryClient = new QueryClient({
     },
   },
 })
+
+/** Old URL of the schedules page. */
+function ScheduleRedirect() {
+  const { id = '' } = useParams()
+  return <Navigate to={`/servers/${id}/settings/schedules`} replace />
+}
 
 function App() {
   return (
@@ -90,14 +95,7 @@ function App() {
                   </Suspense>
                 }
               />
-              <Route
-                path="servers/:id/schedules"
-                element={
-                  <Suspense fallback={<PageLoading />}>
-                    <SchedulesPage />
-                  </Suspense>
-                }
-              />
+              <Route path="servers/:id/schedules" element={<ScheduleRedirect />} />
               <Route
                 path="servers/:id/mods"
                 element={
@@ -115,7 +113,7 @@ function App() {
                 }
               />
               <Route path="servers/:id/players" element={<Suspense fallback={<PageLoading />}><PlayersPage /></Suspense>} />
-              <Route path="servers/:id/settings" element={<Suspense fallback={<PageLoading />}><ServerSettingsPage /></Suspense>} />
+              <Route path="servers/:id/settings/:section?" element={<Suspense fallback={<PageLoading />}><ServerSettingsPage /></Suspense>} />
               <Route path="backups" element={<Suspense fallback={<PageLoading />}><BackupsPage /></Suspense>} />
               <Route element={<RequireAdmin />}>
                 <Route path="servers/new" element={<Suspense fallback={<PageLoading />}><CreateServerPage /></Suspense>} />

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import {
   Archive,
-  CalendarClock,
   ChartLine,
   ChevronRight,
   Cpu,
@@ -77,11 +76,10 @@ export function ServerCard(props: {
   // Logs of a stopped server stay readable; there is nothing without a container.
   const showConsole = !['creating', 'failed', 'missing', 'unknown'].includes(status)
   const showPlayers = server.permissions.includes('players') && showConsole
-  const showSettings = server.permissions.includes('settings') && showConsole
+  const showSettings =
+    (server.permissions.includes('settings') || server.permissions.includes('backups')) && showConsole
   const showFiles = server.permissions.includes('files') && showConsole
   const showBackups = server.permissions.includes('backups') && showConsole
-  const showSchedules =
-    (server.permissions.includes('settings') || server.permissions.includes('backups')) && showConsole
   const showMods = server.permissions.includes('settings') && showConsole
   const showKill = canControl && isRunning
   const showMenu = showKill || server.can_delete || isAdmin
@@ -91,7 +89,6 @@ export function ServerCard(props: {
     { visible: showPlayers, path: 'players', icon: UsersRound, label: t('servers.playersPage') },
     { visible: showFiles, path: 'files', icon: FolderOpen, label: t('servers.filesPage') },
     { visible: showBackups, path: 'backups', icon: Archive, label: t('servers.backupsPage') },
-    { visible: showSchedules, path: 'schedules', icon: CalendarClock, label: t('servers.schedulesPage') },
     { visible: showMods, path: 'mods', icon: Package, label: t('servers.modsPage') },
     { visible: showConsole, path: 'stats', icon: ChartLine, label: t('servers.statsPage') },
     { visible: showSettings, path: 'settings', icon: Settings, label: t('servers.settingsPage') },

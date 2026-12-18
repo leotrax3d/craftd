@@ -462,7 +462,6 @@
     "filesPage": "Files",
     "backupsPage": "Backups",
     "crashedHint": "Crashed.",
-    "schedulesPage": "Schedules",
     "modsPage": "Mods",
     "statsPage": "Statistics",
     "progress": {
@@ -556,7 +555,6 @@
   },
   "serverSettings": {
     "title": "Server settings: {{name}}",
-    "back": "Back to servers",
     "save": "Save changes",
     "saving": "Saving…",
     "fixErrors": "Fix the highlighted fields first.",
@@ -565,9 +563,6 @@
     "restartRequired_one": "Saved {{count}} change. Restart the server for it to take effect.",
     "restartRequired_other": "Saved {{count}} changes. Restart the server for them to take effect.",
     "range": "Allowed: {{min}} to {{max}}",
-    "known": {
-      "title": "Game settings"
-    },
     "extra": {
       "title": "Other properties",
       "empty": "No other properties.",
@@ -703,8 +698,20 @@
     },
     "icon": {
       "title": "Icon",
-      "remove": "Remove",
-      "restart": "Applies after restart"
+      "remove": "Remove"
+    },
+    "nav": "Sections",
+    "sections": {
+      "general": "General",
+      "gameplay": "Gameplay",
+      "world": "World",
+      "network": "Network & access",
+      "schedules": "Schedules",
+      "advanced": "Advanced",
+      "danger": "Danger zone"
+    },
+    "danger": {
+      "delete": "Delete this server"
     }
   },
   "files": {
@@ -886,9 +893,7 @@
     "empty": "No data yet"
   },
   "schedules": {
-    "back": "Back to servers",
     "title": "Schedules",
-    "pageTitle": "Schedules of {{name}}",
     "empty": "No schedules yet.",
     "paused": "Paused",
     "pause": "Pause schedule",

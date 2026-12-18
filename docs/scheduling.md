@@ -1,6 +1,6 @@
 # Schedules and crash handling
 
-Open **Schedules** on a server card. Each server can have up to 20 schedules of three kinds:
+Open a server's **Settings → Schedules**. Each server can have up to 20 schedules of three kinds:
 
 | Kind | What it does | Permission needed to manage it |
 |---|---|---|
@@ -35,7 +35,7 @@ Each schedule keeps its last 10 runs with time, result (done, failed, skipped, m
 craftd watches the Docker event stream (no polling, so it costs nothing while idle) for managed containers:
 
 - A container that exits **unexpectedly with a non-zero exit code** is a crash. Exit code 0 (for example `stop` typed in the console, or itzg's autostop) is not a crash, and neither is a stop made through craftd (stop, restart, kill, delete, restore).
-- With crash handling enabled (default), craftd restarts the server after a short delay, **at most 3 times within 10 minutes**. Both numbers can be changed per server on the Schedules page (1 to 20 attempts, 1 to 1440 minutes; needs the `settings` permission).
+- With crash handling enabled (default), craftd restarts the server after a short delay, **at most 3 times within 10 minutes**. Both numbers can be changed per server under Settings → Schedules (1 to 20 attempts, 1 to 1440 minutes; needs the `settings` permission).
 - When the limit is reached, craftd gives up, records the crash in the audit log and shows the status **Crashed** until someone starts the server manually. Starting it clears the status.
 - The attempt counter is kept in memory, so it starts fresh when craftd restarts.
 - Servers are created with the Docker restart policy `no`. craftd also switches the policy off for existing containers, so Docker and craftd never restart a server at the same time. As a consequence, servers do not start by themselves when the host reboots.
@@ -52,7 +52,7 @@ This replaces the former `/backups/schedule` endpoints. Existing backup schedule
 
 ## Start automatically
 
-After craftd or the host restarts, craftd starts the servers that were running before. Toggle **Start automatically** per server on the Schedules page (default on; needs `settings`).
+After craftd or the host restarts, craftd starts the servers that were running before. Toggle **Start automatically** per server under Settings → General (default on; needs `settings`).
 
 - craftd remembers per server whether it is supposed to run: set whenever the container starts, cleared when someone stops or kills it through craftd, when it exits cleanly (`stop` in the console) and when craftd gave up restarting it after crashes. A crash that is still being restarted keeps it.
 - At startup the servers that are stopped but supposed to run are started one after the other, 8 seconds apart, so a small host is not hit by all JVMs at once. Each start is written to the audit log without a user ("Started automatically"). Servers that are running, asleep, being restored or backed up, or marked Crashed are left alone. If Docker is not reachable yet, craftd retries for about two minutes.

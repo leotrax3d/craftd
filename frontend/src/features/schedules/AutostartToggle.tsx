@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { errorMessage } from '@/features/auth/errors'
@@ -18,8 +17,7 @@ export function AutostartToggle({
   const { t } = useTranslation()
   const save = useSaveAutostart(serverId)
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <Checkbox
             id="autostart"
@@ -34,7 +32,6 @@ export function AutostartToggle({
             {errorMessage(t, save.error)}
           </p>
         )}
-      </CardContent>
-    </Card>
+    </div>
   )
 }
