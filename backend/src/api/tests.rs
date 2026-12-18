@@ -14,6 +14,7 @@ use serde_json::{json, Value};
 use tower::ServiceExt;
 
 mod console;
+mod files;
 mod live;
 mod permissions;
 mod players;
@@ -31,6 +32,8 @@ use crate::{
     state::AppState,
 };
 
+/// Upload limit in tests (small, to test the limit cheaply).
+const TEST_MAX_UPLOAD: u64 = 64 * 1024;
 const HOST: &str = "craftd.test";
 const ORIGIN: &str = "http://craftd.test";
 const ADMIN: &str = "admin";
@@ -113,6 +116,7 @@ async fn test_env() -> TestEnv {
         paths.clone(),
         manifest.clone(),
         std::sync::Arc::new(FakeProfiles),
+        TEST_MAX_UPLOAD,
     )
     .expect("state");
     TestEnv {

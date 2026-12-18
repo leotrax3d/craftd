@@ -43,6 +43,12 @@ pub enum Action {
     ServerPropertiesUpdate,
     ServerPermissionSet,
     ServerPermissionRevoke,
+    ServerFileWrite,
+    ServerFileUpload,
+    ServerFileRename,
+    ServerFileDelete,
+    ServerFileMkdir,
+    ServerFileUnzip,
 }
 
 impl Action {
@@ -74,6 +80,12 @@ impl Action {
             Self::ServerPropertiesUpdate => "server.properties_update",
             Self::ServerPermissionSet => "server.permission_set",
             Self::ServerPermissionRevoke => "server.permission_revoke",
+            Self::ServerFileWrite => "server.file_write",
+            Self::ServerFileUpload => "server.file_upload",
+            Self::ServerFileRename => "server.file_rename",
+            Self::ServerFileDelete => "server.file_delete",
+            Self::ServerFileMkdir => "server.file_mkdir",
+            Self::ServerFileUnzip => "server.file_unzip",
         }
     }
 }

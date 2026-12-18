@@ -25,6 +25,8 @@ function PageLoading() {
 
 /** xterm.js is only loaded when a console is opened. */
 const ConsolePage = lazy(() => import('@/features/console/ConsolePage'))
+/** The file manager (and its editor) is loaded on first use. */
+const FilesPage = lazy(() => import('@/features/files/FilesPage'))
 
 /** An expired session on any request sends the user back to the login page. */
 function onApiError(error: Error) {
@@ -60,6 +62,14 @@ function App() {
                 element={
                   <Suspense fallback={<PageLoading />}>
                     <ConsolePage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="servers/:id/files"
+                element={
+                  <Suspense fallback={<PageLoading />}>
+                    <FilesPage />
                   </Suspense>
                 }
               />

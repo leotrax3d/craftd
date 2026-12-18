@@ -4,6 +4,7 @@ mod account;
 mod audit;
 mod auth;
 mod console;
+mod files;
 mod minecraft;
 mod players;
 mod properties;
@@ -20,7 +21,7 @@ use std::{
 };
 
 use axum::{
-    extract::{ConnectInfo, FromRequest, FromRequestParts},
+    extract::{ConnectInfo, DefaultBodyLimit, FromRequest, FromRequestParts},
     http::request::Parts,
     middleware::{from_fn, from_fn_with_state},
     routing::{delete, get, post, put},
@@ -71,6 +72,9 @@ impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
 }
 
 pub fn router(state: SharedState, store: HashedStore) -> Router {
+    // Multipart overhead on top of the file itself.
+    let upload_limit =
+        usize::try_from(state.max_upload_bytes.saturating_add(1024 * 1024)).unwrap_or(usize::MAX);
     // Everything except health, setup and the login steps requires a session.
     let protected = Router::new()
         .route("/api/v1/auth/me", get(auth::me))
@@ -117,6 +121,24 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
             "/api/v1/servers/{id}/properties",
             get(properties::get).put(properties::put),
         )
+        .route(
+            "/api/v1/servers/{id}/files",
+            get(files::list).delete(files::remove),
+        )
+        .route(
+            "/api/v1/servers/{id}/files/content",
+            get(files::read)
+                .put(files::write)
+                .layer(DefaultBodyLimit::max(files::WRITE_BODY_LIMIT)),
+        )
+        .route("/api/v1/servers/{id}/files/download", get(files::download))
+        .route(
+            "/api/v1/servers/{id}/files/upload",
+            post(files::upload).layer(DefaultBodyLimit::max(upload_limit)),
+        )
+        .route("/api/v1/servers/{id}/files/rename", post(files::rename))
+        .route("/api/v1/servers/{id}/files/mkdir", post(files::mkdir))
+        .route("/api/v1/servers/{id}/files/unzip", post(files::unzip))
         .route("/api/v1/servers/{id}/start", post(servers::start))
         .route("/api/v1/servers/{id}/stop", post(servers::stop))
         .route("/api/v1/servers/{id}/restart", post(servers::restart))

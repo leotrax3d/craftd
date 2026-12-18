@@ -36,9 +36,12 @@ pub struct AppState {
     pub versions: VersionCache,
     /// Player name to UUID lookups at Mojang, cached.
     pub profiles: ProfileCache,
+    /// Largest file-manager upload in bytes (`CRAFTD_MAX_UPLOAD_MB`).
+    pub max_upload_bytes: u64,
 }
 
 impl AppState {
+    #[allow(clippy::too_many_arguments)] // plain wiring, called twice
     pub fn new(
         db: SqlitePool,
         public_url: Option<&crate::config::PublicUrl>,
@@ -47,6 +50,7 @@ impl AppState {
         paths: ServerPaths,
         manifest: Arc<dyn ManifestSource>,
         profiles: Arc<dyn ProfileSource>,
+        max_upload_bytes: u64,
     ) -> anyhow::Result<SharedState> {
         Ok(Arc::new(Self {
             db,
@@ -62,6 +66,7 @@ impl AppState {
             cpu: CpuTracker::default(),
             versions: VersionCache::new(manifest, CACHE_TTL),
             profiles: ProfileCache::new(profiles),
+            max_upload_bytes,
         }))
     }
 }

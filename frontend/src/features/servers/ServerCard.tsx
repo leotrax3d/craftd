@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   Cpu,
+  FolderOpen,
   Loader2,
   MemoryStick,
   MoreVertical,
@@ -62,6 +63,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
   const showConsole = !['creating', 'failed', 'missing', 'unknown'].includes(status)
   const showPlayers = server.permissions.includes('players') && showConsole
   const showSettings = server.permissions.includes('settings') && showConsole
+  const showFiles = server.permissions.includes('files') && showConsole
   const showKill = canControl && isRunning
   const showMenu = showKill || server.can_delete || isAdmin
 
@@ -159,8 +161,8 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
         )}
       </CardContent>
 
-      {(showControls || showConsole || showPlayers || showSettings) && (
-        <CardFooter className="gap-2">
+      {(showControls || showConsole || showPlayers || showFiles || showSettings) && (
+        <CardFooter className="flex-wrap gap-2">
           {showControls &&
             (status === 'stopped' ? (
               <ActionButton
@@ -198,6 +200,12 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
             <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/players`} />}>
               <UsersRound />
               {t('servers.playersPage')}
+            </Button>
+          )}
+          {showFiles && (
+            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/files`} />}>
+              <FolderOpen />
+              {t('servers.filesPage')}
             </Button>
           )}
           {showSettings && (

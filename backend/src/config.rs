@@ -16,7 +16,14 @@ pub struct Config {
     /// it to the network craftd itself runs in so craftd can reach the
     /// servers (player counts); the default is Docker's bridge network.
     pub docker_network: Option<String>,
+    /// `CRAFTD_MAX_UPLOAD_MB`: largest file-manager upload in bytes.
+    pub max_upload_bytes: u64,
 }
+
+/// Default for `CRAFTD_MAX_UPLOAD_MB`.
+pub const DEFAULT_MAX_UPLOAD_MB: u64 = 100;
+/// Upper bound for `CRAFTD_MAX_UPLOAD_MB` (10 GiB).
+const MAX_UPLOAD_MB_LIMIT: u64 = 10 * 1024;
 
 /// Where server data lives, as seen by craftd and by the Docker daemon.
 #[derive(Debug, Clone)]
@@ -94,13 +101,25 @@ impl Config {
             }
             _ => None,
         };
+        let max_upload_mb = match std::env::var("CRAFTD_MAX_UPLOAD_MB") {
+            Ok(v) if !v.trim().is_empty() => parse_upload_mb(&v)?,
+            _ => DEFAULT_MAX_UPLOAD_MB,
+        };
         Ok(Self {
             bind,
             data_dir: PathBuf::from(data_dir),
             host_data_dir,
             public_url,
             docker_network,
+            max_upload_bytes: max_upload_mb * 1024 * 1024,
         })
+    }
+}
+
+fn parse_upload_mb(raw: &str) -> anyhow::Result<u64> {
+    match raw.trim().parse::<u64>() {
+        Ok(mb) if (1..=MAX_UPLOAD_MB_LIMIT).contains(&mb) => Ok(mb),
+        _ => bail!("CRAFTD_MAX_UPLOAD_MB must be a number from 1 to {MAX_UPLOAD_MB_LIMIT}"),
     }
 }
 
@@ -143,7 +162,15 @@ impl PublicUrl {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_network_name, PublicUrl};
+    use super::{is_network_name, parse_upload_mb, PublicUrl};
+
+    #[test]
+    fn upload_limit() {
+        assert_eq!(parse_upload_mb(" 250 ").expect("valid"), 250);
+        for bad in ["0", "-1", "abc", "10241", "1.5"] {
+            assert!(parse_upload_mb(bad).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn network_names() {

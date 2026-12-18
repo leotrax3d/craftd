@@ -144,7 +144,13 @@
       "server_player_add": "Spieler zu Liste hinzugefügt",
       "server_player_remove": "Spieler von Liste entfernt",
       "server_player_kick": "Spieler gekickt",
-      "server_properties_update": "server.properties geändert"
+      "server_properties_update": "server.properties geändert",
+      "server_file_write": "Datei gespeichert",
+      "server_file_upload": "Datei hochgeladen",
+      "server_file_rename": "Datei umbenannt/verschoben",
+      "server_file_delete": "Datei gelöscht",
+      "server_file_mkdir": "Ordner erstellt",
+      "server_file_unzip": "Archiv entpackt"
     }
   },
   "errors": {
@@ -204,7 +210,21 @@
     "managed_property": "Dieser Schlüssel wird von craftd verwaltet und kann hier nicht geändert werden.",
     "invalid_property": "Ein Wert ist ungültig.",
     "invalid_property_key": "Das ist kein gültiger Eigenschaftsschlüssel.",
-    "properties_file_invalid": "Die server.properties kann nicht verwendet werden (Symlink, zu groß oder kein UTF-8)."
+    "properties_file_invalid": "Die server.properties kann nicht verwendet werden (Symlink, zu groß oder kein UTF-8).",
+    "invalid_file_path": "Dieser Pfad ist nicht erlaubt.",
+    "invalid_file_name": "Ungültiger Name. Vermeide / \\ : * ? \" < > | sowie Leerzeichen am Anfang oder Ende.",
+    "file_not_found": "Die Datei oder der Ordner existiert nicht mehr.",
+    "symlink_refused": "Das ist ein symbolischer Link. craftd folgt Links aus Sicherheitsgründen nicht.",
+    "not_a_directory": "Das ist kein Ordner.",
+    "not_a_file": "Das ist keine normale Datei.",
+    "file_exists": "Eine Datei oder ein Ordner mit diesem Namen existiert bereits.",
+    "file_too_large": "Die Datei ist zu groß.",
+    "file_not_text": "Diese Datei ist keine Textdatei und kann hier nicht bearbeitet werden. Lade sie stattdessen herunter.",
+    "file_too_deep": "Der Ordner ist zu tief verschachtelt.",
+    "server_dir_invalid": "Der Serverordner kann nicht verwendet werden. Prüfe die craftd-Logs.",
+    "archive_refused": "Das Archiv wurde abgelehnt (unsichere Pfade, Links, Verschlüsselung oder beschädigt).",
+    "archive_too_large": "Das Archiv ist entpackt zu groß.",
+    "invalid_upload": "Der Upload war ungültig."
   },
   "account": {
     "currentPassword": "Aktuelles Passwort",
@@ -329,7 +349,8 @@
     },
     "console": "Konsole",
     "playersPage": "Spieler",
-    "settingsPage": "Einstellungen"
+    "settingsPage": "Einstellungen",
+    "filesPage": "Dateien"
   },
   "console": {
     "title": "Konsole: {{name}}",
@@ -565,6 +586,72 @@
         "label": "Inaktivitäts-Timeout (Minuten)",
         "description": "Wirft Spieler nach so vielen Minuten Inaktivität hinaus. 0 schaltet es aus."
       }
+    }
+  },
+  "files": {
+    "title": "Dateien: {{name}}",
+    "back": "Zurück zu den Servern",
+    "breadcrumbs": "Aktueller Ordner",
+    "root": "Server",
+    "refresh": "Aktualisieren",
+    "empty": "Dieser Ordner ist leer. Ziehe Dateien hierher, um sie hochzuladen.",
+    "name": "Name",
+    "size": "Größe",
+    "modified": "Geändert",
+    "actions": "Aktionen",
+    "menu": "Aktionen für {{name}}",
+    "edit": "Bearbeiten",
+    "download": "Herunterladen",
+    "symlink": "Link",
+    "symlinkHint": "Symbolische Links werden angezeigt, aber nie verfolgt.",
+    "truncated": "Dieser Ordner hat zu viele Einträge; nicht alle werden angezeigt.",
+    "dropHint": "Dateien hierher ziehen, um sie hochzuladen (max. {{size}} pro Datei).",
+    "invalidName": "Ungültiger Name. Vermeide / \\ : * ? \" < > | sowie Leerzeichen am Anfang oder Ende.",
+    "upload": {
+      "action": "Hochladen",
+      "title": "Uploads",
+      "clear": "Fertige entfernen",
+      "done": "Fertig",
+      "overwrite": "„{{name}}\" existiert bereits. Ersetzen?"
+    },
+    "mkdir": {
+      "action": "Neuer Ordner",
+      "title": "Neuer Ordner",
+      "description": "Erstellt einen Ordner im aktuellen Ordner.",
+      "submit": "Erstellen"
+    },
+    "newFile": {
+      "action": "Neue Datei",
+      "title": "Neue Datei",
+      "description": "Erstellt eine leere Textdatei im aktuellen Ordner und öffnet sie.",
+      "submit": "Erstellen"
+    },
+    "rename": {
+      "action": "Umbenennen",
+      "title": "{{name}} umbenennen",
+      "description": "Gib den neuen Namen ein.",
+      "submit": "Umbenennen"
+    },
+    "delete": {
+      "action": "Löschen",
+      "title": "{{name}} löschen?",
+      "description": "Die Datei wird endgültig gelöscht.",
+      "dirDescription": "Der Ordner und alles darin wird endgültig gelöscht."
+    },
+    "unzip": {
+      "action": "Entpacken",
+      "title": "{{name}} entpacken?",
+      "description": "Das Archiv wird in den aktuellen Ordner entpackt. Vorhandene Dateien werden nie überschrieben.",
+      "done_one": "{{count}} Datei entpackt.",
+      "done_other": "{{count}} Dateien entpackt."
+    },
+    "editor": {
+      "save": "Speichern",
+      "saved": "Gespeichert.",
+      "label": "Inhalt von {{name}}",
+      "discard": "Ungespeicherte Änderungen verwerfen?",
+      "managedHint": "craftd verwaltet einige Schlüssel in dieser Datei (Ports, RCON) und setzt sie beim Serverstart zurück. Änderungen wirken beim nächsten Start.",
+      "settingsLink": "Einstellungs-Editor öffnen"
     }
   }
 }

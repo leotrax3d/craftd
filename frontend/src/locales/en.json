@@ -144,7 +144,13 @@
       "server_player_add": "Added a player to a list",
       "server_player_remove": "Removed a player from a list",
       "server_player_kick": "Kicked a player",
-      "server_properties_update": "Changed server.properties"
+      "server_properties_update": "Changed server.properties",
+      "server_file_write": "File saved",
+      "server_file_upload": "File uploaded",
+      "server_file_rename": "File renamed/moved",
+      "server_file_delete": "File deleted",
+      "server_file_mkdir": "Folder created",
+      "server_file_unzip": "Archive extracted"
     }
   },
   "errors": {
@@ -204,7 +210,21 @@
     "managed_property": "This key is managed by craftd and cannot be changed here.",
     "invalid_property": "A value is invalid.",
     "invalid_property_key": "This is not a valid property key.",
-    "properties_file_invalid": "server.properties cannot be used (symlink, too large or not UTF-8)."
+    "properties_file_invalid": "server.properties cannot be used (symlink, too large or not UTF-8).",
+    "invalid_file_path": "This path is not allowed.",
+    "invalid_file_name": "Invalid name. Avoid / \\ : * ? \" < > | and leading or trailing spaces.",
+    "file_not_found": "The file or folder no longer exists.",
+    "symlink_refused": "This is a symbolic link. craftd does not follow links for security reasons.",
+    "not_a_directory": "This is not a folder.",
+    "not_a_file": "This is not a regular file.",
+    "file_exists": "A file or folder with this name already exists.",
+    "file_too_large": "The file is too large.",
+    "file_not_text": "This file is not a text file and cannot be edited here. Download it instead.",
+    "file_too_deep": "The folder is nested too deeply.",
+    "server_dir_invalid": "The server folder cannot be used. Check the craftd logs.",
+    "archive_refused": "The archive was refused (unsafe paths, links, encryption or damaged).",
+    "archive_too_large": "The archive is too large when extracted.",
+    "invalid_upload": "The upload was invalid."
   },
   "account": {
     "currentPassword": "Current password",
@@ -329,7 +349,8 @@
     },
     "console": "Console",
     "playersPage": "Players",
-    "settingsPage": "Settings"
+    "settingsPage": "Settings",
+    "filesPage": "Files"
   },
   "console": {
     "title": "Console: {{name}}",
@@ -565,6 +586,72 @@
         "label": "Idle timeout (minutes)",
         "description": "Kick players that are idle for this many minutes. 0 disables it."
       }
+    }
+  },
+  "files": {
+    "title": "Files: {{name}}",
+    "back": "Back to servers",
+    "breadcrumbs": "Current folder",
+    "root": "Server",
+    "refresh": "Refresh",
+    "empty": "This folder is empty. Drop files here to upload them.",
+    "name": "Name",
+    "size": "Size",
+    "modified": "Modified",
+    "actions": "Actions",
+    "menu": "Actions for {{name}}",
+    "edit": "Edit",
+    "download": "Download",
+    "symlink": "Link",
+    "symlinkHint": "Symbolic links are shown but never followed.",
+    "truncated": "This folder has too many entries; not all are shown.",
+    "dropHint": "Drag and drop files here to upload them (max. {{size}} each).",
+    "invalidName": "Invalid name. Avoid / \\ : * ? \" < > | and leading or trailing spaces.",
+    "upload": {
+      "action": "Upload",
+      "title": "Uploads",
+      "clear": "Clear finished",
+      "done": "Done",
+      "overwrite": "\"{{name}}\" already exists. Replace it?"
+    },
+    "mkdir": {
+      "action": "New folder",
+      "title": "New folder",
+      "description": "Create a folder in the current folder.",
+      "submit": "Create"
+    },
+    "newFile": {
+      "action": "New file",
+      "title": "New file",
+      "description": "Create an empty text file in the current folder and open it.",
+      "submit": "Create"
+    },
+    "rename": {
+      "action": "Rename",
+      "title": "Rename {{name}}",
+      "description": "Enter the new name.",
+      "submit": "Rename"
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete {{name}}?",
+      "description": "The file is deleted permanently.",
+      "dirDescription": "The folder and everything in it is deleted permanently."
+    },
+    "unzip": {
+      "action": "Extract",
+      "title": "Extract {{name}}?",
+      "description": "The archive is extracted into the current folder. Existing files are never overwritten.",
+      "done_one": "Extracted {{count}} file.",
+      "done_other": "Extracted {{count}} files."
+    },
+    "editor": {
+      "save": "Save",
+      "saved": "Saved.",
+      "label": "Contents of {{name}}",
+      "discard": "Discard unsaved changes?",
+      "managedHint": "craftd manages some keys in this file (ports, RCON) and resets them when the server starts. Changes apply on the next start.",
+      "settingsLink": "Open the settings editor"
     }
   }
 }

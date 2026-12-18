@@ -20,6 +20,7 @@ create the first administrator account; afterwards the wizard is disabled.
 | `CRAFTD_PUBLIC_URL` | – | the URL you open craftd at, e.g. `https://craftd.example.com` |
 | `CRAFTD_HOST_DATA_DIR` | – | absolute path of `CRAFTD_DATA_DIR` on the Docker host; required when craftd itself runs in a container (see below) |
 | `CRAFTD_DOCKER_NETWORK` | – | Docker network server containers join; set it to the network craftd runs in so craftd can read player counts (the provided compose file does) |
+| `CRAFTD_MAX_UPLOAD_MB` | `100` | largest file-manager upload in MB (1–10240); see [docs/files.md](docs/files.md) |
 | `CRAFTD_LOG` | `info` | log level |
 | `DOCKER_HOST` | local socket | Docker connection |
 

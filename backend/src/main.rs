@@ -6,6 +6,7 @@ mod config;
 mod db;
 mod docker;
 mod error;
+mod files;
 mod frontend;
 mod live;
 mod minecraft;
@@ -88,6 +89,7 @@ async fn main() -> anyhow::Result<()> {
         paths,
         std::sync::Arc::new(minecraft::versions::MojangSource::new()),
         std::sync::Arc::new(players::mojang::MojangProfiles::new()),
+        config.max_upload_bytes,
     )?;
 
     let listener = tokio::net::TcpListener::bind(config.bind)
