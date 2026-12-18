@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 72" width="320" height="72" role="img" aria-label="craftd">
+<title>craftd</title>
+<polygon points="34,4 60,19 34,34 8,19" fill="#6ee7b7"/><polygon points="8,19 34,34 34,64 8,49" fill="#10b981"/><polygon points="34,34 60,19 60,49 34,64" fill="#047857"/>
+<g transform="translate(92 8)" fill="none" stroke="#f1f5f9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M31.8 20.4A18 18 0 1 0 31.8 43.6"/>
+<path transform="translate(44 0)" d="M0 14V50M0 34C0 24 6 18 16 18"/>
+<g transform="translate(70 0)"><circle cx="18" cy="32" r="18"/><path d="M36 14V50"/></g>
+<g transform="translate(118 0)"><path d="M10 50V18C10 8 14 2 24 2M2 18H18"/></g>
+<g transform="translate(154 0)"><path d="M8 4V40C8 46 12 50 20 50M0 18H16"/></g>
+<g transform="translate(184 0)"><circle cx="18" cy="32" r="18"/><path d="M36 0V50"/></g>
+</g>
+</svg>

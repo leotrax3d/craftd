@@ -1,15 +1,113 @@
-# craftd
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo-light.svg" alt="craftd" width="320">
+  </picture>
+</p>
 
-Lightweight, self-hosted web panel for Minecraft servers (AGPL-3.0).
+<p align="center"><strong>A lightweight, self-hosted Minecraft server panel, written in Rust.</strong></p>
 
-## First run
+<p align="center">
+  <a href="https://github.com/leotrax3d/craftd/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/leotrax3d/craftd/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-dea584?logo=rust&logoColor=white">
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
+  <a href="https://github.com/leotrax3d/craftd/pkgs/container/craftd"><img alt="GHCR image" src="https://img.shields.io/badge/ghcr.io-leotrax3d%2Fcraftd-2ea44f?logo=docker&logoColor=white"></a>
+</p>
+
+craftd manages Minecraft servers from your browser. Every server runs in its own
+Docker container based on [`itzg/minecraft-server`](https://github.com/itzg/docker-minecraft-server),
+and craftd itself ships as a single small image with the web UI embedded. No extra
+database container and no Node runtime: craftd is **written in Rust** (axum, tokio,
+bollard) and runs as a single binary with SQLite, built to
+stay out of the way on anything from a Raspberry Pi to a small hosting box.
+
+<p align="center">
+  <img src="docs/assets/screenshots/04-servers.png" alt="Server list" width="860">
+</p>
+
+## Features
+
+**Servers and console**
+- Create servers (Vanilla, Paper, Fabric, Forge, NeoForge) with a chosen version, memory and port
+- Start, stop, restart and kill; live status, players, CPU and RAM in the server list
+- Live console over WebSocket with log history and command input (RCON)
+- Autopause by default: idle servers are suspended and use almost no resources
+
+**Management**
+- Whitelist, operators and bans, plus a `server.properties` editor ([docs](docs/players.md), [docs](docs/server-properties.md))
+- File manager: browse, edit, upload, download, delete and unzip, confined to the server's own directory ([docs](docs/files.md))
+
+**Backups and schedules**
+- Manual and scheduled `.tar.zst` backups with retention and one-click restore ([docs](docs/backups.md))
+- Per-server schedules for restarts, backups and RCON commands, with in-game announcements before restarts
+
+**Modrinth**
+- Search and install mods, plugins and modpacks filtered by loader and version (coming in this release)
+
+**Users and security**
+- First-run setup wizard, roles (Administrator, Moderator, Viewer) and per-server permissions
+- Optional TOTP two-factor authentication with backup codes
+- Audit log, login rate limiting and account lockout, CSRF protection
+- English and German UI, dark mode by default, usable on mobile
+
+## Screenshots
+
+| Create a server | Players |
+|---|---|
+| <img src="docs/assets/screenshots/05-create-server.png" alt="Create server dialog"> | <img src="docs/assets/screenshots/09-players.png" alt="Players page"> |
+| **File manager** | **File editor** |
+| <img src="docs/assets/screenshots/11-files.png" alt="File manager"> | <img src="docs/assets/screenshots/12-file-editor.png" alt="File editor"> |
+| **Two-factor setup** | **Mobile** |
+| <img src="docs/assets/screenshots/16-account-2fa-qr.png" alt="2FA setup"> | <img src="docs/assets/screenshots/17-mobile-servers.png" alt="Mobile server list" width="240"> |
+
+## Requirements
+
+- Docker with Compose, on Linux `amd64` or `arm64` (including Raspberry Pi)
+- Access to the Docker socket for craftd (see [Security model](#security-model))
+- Outbound internet for pulling images and Mojang's version manifest
+
+## Quick start
+
+```yaml
+# docker-compose.yml
+services:
+  craftd:
+    image: ghcr.io/leotrax3d/craftd:latest
+    container_name: craftd
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      CRAFTD_DATA_DIR: /data
+      # Host path mounted at /data below. Server containers bind-mount their
+      # files from here, so it must be the real path on the Docker host.
+      CRAFTD_HOST_DATA_DIR: /srv/craftd
+      # Server containers join this network so craftd can read player counts.
+      CRAFTD_DOCKER_NETWORK: craftd
+      # URL you open craftd at. Required for login over plain HTTP
+      # (e.g. http://192.168.1.10:8080) and behind a reverse proxy.
+      # CRAFTD_PUBLIC_URL: https://craftd.example.com
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /srv/craftd:/data
+
+networks:
+  default:
+    name: craftd
+```
 
 ```bash
 docker compose up -d
 ```
 
-Open the panel in your browser. On first start craftd shows a setup wizard to
-create the first administrator account; afterwards the wizard is disabled.
+Open `http://<host>:8080`. If you reach the panel over plain HTTP, set
+`CRAFTD_PUBLIC_URL` to exactly that URL, otherwise the browser will not keep the
+session cookie. The repository's [`docker-compose.yml`](docker-compose.yml) also
+contains a `build:` entry to build the image yourself.
+
+**First-run setup wizard:** on first start craftd asks you to create the first
+administrator account. Afterwards the wizard is disabled; further users are created
+by administrators on the Users page.
 
 ## Configuration
 
@@ -25,6 +123,113 @@ create the first administrator account; afterwards the wizard is disabled.
 | `CRAFTD_TRUSTED_PROXY` | – | comma-separated IPs/CIDRs (IPv4 and IPv6) of your reverse proxy, e.g. `172.18.0.0/16, fd00::/8`; only then is `X-Forwarded-For` used for the client IP (see below) |
 | `CRAFTD_LOG` | `info` | log level |
 | `DOCKER_HOST` | local socket | Docker connection |
+
+
+## Reverse proxy
+
+Set `CRAFTD_PUBLIC_URL` to the external URL and `CRAFTD_TRUSTED_PROXY` to your
+proxy's address or network, so craftd logs real client IPs for rate limiting and
+the audit log. The console uses a WebSocket under `/api/v1/ws/`, so the proxy must
+pass upgrade requests (Caddy and Traefik do this automatically).
+
+**Caddy**
+
+```caddyfile
+craftd.example.com {
+    reverse_proxy craftd:8080
+}
+```
+
+**Traefik** (labels on the craftd service)
+
+```yaml
+labels:
+  - traefik.enable=true
+  - traefik.http.routers.craftd.rule=Host(`craftd.example.com`)
+  - traefik.http.routers.craftd.entrypoints=websecure
+  - traefik.http.routers.craftd.tls.certresolver=letsencrypt
+  - traefik.http.services.craftd.loadbalancer.server.port=8080
+```
+
+**Nginx**
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name craftd.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /api/v1/ws/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 1h;
+    }
+
+    client_max_body_size 100m;  # match CRAFTD_MAX_UPLOAD_MB
+}
+```
+
+Example environment: `CRAFTD_PUBLIC_URL=https://craftd.example.com` and
+`CRAFTD_TRUSTED_PROXY=172.18.0.0/16` (the Docker network of the proxy). Minecraft
+traffic itself is not proxied by craftd: players connect to the server's published
+port directly.
+
+## Security model
+
+craftd needs the Docker socket, which is effectively root on the host. Treat access
+to the panel accordingly.
+
+- Every API route requires authentication and a per-server permission check.
+- craftd only touches containers labelled `craftd.managed=true` with a matching
+  `craftd.server_id`, and never exposes the raw Docker API.
+- File-manager paths are canonicalized and confined to the server's directory;
+  symlinks pointing outside are rejected.
+- craftd never spawns a shell. Inputs are validated against allowlists and ranges.
+- Passwords use Argon2; session cookies are `HttpOnly`, `Secure` and `SameSite=Strict`;
+  secrets such as RCON passwords are random and never sent to the browser.
+
+Recommendations:
+
+- Do not expose the panel to the internet without HTTPS or a VPN.
+- Back up `CRAFTD_DATA_DIR/craftd.db` together with `totp.key`; without the key,
+  2FA users cannot sign in until an administrator resets their 2FA.
+- Keep craftd's port reachable only through your reverse proxy when
+  `CRAFTD_TRUSTED_PROXY` is set.
+
+## Comparison with Crafty Controller
+
+A brief, non-exhaustive comparison based on each project's documented design.
+Crafty is a mature project with features craftd does not have; check its
+documentation for current details, and corrections are welcome.
+
+| | craftd | Crafty Controller |
+|---|---|---|
+| License | AGPL-3.0 | GPL-3.0 |
+| Server runtime | One Docker container per server (`itzg/minecraft-server`) | Processes run directly by Crafty (also available as a Docker image) |
+| Implementation | Rust single binary, SQLite, embedded UI | Python |
+| Editions | Java only | Java and Bedrock |
+| Autopause for idle servers | Default | Not a built-in default (unverified) |
+| Backups, schedules, file manager, roles, 2FA | Yes | Yes |
+| Maturity and ecosystem | New | Established, larger community |
+
+## Documentation
+
+- [Backups](docs/backups.md)
+- [File manager](docs/files.md)
+- [Players: whitelist, ops, bans](docs/players.md)
+- [server.properties editor](docs/server-properties.md)
+
+## Operations reference
 
 ### Server containers and `CRAFTD_HOST_DATA_DIR`
 
@@ -183,9 +388,26 @@ server):
   passwords). Entries
   are kept for 365 days.
 
+
 ## Development
 
-See `CLAUDE.md` for commands. Two generated artifacts are committed:
+Requirements: Rust (stable), Node.js, Docker. See [`CLAUDE.md`](CLAUDE.md) for conventions.
+
+```bash
+# backend (dev server on :8080)
+cd backend && cargo run
+cargo test && cargo clippy -- -D warnings && cargo fmt
+
+# frontend (Vite on :5173, proxies /api to :8080)
+cd frontend && npm install
+npm run dev
+npm run lint && npm run typecheck && npm run build
+
+# full image
+docker build -t craftd . && docker compose up -d
+```
+
+Two generated artifacts are committed:
 
 - `backend/.sqlx/`: sqlx query metadata, so the backend builds without a
   database. After changing a query or migration, regenerate it from `backend/`
@@ -196,3 +418,24 @@ See `CLAUDE.md` for commands. Two generated artifacts are committed:
   ```
 - `frontend/src/api/types/`: TypeScript API types generated by `ts-rs` when
   running `cargo test`.
+
+## Roadmap
+
+- Velocity/BungeeCord network support (proxy and backend servers as a group)
+- Multi-tenant mode for hosters: customer accounts and resource quotas
+- Notifications (Discord webhook, ntfy, e-mail)
+- Public REST API with API tokens
+- Import from Crafty Controller
+
+Out of scope for v1: Bedrock edition, native (non-Docker) servers, multi-node
+clusters, CurseForge, billing, and tunnels or proxies for public access.
+
+## Contributing
+
+Issues and pull requests are welcome. Please use Conventional Commits, include
+tests with new features, and run the checks listed under [Development](#development)
+before opening a PR. Security issues should be reported privately to the maintainers.
+
+## License
+
+[AGPL-3.0](LICENSE)
