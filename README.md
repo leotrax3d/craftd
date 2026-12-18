@@ -5,10 +5,11 @@
   </picture>
 </p>
 
-<p align="center"><strong>A lightweight, self-hosted web panel for Minecraft servers.</strong></p>
+<p align="center"><strong>A lightweight, self-hosted Minecraft server panel, written in Rust.</strong></p>
 
 <p align="center">
   <a href="https://github.com/leotrax3d/craftd/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/leotrax3d/craftd/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-dea584?logo=rust&logoColor=white">
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
   <a href="https://github.com/leotrax3d/craftd/pkgs/container/craftd"><img alt="GHCR image" src="https://img.shields.io/badge/ghcr.io-leotrax3d%2Fcraftd-2ea44f?logo=docker&logoColor=white"></a>
 </p>
@@ -16,7 +17,8 @@
 craftd manages Minecraft servers from your browser. Every server runs in its own
 Docker container based on [`itzg/minecraft-server`](https://github.com/itzg/docker-minecraft-server),
 and craftd itself ships as a single small image with the web UI embedded. No extra
-database container and no Node runtime: it is a Rust binary with SQLite, built to
+database container and no Node runtime: craftd is **written in Rust** (axum, tokio,
+bollard) and runs as a single binary with SQLite, built to
 stay out of the way on anything from a Raspberry Pi to a small hosting box.
 
 <p align="center">
