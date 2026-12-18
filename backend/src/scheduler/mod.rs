@@ -22,8 +22,10 @@
 //! - **Sleeping servers** (autopause) are left alone: restarts and commands
 //!   are skipped instead of waking the server.
 //! - **Crashes** are handled by [`crash`].
+//! - **Autostart** after a restart of craftd or the host: [`autostart`].
 
 pub mod announce;
+pub mod autostart;
 pub mod crash;
 pub mod runner;
 pub mod timing;
@@ -70,6 +72,7 @@ impl Wake {
 /// Starts the scheduler and the crash watcher. Returns immediately.
 pub fn spawn(state: SharedState) {
     crash::spawn(state.clone());
+    autostart::spawn(state.clone());
     let started_at = db::now();
     tokio::spawn(async move {
         tokio::time::sleep(STARTUP_DELAY).await;

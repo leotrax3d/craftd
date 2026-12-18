@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT name AS \"name!\", MAX(COALESCE(left_at, joined_at)) AS \"seen!: i64\"\n           FROM player_sessions\n           WHERE server_id = ?1\n           GROUP BY name\n           ORDER BY 2 DESC, name\n           LIMIT ?2",
+  "describe": {
+    "columns": [
+      {
+        "name": "name!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "player_sessions",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "seen!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "61011069d41e5ad2938fb0cca5f51e94c41906302689d4c46b75a049c067c5a0"
+}

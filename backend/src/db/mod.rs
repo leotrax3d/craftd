@@ -1,6 +1,7 @@
 //! SQLite connection, migrations and queries.
 
 pub mod audit;
+pub mod autostart;
 pub mod backups;
 pub mod mods;
 pub mod schedules;

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useServers, useServersLive } from '@/features/servers/api'
 import { StatusBadge } from '@/features/servers/StatusBadge'
 import { useServerSchedules } from './api'
+import { AutostartToggle } from './AutostartToggle'
 import { CrashCard } from './CrashCard'
 import { SchedulesPanel } from './SchedulesPanel'
 
@@ -33,6 +34,13 @@ function Schedules({ id }: { id: string }) {
         {status && <StatusBadge status={status} />}
       </div>
       <SchedulesPanel serverId={id} kinds={['restart', 'command', 'backup']} title={t('schedules.title')} />
+      {schedules.data && (
+        <AutostartToggle
+          serverId={id}
+          enabled={schedules.data.autostart}
+          canEdit={schedules.data.crash.can_edit}
+        />
+      )}
       {schedules.data && (
         <CrashCard key={String(schedules.data.crash.crashed)} serverId={id} settings={schedules.data.crash} />
       )}

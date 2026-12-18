@@ -1,9 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, DoorOpen, Trash2, UserPlus } from 'lucide-react'
+import { ArrowLeft, DoorOpen, ListMinus, ListPlus, Shield, ShieldOff, Trash2, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import type { PlayerList } from '@/api/types/PlayerList'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -11,6 +12,7 @@ import { errorMessage } from '@/features/auth/errors'
 import { useServers, useServersLive } from '@/features/servers/api'
 import { StatusBadge } from '@/features/servers/StatusBadge'
 import { useAddPlayer, useKickPlayer, usePlayers, useRemovePlayer } from './api'
+import { hasName, suggestNames } from './names'
 import { avatarUrl, isValidPlayerName, isValidReason, REASON_MAX } from './validation'
 
 export default function PlayersPage() {
@@ -22,6 +24,8 @@ interface Row {
   name: string
   uuid?: string | null
   detail?: string | null
+  /** Shown next to the name, e.g. the OP badge. */
+  badge?: string | null
 }
 
 function Players({ id }: { id: string }) {
@@ -38,6 +42,13 @@ function Players({ id }: { id: string }) {
   const view = players.data
   const method = view?.method ?? null
   const error = players.error ?? add.error ?? remove.error ?? kick.error
+  const opNames = (view?.ops ?? []).map((o) => o.name)
+  const whitelisted = (view?.whitelist ?? []).map((w) => w.name)
+  const suggestions = suggestNames(view?.online ?? null, view?.recent ?? [], [])
+  const toggleOp = (name: string, isOp: boolean) =>
+    isOp ? remove.mutate({ list: 'ops', name }) : add.mutate({ list: 'ops', name })
+  const toggleWhitelist = (name: string) =>
+    hasName(whitelisted, name) ? remove.mutate({ list: 'whitelist', name }) : add.mutate({ list: 'whitelist', name })
   const busy = add.isPending || remove.isPending || kick.isPending
 
   return (
@@ -70,26 +81,47 @@ function Players({ id }: { id: string }) {
           <Section
             title={t('players.online.title')}
             empty={view.online === null ? t('players.online.unavailable') : t('players.online.empty')}
-            rows={(view.online ?? []).map((name) => ({ name }))}
+            rows={(view.online ?? []).map((name) => ({
+              name,
+              badge: hasName(opNames, name) ? t('players.op') : null,
+            }))}
             action={
               method === 'rcon'
                 ? (row) => (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => kick.mutate({ name: row.name })}
-                    >
-                      <DoorOpen />
-                      {t('players.kick')}
-                    </Button>
+                    <div className="flex items-center">
+                      <OpButton name={row.name} isOp={hasName(opNames, row.name)} disabled={busy} onToggle={toggleOp} />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={busy}
+                        title={t(hasName(whitelisted, row.name) ? 'players.unwhitelist' : 'players.whitelistAdd')}
+                        aria-label={t(hasName(whitelisted, row.name) ? 'players.unwhitelist' : 'players.whitelistAdd')}
+                        onClick={() => toggleWhitelist(row.name)}
+                      >
+                        {hasName(whitelisted, row.name) ? <ListMinus /> : <ListPlus />}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={busy}
+                        title={t('players.kick')}
+                        aria-label={t('players.kick')}
+                        onClick={() => kick.mutate({ name: row.name })}
+                      >
+                        <DoorOpen />
+                      </Button>
+                    </div>
                   )
                 : undefined
             }
           />
           <ListSection
             list="whitelist"
-            rows={view.whitelist}
+            rows={view.whitelist.map((w) => ({ ...w, badge: hasName(opNames, w.name) ? t('players.op') : null }))}
+            suggestions={suggestions}
+            extra={(row) => (
+              <OpButton name={row.name} isOp={hasName(opNames, row.name)} disabled={busy || method === null} onToggle={toggleOp} />
+            )}
             method={method}
             busy={busy}
             onAdd={(name) => add.mutate({ list: 'whitelist', name })}
@@ -97,6 +129,7 @@ function Players({ id }: { id: string }) {
           />
           <ListSection
             list="ops"
+            suggestions={suggestions}
             rows={view.ops.map((o) => ({ ...o, detail: o.level != null ? t('players.level', { level: o.level }) : null }))}
             method={method}
             busy={busy}
@@ -105,6 +138,7 @@ function Players({ id }: { id: string }) {
           />
           <ListSection
             list="bans"
+            suggestions={suggestions}
             rows={view.bans.map((b) => ({ ...b, detail: b.reason }))}
             method={method}
             busy={busy}
@@ -161,7 +195,10 @@ function Section(props: {
                     />
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium">{row.name}</div>
+                    <div className="flex items-center gap-2">
+                      <span className="truncate font-medium">{row.name}</span>
+                      {row.badge && <Badge variant="secondary">{row.badge}</Badge>}
+                    </div>
                     {row.detail && <div className="truncate text-xs text-muted-foreground">{row.detail}</div>}
                   </div>
                   {props.action?.(row)}
@@ -181,6 +218,10 @@ function ListSection(props: {
   method: 'rcon' | 'files' | null
   busy: boolean
   withReason?: boolean
+  /** Names offered while typing (online and recently seen players). */
+  suggestions: string[]
+  /** Extra per-row action next to the remove button. */
+  extra?: (row: Row) => ReactNode
   onAdd: (name: string, reason?: string) => void
   onRemove: (name: string) => void
 }) {
@@ -190,6 +231,7 @@ function ListSection(props: {
   const trimmed = name.trim()
   const valid = isValidPlayerName(trimmed) && isValidReason(reason)
   const disabled = props.method === null
+  const listId = `players-${props.list}-names`
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -205,15 +247,18 @@ function ListSection(props: {
       empty={t(`players.${props.list}.empty`)}
       rows={props.rows}
       action={(row) => (
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled={props.busy || disabled}
-          aria-label={t('players.remove', { name: row.name })}
-          onClick={() => props.onRemove(row.name)}
-        >
-          <Trash2 />
-        </Button>
+        <div className="flex items-center">
+          {props.extra?.(row)}
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={props.busy || disabled}
+            aria-label={t('players.remove', { name: row.name })}
+            onClick={() => props.onRemove(row.name)}
+          >
+            <Trash2 />
+          </Button>
+        </div>
       )}
     >
       <form onSubmit={submit} className="flex flex-wrap gap-2">
@@ -224,9 +269,17 @@ function ListSection(props: {
           aria-label={t('players.name')}
           maxLength={16}
           autoComplete="off"
+          list={listId}
           className="min-w-32 flex-1"
           disabled={disabled}
         />
+        <datalist id={listId}>
+          {props.suggestions
+            .filter((n) => !hasName(props.rows.map((r) => r.name), n))
+            .map((n) => (
+              <option key={n} value={n} />
+            ))}
+        </datalist>
         {props.withReason && (
           <Input
             value={reason}
@@ -248,5 +301,27 @@ function ListSection(props: {
         <p className="text-xs text-destructive">{t('errors.invalid_player_name')}</p>
       )}
     </Section>
+  )
+}
+
+function OpButton(props: {
+  name: string
+  isOp: boolean
+  disabled: boolean
+  onToggle: (name: string, isOp: boolean) => void
+}) {
+  const { t } = useTranslation()
+  const label = t(props.isOp ? 'players.removeOp' : 'players.makeOp')
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      disabled={props.disabled}
+      title={label}
+      aria-label={`${label}: ${props.name}`}
+      onClick={() => props.onToggle(props.name, props.isOp)}
+    >
+      {props.isOp ? <ShieldOff /> : <Shield />}
+    </Button>
   )
 }

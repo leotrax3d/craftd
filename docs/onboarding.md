@@ -9,7 +9,7 @@
 | World | World name, seed, type, structures, optional world ZIP |
 | Gameplay | Game mode, difficulty, PvP, max players, hardcore, and similar |
 | Access | Online mode, whitelist, operators and whitelisted players (looked up at Mojang) |
-| Resources | Memory, port, autopause, start after create |
+| Resources | Memory, port, autopause, start automatically (now, and again after a host or craftd restart) |
 | Automation | Daily backup (with retention), daily restart with in-game warnings |
 | Summary | Review, accept the Minecraft EULA, create |
 

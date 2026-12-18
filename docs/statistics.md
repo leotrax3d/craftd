@@ -18,6 +18,8 @@ Every 30 seconds, for servers that are awake:
 Sleeping (autopause), stopped and crashed servers only record their state.
 Nothing is sent to them, so a sleeping server is never woken.
 
+RCON uses one long-lived connection per awake server, shared with the console, player lists, schedules and backups. It is opened on first use, reopened with backoff after a drop, and closed when the server stops or sleeps (or after 5 minutes unused). The Minecraft log therefore shows a single `RCON Client ... started` line instead of one every 30 seconds.
+
 ## Storage
 
 All data is in the SQLite database and downsampled in the background:

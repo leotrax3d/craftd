@@ -13,6 +13,7 @@ use axum::{
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
+mod autostart;
 mod backups;
 mod console;
 mod files;
@@ -26,6 +27,7 @@ mod schedules;
 mod servers;
 mod stats;
 mod totp;
+mod update;
 
 use crate::{
     auth::{
@@ -57,6 +59,7 @@ struct TestEnv {
     manifest: std::sync::Arc<FakeManifest>,
     state: crate::state::SharedState,
     modrinth: std::sync::Arc<crate::modrinth::tests::FakeTransport>,
+    releases: std::sync::Arc<crate::update::FakeReleases>,
 }
 
 /// Mojang profile stand-in: every name exists except `Nobody`; the UUID is
@@ -118,6 +121,7 @@ async fn test_env() -> TestEnv {
         fetches: std::sync::atomic::AtomicUsize::new(0),
     });
     let modrinth = std::sync::Arc::new(crate::modrinth::tests::FakeTransport::default());
+    let releases = std::sync::Arc::new(crate::update::FakeReleases::new("v1.1.0"));
     let state = AppState::new(
         db.clone(),
         None,
@@ -129,6 +133,7 @@ async fn test_env() -> TestEnv {
         TEST_MAX_UPLOAD,
         Default::default(),
         modrinth.clone(),
+        releases.clone(),
     )
     .expect("state");
     TestEnv {
@@ -139,6 +144,7 @@ async fn test_env() -> TestEnv {
         paths,
         manifest,
         modrinth,
+        releases,
     }
 }
 
@@ -900,6 +906,8 @@ async fn protected_routes_reject_anonymous_requests_before_parsing_input() {
         ("PUT", "/api/v1/users/1/password"),
         ("DELETE", "/api/v1/users/1/totp"),
         ("GET", "/api/v1/audit"),
+        ("GET", "/api/v1/system/update"),
+        ("POST", "/api/v1/system/update"),
         ("GET", "/api/v1/servers"),
         ("POST", "/api/v1/servers"),
         ("GET", "/api/v1/servers/status"),

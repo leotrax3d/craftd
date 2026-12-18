@@ -49,3 +49,11 @@ All routes need an authenticated session and a permission on the server:
 - `PUT /api/v1/servers/{id}/crash-policy`
 
 This replaces the former `/backups/schedule` endpoints. Existing backup schedules were migrated: a stored whole-hour UTC offset became an `Etc/GMT±N` zone (it does not follow daylight saving time until you pick a real zone), other offsets became UTC with the time shifted accordingly.
+
+## Start automatically
+
+After craftd or the host restarts, craftd starts the servers that were running before. Toggle **Start automatically** per server on the Schedules page (default on; needs `settings`).
+
+- craftd remembers per server whether it is supposed to run: set whenever the container starts, cleared when someone stops or kills it through craftd, when it exits cleanly (`stop` in the console) and when craftd gave up restarting it after crashes. A crash that is still being restarted keeps it.
+- At startup the servers that are stopped but supposed to run are started one after the other, 8 seconds apart, so a small host is not hit by all JVMs at once. Each start is written to the audit log without a user ("Started automatically"). Servers that are running, asleep, being restored or backed up, or marked Crashed are left alone. If Docker is not reachable yet, craftd retries for about two minutes.
+- Containers that stop together with the host are not treated as crashes or stops (craftd ignores exits once it received SIGTERM/SIGINT). On the first start after an upgrade, servers that are running at that moment are recorded as supposed to run.

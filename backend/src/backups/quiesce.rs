@@ -10,10 +10,10 @@
 use std::{future::Future, net::SocketAddr, time::Duration};
 
 use async_trait::async_trait;
-use tokio::net::TcpStream;
+use uuid::Uuid;
 
 use super::BackupError;
-use crate::rcon::{RconClient, RconError};
+use crate::{rcon::RconError, state::SharedState};
 
 /// Timeout of `save-off` and `save-on`.
 const QUICK: Duration = Duration::from_secs(15);
@@ -31,19 +31,22 @@ pub trait Rcon: Send {
     async fn exec(&mut self, command: &str, limit: Duration) -> Result<String, RconError>;
 }
 
-/// RCON over TCP to a server's container.
+/// RCON to a server's container over the shared connection (see
+/// [`crate::rcon::pool`]).
 pub struct NetRcon {
+    state: SharedState,
+    id: Uuid,
     addr: SocketAddr,
     password: String,
-    client: Option<RconClient<TcpStream>>,
 }
 
 impl NetRcon {
-    pub fn new(addr: SocketAddr, password: String) -> Self {
+    pub fn new(state: SharedState, id: Uuid, addr: SocketAddr, password: String) -> Self {
         Self {
+            state,
+            id,
             addr,
             password,
-            client: None,
         }
     }
 }
@@ -51,14 +54,13 @@ impl NetRcon {
 #[async_trait]
 impl Rcon for NetRcon {
     async fn exec(&mut self, command: &str, limit: Duration) -> Result<String, RconError> {
-        let mut client = match self.client.take() {
-            Some(c) => c,
-            None => RconClient::connect(self.addr, &self.password).await?,
-        };
-        // After an error the connection is dropped, so the next command
-        // starts from a fresh one.
-        let out = client.exec_within(command, limit).await?;
-        self.client = Some(client);
+        // The pool drops the connection after an error, so the next
+        // command starts from a fresh one.
+        let out = self
+            .state
+            .rcon
+            .exec_within(self.id, self.addr, &self.password, command, limit)
+            .await?;
         Ok(out.text)
     }
 }

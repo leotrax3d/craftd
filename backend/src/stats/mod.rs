@@ -9,10 +9,13 @@
 //!   server list ping if RCON does not answer); tick rate and tick time
 //!   from RCON (Paper `tps` and `mspt`, otherwise vanilla `tick query`,
 //!   see [`parse`]). A server without any of these commands is not asked
-//!   again for [`NO_TICK_RETRY_SECS`].
+//!   again for [`NO_TICK_RETRY_SECS`]. RCON goes over the shared,
+//!   long-lived connection of [`crate::rcon::pool`]: a new connection per
+//!   sample would show up in the server log every 30 seconds.
 //! - **Sleeping (autopause), stopped, crashed:** only the state, for the
 //!   uptime bar. Nothing is sent to the server, so autopause stays
-//!   undisturbed and a sleeping server is never woken.
+//!   undisturbed and a sleeping server is never woken. Its RCON connection
+//!   is closed.
 //! - **Disk use** of the server directory is measured every
 //!   [`DISK_EVERY_SECS`], not on every sample.
 //!
@@ -47,7 +50,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use tokio::io::{AsyncRead, AsyncWrite};
 use uuid::Uuid;
 
 use crate::{
@@ -59,7 +61,7 @@ use crate::{
     docker::{Managed, ServerStatus},
     live::{self, CpuTracker},
     minecraft::ping,
-    rcon::{self, RconClient},
+    rcon::{self, Target},
     state::SharedState,
 };
 
@@ -180,6 +182,9 @@ impl Sampler {
             tracing::error!("statistics: cannot store samples: {e}");
         }
         self.retain(&servers);
+        state
+            .rcon
+            .reap_idle(|id| servers.iter().any(|s| s.id == id.to_string()));
     }
 
     /// Forgets servers that no longer exist.
@@ -210,6 +215,8 @@ impl Sampler {
             _ => {
                 self.cpu.forget(id);
                 lock(&self.net).remove(&id);
+                // The connection points at a stopped or suspended process.
+                state.rcon.close(id);
                 if up == UpState::Sleep {
                     sample.players = Some(0.0);
                 }
@@ -331,18 +338,16 @@ impl Sampler {
             .await
             .map_err(|e| tracing::warn!(server = %id, "cannot read rcon password: {e}"))
             .ok()??;
-        let mut client = match RconClient::connect(SocketAddr::new(ip, rcon::PORT), &password).await
-        {
-            Ok(client) => client,
-            Err(e) => {
-                tracing::debug!(server = %id, "statistics: RCON unavailable: {e}");
-                return None;
-            }
+        let target = Target {
+            pool: &state.rcon,
+            id,
+            addr: SocketAddr::new(ip, rcon::PORT),
+            password: &password,
         };
         let ask_tick = lock(&self.no_tick)
             .get(&id)
             .is_none_or(|until| ts >= *until);
-        let (probe, asked) = probe_client(&mut client, rec.server_type, ask_tick).await;
+        let (probe, asked) = probe_client(&target, rec.server_type, ask_tick).await;
         if asked && probe.tps.is_none() && probe.mspt.is_none() {
             lock(&self.no_tick).insert(id, ts + NO_TICK_RETRY_SECS);
         }
@@ -368,15 +373,11 @@ impl Sampler {
     }
 }
 
-/// Runs `list` and the tick commands on an open RCON connection. The flag
-/// tells whether tick commands were tried.
-async fn probe_client<S: AsyncRead + AsyncWrite + Unpin>(
-    client: &mut RconClient<S>,
-    kind: ServerType,
-    ask_tick: bool,
-) -> (Probe, bool) {
+/// Runs `list` and the tick commands over the server's RCON connection. The
+/// flag tells whether tick commands were tried.
+async fn probe_client(target: &Target<'_>, kind: ServerType, ask_tick: bool) -> (Probe, bool) {
     let mut probe = Probe::default();
-    let Some(list) = run(client, "list").await else {
+    let Some(list) = run(target, "list").await else {
         return (probe, false);
     };
     if let Some((count, names)) = parse::parse_list(&list) {
@@ -386,16 +387,13 @@ async fn probe_client<S: AsyncRead + AsyncWrite + Unpin>(
     if !ask_tick {
         return (probe, false);
     }
-    (probe.tps, probe.mspt) = tick_rates(client, kind).await;
+    (probe.tps, probe.mspt) = tick_rates(target, kind).await;
     (probe, true)
 }
 
 /// One command with a short timeout; `None` if the connection failed.
-async fn run<S: AsyncRead + AsyncWrite + Unpin>(
-    client: &mut RconClient<S>,
-    command: &str,
-) -> Option<String> {
-    client
+async fn run(target: &Target<'_>, command: &str) -> Option<String> {
+    target
         .exec_within(command, COMMAND_TIMEOUT)
         .await
         .ok()
@@ -404,20 +402,17 @@ async fn run<S: AsyncRead + AsyncWrite + Unpin>(
 
 /// Tick rate and tick time (milliseconds): Paper's `tps` and `mspt`, then
 /// vanilla's `tick query` (also on Fabric, Forge and NeoForge).
-async fn tick_rates<S: AsyncRead + AsyncWrite + Unpin>(
-    client: &mut RconClient<S>,
-    kind: ServerType,
-) -> (Option<f64>, Option<f64>) {
+async fn tick_rates(target: &Target<'_>, kind: ServerType) -> (Option<f64>, Option<f64>) {
     if kind == ServerType::Paper {
-        let tps = run(client, "tps").await.and_then(|t| parse::parse_tps(&t));
-        let mspt = run(client, "mspt")
+        let tps = run(target, "tps").await.and_then(|t| parse::parse_tps(&t));
+        let mspt = run(target, "mspt")
             .await
             .and_then(|t| parse::parse_mspt(&t));
         if tps.is_some() || mspt.is_some() {
             return (tps, mspt);
         }
     }
-    match run(client, "tick query")
+    match run(target, "tick query")
         .await
         .and_then(|t| parse::parse_tick_query(&t))
     {

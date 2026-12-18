@@ -64,6 +64,10 @@ pub enum Action {
     ServerCrashRestart,
     /// craftd gave up restarting a crashed server (no actor).
     ServerCrashed,
+    /// craftd started a server that was running before a restart (no actor).
+    ServerAutostart,
+    /// The "start automatically" setting was changed.
+    ServerAutostartSet,
     BackupSettingsUpdate,
     ServerModInstall,
     ServerModUpdate,
@@ -71,6 +75,8 @@ pub enum Action {
     ServerModRemove,
     ServerIconUpdate,
     ServerIconRemove,
+    /// An admin asked the host to update the panel.
+    PanelUpdateRequest,
 }
 
 impl Action {
@@ -120,6 +126,8 @@ impl Action {
             Self::ServerCrashPolicy => "server.crash_policy",
             Self::ServerCrashRestart => "server.crash_restart",
             Self::ServerCrashed => "server.crashed",
+            Self::ServerAutostart => "server.autostart",
+            Self::ServerAutostartSet => "server.autostart_set",
             Self::BackupSettingsUpdate => "backup.settings_update",
             Self::ServerModInstall => "server.mod_install",
             Self::ServerModUpdate => "server.mod_update",
@@ -127,6 +135,7 @@ impl Action {
             Self::ServerModRemove => "server.mod_remove",
             Self::ServerIconUpdate => "server.icon_update",
             Self::ServerIconRemove => "server.icon_remove",
+            Self::PanelUpdateRequest => "panel.update_request",
         }
     }
 }

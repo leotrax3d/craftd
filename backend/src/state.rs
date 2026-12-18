@@ -19,7 +19,9 @@ use crate::{
     minecraft::versions::{ManifestSource, VersionCache, CACHE_TTL},
     modrinth::{http::Transport, Client as ModrinthClient},
     players::mojang::{ProfileCache, ProfileSource},
+    rcon::RconPool,
     scheduler::{crash::CrashState, Wake},
+    update::{ReleaseSource, Updater},
 };
 
 pub type SharedState = Arc<AppState>;
@@ -58,6 +60,10 @@ pub struct AppState {
     pub crash: CrashState,
     /// Modrinth API client with its caches.
     pub modrinth: ModrinthClient,
+    /// Shared RCON connections, one per awake server.
+    pub rcon: RconPool,
+    /// One-click panel updates through the host updater.
+    pub updater: Updater,
 }
 
 impl AppState {
@@ -86,6 +92,7 @@ impl AppState {
         max_upload_bytes: u64,
         trusted_proxies: TrustedProxies,
         modrinth: Arc<dyn Transport>,
+        releases: Arc<dyn ReleaseSource>,
     ) -> anyhow::Result<SharedState> {
         Ok(Arc::new(Self {
             db,
@@ -108,6 +115,8 @@ impl AppState {
             scheduler: Wake::default(),
             crash: CrashState::default(),
             modrinth: ModrinthClient::new(modrinth),
+            rcon: RconPool::default(),
+            updater: Updater::new(releases),
         }))
     }
 }

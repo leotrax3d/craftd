@@ -35,9 +35,12 @@ use crate::{
         mojang::ProfileError,
         parse_online, validate_name, validate_reason, Method, PlayerList,
     },
-    rcon::{self, RconClient, RconError},
+    rcon::{self, RconError},
     state::SharedState,
 };
+
+/// How many recently seen names the player view lists.
+const RECENT_PLAYERS: i64 = 30;
 
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
@@ -85,6 +88,9 @@ pub struct PlayersView {
     /// Names of the players online; `None` if the server is not running or
     /// RCON did not answer.
     pub online: Option<Vec<String>>,
+    /// Players seen on this server recently (from the statistics), newest
+    /// first. For name suggestions.
+    pub recent: Vec<String>,
     pub whitelist: Vec<PlayerEntry>,
     pub ops: Vec<OpEntry>,
     pub bans: Vec<BanEntry>,
@@ -172,7 +178,7 @@ fn rcon_error(e: &RconError) -> ApiError {
     ApiError::new(status, code, "the server's RCON did not accept the command")
 }
 
-/// Runs one command over a fresh RCON connection.
+/// Runs one command over the server's shared RCON connection.
 async fn rcon_exec(
     state: &SharedState,
     id: Uuid,
@@ -186,10 +192,11 @@ async fn rcon_exec(
     let ip = managed
         .ip()
         .ok_or_else(|| rcon_error(&RconError::Io(std::io::ErrorKind::NotConnected.into())))?;
-    let mut client = RconClient::connect(SocketAddr::new(ip, rcon::PORT), &password)
+    let out = state
+        .rcon
+        .exec(id, SocketAddr::new(ip, rcon::PORT), &password, command)
         .await
         .map_err(|e| rcon_error(&e))?;
-    let out = client.exec(command).await.map_err(|e| rcon_error(&e))?;
     Ok(rcon::strip_formatting(&out.text).trim().to_string())
 }
 
@@ -263,6 +270,7 @@ pub async fn list(
         status,
         method: choose_method(status),
         online,
+        recent: db::stats::recent_names(&state.db, id, RECENT_PLAYERS).await?,
         whitelist: whitelist
             .iter()
             .filter_map(|v| {

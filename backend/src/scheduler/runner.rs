@@ -22,7 +22,7 @@ use crate::{
     },
     docker::{Managed, ServerStatus},
     live,
-    rcon::{self, RconClient, RconError},
+    rcon::{self, RconError},
     state::SharedState,
 };
 
@@ -158,10 +158,11 @@ pub async fn send_command(
         })?
         .ok_or("server_missing")?;
     let ip = managed.ip().ok_or("rcon_unavailable")?;
-    let mut client = RconClient::connect(SocketAddr::new(ip, rcon::PORT), &password)
+    state
+        .rcon
+        .exec(id, SocketAddr::new(ip, rcon::PORT), &password, command)
         .await
         .map_err(rcon_code)?;
-    client.exec(command).await.map_err(rcon_code)?;
     Ok(())
 }
 

@@ -28,7 +28,27 @@
     "available": "Update verfügbar · {{version}}",
     "latest": "Neueste stabile Version · {{version}}",
     "unavailable": "Keine stabile Version abrufbar.",
-    "timer": "Automatische Panel-Updates lassen sich auf dem Docker-Host mit dem craftd-update.timer aktivieren."
+    "timer": "Automatische Panel-Updates lassen sich auf dem Docker-Host mit dem craftd-update.timer aktivieren.",
+    "update": "Auf {{version}} aktualisieren",
+    "confirmTitle": "Auf {{version}} aktualisieren?",
+    "confirmText": "craftd startet etwa eine Minute neu. Minecraft-Server laufen weiter. Das signierte Image wird geprüft; startet das Panel nicht, wird das Update zurückgerollt.",
+    "manual": "Kein Host-Updater gefunden. Auf dem Docker-Host ausführen:",
+    "restarting": "craftd startet neu…",
+    "phase": {
+      "queued": "Warte auf den Host…",
+      "verifying": "Signiertes Image wird geprüft…",
+      "snapshot": "Panel-Daten werden gesichert…",
+      "deploying": "Neue Version startet…",
+      "checking": "Health-Check läuft…",
+      "rollback": "Rollback läuft…",
+      "rolled_back": "Zurückgerollt",
+      "done": "Fertig",
+      "failed": "Fehlgeschlagen"
+    },
+    "ok": "Auf {{version}} aktualisiert.",
+    "reload": "Neu laden",
+    "failed": "Update auf {{version}} fehlgeschlagen.",
+    "rolledBack": "Update auf {{version}} fehlgeschlagen und zurückgerollt."
   },
   "app": {
     "name": "craftd"
@@ -181,12 +201,15 @@
       "server_crash_policy": "Absturzbehandlung geändert",
       "server_crash_restart": "Nach Absturz neu gestartet",
       "server_crashed": "Server abgestürzt",
+      "server_autostart": "Automatisch gestartet",
+      "server_autostart_set": "Autostart geändert",
       "server_mod_install": "Mod oder Plugin installiert",
       "server_mod_automatic": "Automatische Mod-Updates geändert",
       "server_mod_update": "Mod oder Plugin aktualisiert",
       "server_mod_remove": "Mod oder Plugin entfernt",
       "server_icon_update": "Server-Symbol geändert",
-      "server_icon_remove": "Server-Symbol entfernt"
+      "server_icon_remove": "Server-Symbol entfernt",
+      "panel_update_request": "Panel-Update angefordert"
     }
   },
   "errors": {
@@ -313,7 +336,14 @@
     "icon_not_found": "Kein Symbol.",
     "icon_file_invalid": "Die Symboldatei kann nicht verwendet werden.",
     "too_many_players": "Zu viele Spieler in einer Liste.",
-    "world_invalid": "Keine Welt im ZIP gefunden (level.dat fehlt)."
+    "world_invalid": "Keine Welt im ZIP gefunden (level.dat fehlt).",
+    "invalid_release": "Keine gültige Release-Version.",
+    "update_unavailable": "Kein Host-Updater erkannt. Auf dem Docker-Host aktualisieren.",
+    "update_pending": "Ein Update ist bereits angefordert.",
+    "update_running": "Ein Update läuft bereits.",
+    "not_newer": "Diese Version ist nicht neuer als die installierte.",
+    "not_latest": "Nur die neueste stabile Version kann installiert werden.",
+    "release_unavailable": "Die neueste Version konnte nicht geprüft werden. Bitte später erneut versuchen."
   },
   "account": {
     "currentPassword": "Aktuelles Passwort",
@@ -491,6 +521,11 @@
     "reasonPlaceholder": "Grund (optional)",
     "add": "Hinzufügen",
     "kick": "Kicken",
+    "op": "OP",
+    "makeOp": "Zum OP machen",
+    "removeOp": "OP entziehen",
+    "whitelistAdd": "Whitelist",
+    "unwhitelist": "Von Whitelist entfernen",
     "remove": "{{name}} entfernen",
     "level": "Stufe {{level}}",
     "method": {
@@ -822,7 +857,13 @@
     "back": "Zurück zu den Servern",
     "title": "Statistiken: {{name}}",
     "range": "Zeitraum",
-    "ranges": { "1h": "1 Std", "24h": "24 Std", "7d": "7 T", "30d": "30 T", "1y": "1 J" },
+    "ranges": {
+      "1h": "1 Std",
+      "24h": "24 Std",
+      "7d": "7 T",
+      "30d": "30 T",
+      "1y": "1 J"
+    },
     "uptime": "Laufzeit",
     "players": "Spieler",
     "tps": "TPS",
@@ -948,6 +989,7 @@
       "internal": "Interner Fehler. Bitte prüfe die craftd-Logs.",
       "unknown": "Der Lauf ist nicht wie erwartet beendet worden."
     },
+    "autostart": "Automatisch starten",
     "crash": {
       "title": "Absturzbehandlung",
       "enabled": "Nach einem Absturz automatisch neu starten",
@@ -1119,7 +1161,7 @@
       "remove": "{{name}} entfernen"
     },
     "resources": {
-      "autostart": "Nach dem Erstellen starten"
+      "autostart": "Automatisch starten"
     },
     "automation": {
       "backup": "Tägliches Backup",

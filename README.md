@@ -41,7 +41,7 @@ stay out of the way on anything from a Raspberry Pi to a small hosting box.
 
 **Backups and schedules**
 - Manual and scheduled `.tar.zst` backups with retention and one-click restore ([docs](docs/backups.md))
-- Per-server schedules for restarts, backups and RCON commands, with in-game announcements before restarts and automatic restarts after crashes ([docs](docs/scheduling.md))
+- Per-server schedules for restarts, backups and RCON commands, with in-game announcements before restarts and automatic restarts after crashes, and automatic start after a restart ([docs](docs/scheduling.md))
 
 **Statistics**
 - Per-server charts for players, TPS, CPU, memory, network and disk, with uptime, playtime per player and an activity heatmap ([docs](docs/statistics.md))
@@ -87,7 +87,7 @@ From a trusted checkout on a fresh Linux Docker host with Compose v2 and Python 
 sudo python3 install.py --local
 ```
 
-Open http://localhost:8080 and create the administrator. This builds the checkout locally and gives the panel Docker socket access. For GitHub installations and automatic updates install Sigstore Cosign on the host. For a published signed stable release use `sudo python3 install.py` instead. Add `--auto` to opt into daily updates on systemd hosts. See [installation, release notifications and recovery](docs/updates.md).
+Open http://localhost:8080 and create the administrator. This builds the checkout locally and gives the panel Docker socket access. For GitHub installations and automatic updates install Sigstore Cosign on the host. For a published signed stable release use `sudo python3 install.py` instead. Add `--auto` to opt into daily updates on systemd hosts. On systemd hosts admins can also update with one click in Settings; the host verifies the signed image and rolls back on failure. See [installation, release notifications and recovery](docs/updates.md).
 
 ## Quick start
 
@@ -318,7 +318,9 @@ and a command input. It uses the WebSocket
   origins are refused with 403, as with every other state-changing request.
 - Commands run over RCON (Source RCON protocol, own small client in
   `backend/src/rcon`) on port 25575 of the container, which craftd reaches by
-  its Docker network address. They must be 1-1000 bytes without control
+  its Docker network address, over one shared connection per server (opened
+  lazily, reconnected on drops, closed when the server stops or sleeps; see
+  `backend/src/rcon/pool.rs`). They must be 1-1000 bytes without control
   characters, are limited to a burst of 5 plus 2 per second per connection,
   run one at a time and are written to the audit log (command text only,
   never the RCON password).

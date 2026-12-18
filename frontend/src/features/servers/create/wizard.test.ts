@@ -192,6 +192,7 @@ describe('request', () => {
       gameplay: undefined,
       access: undefined,
       start_after_create: true,
+      autostart: undefined,
     })
   })
 
@@ -223,6 +224,7 @@ describe('request', () => {
     expect(req.description).toBe('&6Hi')
     expect(req.icon).toBe('QUJD')
     expect(req.start_after_create).toBeUndefined()
+    expect(req.autostart).toBe(false)
     expect(req.world).toEqual({ level_name: 'smp', seed: '42', world_type: 'flat', generate_structures: false })
     expect(req.gameplay).toEqual({
       gamemode: 'creative',

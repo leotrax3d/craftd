@@ -21,6 +21,7 @@ mod safefile;
 mod scheduler;
 mod state;
 mod stats;
+mod update;
 
 use std::net::SocketAddr;
 
@@ -102,6 +103,7 @@ async fn main() -> anyhow::Result<()> {
         config.max_upload_bytes,
         config.trusted_proxies.clone(),
         std::sync::Arc::new(modrinth::http::UreqTransport::new()),
+        std::sync::Arc::new(update::GithubReleases::new()),
     )?;
 
     backups::job::recover(&state)
@@ -116,11 +118,12 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("failed to bind {}", config.bind))?;
     tracing::info!("craftd listening on {}", config.bind);
 
+    let shutdown_state = state.clone();
     axum::serve(
         listener,
         app(state, store).into_make_service_with_connect_info::<SocketAddr>(),
     )
-    .with_graceful_shutdown(shutdown_signal())
+    .with_graceful_shutdown(shutdown_signal(shutdown_state))
     .await
     .context("server error")
 }
@@ -129,7 +132,24 @@ fn app(state: SharedState, store: auth::store::HashedStore) -> axum::Router {
     api::router(state, store).fallback(frontend::serve)
 }
 
-async fn shutdown_signal() {
+async fn shutdown_signal(state: SharedState) {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        // `docker stop` sends SIGTERM.
+        match signal(SignalKind::terminate()) {
+            Ok(mut term) => tokio::select! {
+                _ = tokio::signal::ctrl_c() => {}
+                _ = term.recv() => {}
+            },
+            Err(_) => {
+                let _ = tokio::signal::ctrl_c().await;
+            }
+        }
+    }
+    #[cfg(not(unix))]
     let _ = tokio::signal::ctrl_c().await;
+    // Containers stopping with the host are not crashes.
+    state.crash.set_shutting_down();
     tracing::info!("shutting down");
 }

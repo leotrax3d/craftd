@@ -302,6 +302,7 @@ export function buildRequest(s: WizardState, icon?: string, opts: { startNow: bo
     gameplay: Object.keys(g).length > 0 ? g : undefined,
     access: hasAccess ? access : undefined,
     start_after_create: s.autostart && opts.startNow ? true : undefined,
+    autostart: s.autostart ? undefined : false,
   }
 }
 

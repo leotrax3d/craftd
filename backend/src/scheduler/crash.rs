@@ -29,7 +29,7 @@
 use std::{
     collections::{HashMap, VecDeque},
     sync::{
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Mutex, MutexGuard,
     },
     time::Duration,
@@ -90,6 +90,9 @@ pub struct CrashState {
     expected: Mutex<HashMap<Uuid, i64>>,
     restarts: Mutex<HashMap<Uuid, VecDeque<i64>>>,
     restart_delay_ms: AtomicU64,
+    /// craftd is shutting down: container exits are not crashes and do not
+    /// change what is supposed to be running (see `scheduler::autostart`).
+    shutting_down: AtomicBool,
 }
 
 impl Default for CrashState {
@@ -98,6 +101,7 @@ impl Default for CrashState {
             expected: Mutex::default(),
             restarts: Mutex::default(),
             restart_delay_ms: AtomicU64::new(RESTART_DELAY_MS),
+            shutting_down: AtomicBool::new(false),
         }
     }
 }
@@ -108,6 +112,15 @@ impl CrashState {
     pub fn set_restart_delay(&self, delay: Duration) {
         let ms = u64::try_from(delay.as_millis()).unwrap_or(0);
         self.restart_delay_ms.store(ms, Ordering::Relaxed);
+    }
+
+    /// Call when craftd gets the signal to stop.
+    pub fn set_shutting_down(&self) {
+        self.shutting_down.store(true, Ordering::Relaxed);
+    }
+
+    fn is_shutting_down(&self) -> bool {
+        self.shutting_down.load(Ordering::Relaxed)
     }
 
     fn restart_delay(&self) -> Duration {
@@ -228,6 +241,8 @@ async fn on_start(state: &SharedState, id: Uuid) -> sqlx::Result<()> {
         if rec.crashed_at.is_some() {
             db::servers::set_crashed(&state.db, id, None).await?;
         }
+        // However it was started, it is supposed to run now.
+        db::autostart::set_desired_running(&state.db, id, true).await?;
     }
     Ok(())
 }
@@ -238,10 +253,10 @@ async fn on_die(
     exit_code: Option<i64>,
 ) -> sqlx::Result<()> {
     let id = event.server_id;
-    // Exit code 0 is a clean exit; unknown is not worth a restart.
-    let Some(code) = exit_code.filter(|c| *c != 0) else {
+    // Containers stop with the host; that says nothing about the server.
+    if state.crash.is_shutting_down() {
         return Ok(());
-    };
+    }
     let Some(rec) = db::servers::find(&state.db, id).await? else {
         return Ok(());
     };
@@ -252,6 +267,15 @@ async fn on_die(
     let now = db::now();
     if state.crash.is_expected(id, now) {
         return Ok(());
+    }
+    // Exit code 0 is a clean exit (`/stop` in the console): not a crash, but
+    // the server is not supposed to run any more. Unknown is not worth a
+    // restart.
+    let Some(code) = exit_code else {
+        return Ok(());
+    };
+    if code == 0 {
+        return db::autostart::set_desired_running(&state.db, id, false).await;
     }
     tracing::warn!(server = %id, code, "server exited unexpectedly");
 
@@ -299,6 +323,7 @@ async fn give_up(
     now: i64,
 ) -> sqlx::Result<()> {
     db::servers::set_crashed(&state.db, id, Some(now)).await?;
+    db::autostart::set_desired_running(&state.db, id, false).await?;
     tracing::error!(server = %id, "server crashed and is not restarted again");
     record(
         state,

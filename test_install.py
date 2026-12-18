@@ -1,3 +1,5 @@
+import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -102,3 +104,130 @@ class InstallerTest(unittest.TestCase):
             with install.sqlite3.connect(db) as conn:
                 self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], 1)
                 self.assertEqual(conn.execute('SELECT count(*) FROM sessions').fetchone()[0], 0)
+
+
+class PanelRequestTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.patches = [patch.object(install, 'ROOT', Path(self.tmp.name) / 'panel'),
+                        patch.object(install, 'DATA', Path(self.tmp.name) / 'data')]
+        for item in self.patches:
+            item.start()
+            self.addCleanup(item.stop)
+        install.ROOT.mkdir()
+        install.DATA.mkdir()
+        (install.ROOT / '.env').write_text('CRAFTD_TAG=1.0.0\nCRAFTD_IMAGE=x\n')
+
+    def request(self, content):
+        directory = install.update_dir()
+        (directory / 'request.json').write_text(content if isinstance(content, str) else json.dumps(content))
+
+    def status(self):
+        return json.loads((install.update_dir() / 'status.json').read_text())
+
+    def test_valid_request(self):
+        self.assertIsNone(install.read_request())
+        self.request({'version': '1.2.3', 'requested_by': 'admin', 'requested_at': 1})
+        self.assertEqual(install.read_request(), (1, 2, 3))
+
+    def test_invalid_requests(self):
+        for content in ('{', '[]', '{"version":1}', '{"version":"v1.2.3"}', '{"version":"1.2"}',
+                        '{"version":"1.2.3-rc1"}', '{"version":"1.2.3; rm -rf /"}', '{"version":"1.2.3\\n"}',
+                        '{"version":"01.2.3"}', '{"version":"1.2.3/../x"}', '{"version":"' + '9' * 9 + '.0.0"}',
+                        '{"version":"1.0.0","x":"' + 'a' * 5000 + '"}'):
+            self.request(content)
+            with self.assertRaises(ValueError, msg=content):
+                install.read_request()
+
+    def test_symlink_and_permissions_are_refused(self):
+        directory = install.update_dir()
+        target = Path(self.tmp.name) / 'elsewhere'
+        target.write_text('{"version":"9.9.9"}')
+        (directory / 'request.json').symlink_to(target)
+        with self.assertRaises(ValueError):
+            install.read_request()
+        (directory / 'request.json').unlink()
+        self.request({'version': '1.2.3'})
+        os.chmod(directory / 'request.json', 0o666)
+        with self.assertRaises(ValueError):
+            install.read_request()
+
+    def test_apply_updates_and_reports_progress(self):
+        self.request({'version': '1.1.0'})
+        seen = []
+
+        def fake_deploy(target, local, on_phase):
+            for phase in ('verifying', 'snapshot', 'deploying', 'checking'):
+                on_phase(phase)
+                seen.append(self.status()['phase'])
+            (install.ROOT / '.env').write_text('CRAFTD_TAG=1.1.0\nCRAFTD_IMAGE=y\n')
+
+        with patch.object(install.shutil, 'which', return_value='/usr/bin/cosign'):
+            install.apply_request(fake_deploy)
+        self.assertEqual(seen, ['verifying', 'snapshot', 'deploying', 'checking'])
+        status = self.status()
+        self.assertEqual((status['phase'], status['result'], status['version'], status['error']), ('done', 'ok', '1.1.0', None))
+        self.assertFalse((install.update_dir() / 'request.json').exists())
+        self.assertEqual(json.loads((install.update_dir() / 'host.json').read_text())['installed'], '1.1.0')
+        self.assertEqual((install.update_dir() / 'status.json').stat().st_mode & 0o777, 0o600)
+
+    def test_apply_refuses_old_equal_and_invalid_versions(self):
+        def never(*args):
+            raise AssertionError('must not deploy')
+
+        for content, result in (({'version': '0.9.0'}, 'failed'), ({'version': '1.0.0'}, 'ok'), ('nonsense', 'failed')):
+            self.request(content)
+            with patch.object(install.shutil, 'which', return_value='/usr/bin/cosign'):
+                install.apply_request(never)
+            self.assertEqual(self.status()['result'], result)
+            self.assertFalse((install.update_dir() / 'request.json').exists())
+
+    def test_failed_and_rolled_back_updates(self):
+        def failing(target, local, on_phase):
+            on_phase('verifying')
+            raise subprocess.CalledProcessError(1, 'cosign')
+
+        def rolled_back(target, local, on_phase):
+            on_phase('rollback')
+            on_phase('rolled_back')
+            raise RuntimeError('unhealthy')
+
+        def rollback_broke(target, local, on_phase):
+            on_phase('rollback')
+            raise RuntimeError('restore failed')
+
+        for fake, result, phase in ((failing, 'failed', 'failed'), (rolled_back, 'rolled_back', 'rolled_back'),
+                                    (rollback_broke, 'failed', 'failed')):
+            self.request({'version': '1.1.0'})
+            with patch.object(install.shutil, 'which', return_value='/usr/bin/cosign'):
+                install.apply_request(fake)
+            status = self.status()
+            self.assertEqual((status['result'], status['phase']), (result, phase))
+            self.assertTrue(status['error'])
+
+    def test_missing_cosign_fails_before_deploy(self):
+        self.request({'version': '1.1.0'})
+        with patch.object(install.shutil, 'which', return_value=None):
+            install.apply_request(lambda *args: self.fail('must not deploy'))
+        self.assertIn('Cosign', self.status()['error'])
+
+    def test_deploy_reports_phases_and_rollback(self):
+        phases = []
+        with patch.object(install, 'verified_ref', return_value=DIGEST), patch.object(install, 'backup_panel', return_value=True), patch.object(
+                install, 'compose'), patch.object(install, 'healthy', side_effect=RuntimeError('x')), patch.object(install, 'restore_panel'):
+            with self.assertRaises(RuntimeError):
+                install.deploy((2, 0, 0), on_phase=phases.append)
+        self.assertEqual(phases, ['verifying', 'snapshot', 'deploying', 'checking', 'rollback', 'rolled_back'])
+
+    def test_request_units(self):
+        units = Path(self.tmp.name) / 'units'
+        units.mkdir()
+        with patch.object(install, 'UNITS', units), patch.object(subprocess, 'run') as run:
+            install.request_units()
+        path = (units / 'craftd-update-request.path').read_text()
+        self.assertIn('PathExists=' + str(install.DATA) + '/update/request.json', path)
+        self.assertIn('Unit=craftd-update-request.service', path)
+        self.assertIn('--apply-request', (units / 'craftd-update-request.service').read_text())
+        run.assert_called_with(['systemctl', 'enable', '--now', 'craftd-update-request.path'], check=True)
+        self.assertEqual(json.loads((install.update_dir() / 'host.json').read_text())['installed'], '1.0.0')

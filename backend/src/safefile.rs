@@ -70,6 +70,16 @@ pub fn read_text(path: &Path) -> Result<Option<String>, SafeFileError> {
 
 /// Atomically replaces `path` (a result of [`check_target`] for `dir`).
 pub fn write_atomic(dir: &Path, path: &Path, data: &[u8]) -> Result<(), SafeFileError> {
+    write_atomic_with_mode(dir, path, data, 0o644)
+}
+
+/// Like [`write_atomic`]; `new_mode` applies when the file does not exist yet.
+pub fn write_atomic_with_mode(
+    dir: &Path,
+    path: &Path,
+    data: &[u8],
+    new_mode: u32,
+) -> Result<(), SafeFileError> {
     let tmp = dir.join(format!(
         ".{}.craftd-tmp",
         path.file_name().and_then(|n| n.to_str()).unwrap_or("file")
@@ -87,7 +97,7 @@ pub fn write_atomic(dir: &Path, path: &Path, data: &[u8]) -> Result<(), SafeFile
         Some(m) => (m.permissions().mode() & 0o777, m.uid(), m.gid()),
         None => {
             let m = fs::symlink_metadata(dir)?;
-            (0o644, m.uid(), m.gid())
+            (new_mode, m.uid(), m.gid())
         }
     };
     let result = (|| -> Result<(), SafeFileError> {

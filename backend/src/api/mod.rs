@@ -21,6 +21,7 @@ mod setup;
 mod stats;
 #[cfg(test)]
 mod tests;
+mod update;
 mod users;
 
 use std::{
@@ -125,6 +126,10 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route("/api/v1/users/{id}/password", put(users::reset_password))
         .route("/api/v1/users/{id}/totp", delete(users::reset_totp))
         .route("/api/v1/audit", get(audit::list))
+        .route(
+            "/api/v1/system/update",
+            get(update::get).post(update::request),
+        )
         // Servers: every handler checks per-server permissions itself.
         .route("/api/v1/servers", get(servers::list).post(servers::create))
         .route("/api/v1/servers/status", get(servers::status_all))
@@ -213,6 +218,10 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route(
             "/api/v1/servers/{id}/crash-policy",
             put(schedules::put_crash_policy),
+        )
+        .route(
+            "/api/v1/servers/{id}/autostart",
+            put(schedules::put_autostart),
         )
         .route(
             "/api/v1/servers/{id}/mods",

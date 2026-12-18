@@ -47,4 +47,8 @@ icon?: string, world?: WorldSettings, gameplay?: GameplaySettings, access?: Acce
 /**
  * Start the server as soon as its container exists.
  */
-start_after_create?: boolean, };
+start_after_create?: boolean, 
+/**
+ * Start the server again after craftd or the host restarted. Default on.
+ */
+autostart?: boolean, };

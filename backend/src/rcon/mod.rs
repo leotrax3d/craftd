@@ -20,17 +20,19 @@
 //! request") using the id we gave it, so everything before that reply belongs
 //! to the command.
 //!
+//! Callers do not connect themselves: they go through [`RconPool`], which
+//! keeps one connection per server (see [`pool`]).
+//!
 //! # Safety
 //!
 //! Outgoing bodies, incoming packets and the collected output are all
 //! bounded, and every exchange has a timeout. The password is never stored in
 //! the client, logged, or included in an error.
 
-use std::{net::SocketAddr, time::Duration};
+use std::time::Duration;
 
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
-    net::TcpStream,
     time::timeout,
 };
 
@@ -150,19 +152,6 @@ pub struct RconClient<S> {
     next_id: i32,
 }
 
-impl RconClient<TcpStream> {
-    /// Connects and logs in, all within [`CONNECT_TIMEOUT`].
-    pub async fn connect(addr: SocketAddr, password: &str) -> Result<Self, RconError> {
-        timeout(CONNECT_TIMEOUT, async {
-            let stream = TcpStream::connect(addr).await?;
-            stream.set_nodelay(true)?;
-            Self::login(stream, password).await
-        })
-        .await
-        .map_err(|_| RconError::Timeout)?
-    }
-}
-
 impl<S: AsyncRead + AsyncWrite + Unpin> RconClient<S> {
     /// Logs in on an established connection.
     pub async fn login(stream: S, password: &str) -> Result<Self, RconError> {
@@ -206,6 +195,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> RconClient<S> {
     /// [`EXEC_TIMEOUT`]. The caller must validate the command (see
     /// [`validate_command`]). After an error the connection must not be
     /// reused.
+    #[cfg(test)]
     pub async fn exec(&mut self, command: &str) -> Result<Output, RconError> {
         self.exec_within(command, EXEC_TIMEOUT).await
     }
@@ -293,6 +283,19 @@ pub fn validate_command(command: &str) -> Result<&str, CommandError> {
     }
     Ok(command)
 }
+
+/// Whether an error means the connection died while idle (the server
+/// restarted), as opposed to a failure of the command itself.
+pub fn is_stale(e: &RconError) -> bool {
+    use std::io::ErrorKind::*;
+    matches!(
+        e,
+        RconError::Io(io) if matches!(io.kind(), UnexpectedEof | ConnectionReset | BrokenPipe | ConnectionAborted)
+    )
+}
+
+pub mod pool;
+pub use pool::{RconPool, Target};
 
 #[cfg(test)]
 mod tests;

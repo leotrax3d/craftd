@@ -114,6 +114,10 @@ pub struct CreateServerRequest {
     #[serde(default)]
     #[ts(optional)]
     pub start_after_create: Option<bool>,
+    /// Start the server again after craftd or the host restarted. Default on.
+    #[serde(default)]
+    #[ts(optional)]
+    pub autostart: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -532,6 +536,9 @@ pub async fn create(
             version_id: &p.version_id,
         }),
     });
+    if req.autostart == Some(false) {
+        db::autostart::set_autostart(&state.db, id, false, now).await?;
+    }
     state.provisioning.set(id, Provision::Pending);
     tokio::spawn(provision(state.clone(), id, spec, start_after_create));
 
@@ -602,6 +609,7 @@ async fn start_new(state: &SharedState, id: Uuid) -> anyhow::Result<()> {
     };
     let managed = docker::guard(&*state.docker, container, id).await?;
     state.docker.start(&managed).await?;
+    db::autostart::set_desired_running(&state.db, id, true).await?;
     let entry = NewEntry::new(Action::ServerStart, None)
         .target_server(id, &rec.name)
         .details("after create");
@@ -661,19 +669,23 @@ async fn lifecycle(
             state.docker.start(&managed).await?;
             // Starting a crashed server again clears the mark.
             db::servers::set_crashed(&state.db, id, None).await?;
+            db::autostart::set_desired_running(&state.db, id, true).await?;
             Action::ServerStart
         }
         Lifecycle::Stop => {
             state.docker.stop(&managed).await?;
+            db::autostart::set_desired_running(&state.db, id, false).await?;
             Action::ServerStop
         }
         Lifecycle::Restart => {
             state.docker.restart(&managed).await?;
             db::servers::set_crashed(&state.db, id, None).await?;
+            db::autostart::set_desired_running(&state.db, id, true).await?;
             Action::ServerRestart
         }
         Lifecycle::Kill => {
             state.docker.kill(&managed).await?;
+            db::autostart::set_desired_running(&state.db, id, false).await?;
             Action::ServerKill
         }
     };

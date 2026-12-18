@@ -316,6 +316,38 @@ async fn first_start_happens_on_request() {
 }
 
 #[tokio::test]
+async fn autostart_choice_is_stored() {
+    let env = test_env().await;
+    let admin = setup_admin(&env.app).await;
+    let uuid = |v: &serde_json::Value| v["id"].as_str().expect("id").parse().expect("uuid");
+
+    // On by default; a server started at creation is meant to keep running.
+    let mut body = create_body("Boot", 25577);
+    body["start_after_create"] = json!(true);
+    let id: uuid::Uuid = uuid(&json_body(create(&env, &admin, body).await).await);
+    wait_for_status(&env, &admin, &id.to_string(), "running").await;
+    assert!(db::autostart::autostart(&env.state.db, id)
+        .await
+        .expect("read"));
+    assert!(db::autostart::is_due(&env.state.db, id)
+        .await
+        .expect("read"));
+
+    // The wizard can switch it off.
+    let mut body = create_body("NoBoot", 25578);
+    body["start_after_create"] = json!(true);
+    body["autostart"] = json!(false);
+    let id: uuid::Uuid = uuid(&json_body(create(&env, &admin, body).await).await);
+    wait_for_status(&env, &admin, &id.to_string(), "running").await;
+    assert!(!db::autostart::autostart(&env.state.db, id)
+        .await
+        .expect("read"));
+    assert!(!db::autostart::is_due(&env.state.db, id)
+        .await
+        .expect("read"));
+}
+
+#[tokio::test]
 async fn icon_can_be_changed_later() {
     let env = test_env().await;
     let admin = setup_admin(&env.app).await;
