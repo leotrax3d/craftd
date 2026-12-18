@@ -20,6 +20,18 @@ Admin browsers check the public GitHub latest-release API hourly with credential
 
 Publish a vX.Y.Z tag, wait for the matching X.Y.Z multi-architecture GHCR image and successful signing job, then publish the stable GitHub Release. Ensure the image is accessible to the host. The update service only accepts numeric stable versions and skips equal or older tags. Older releases without the expected signature are not eligible.
 
+## One-click update
+
+On installer-managed hosts with systemd, Settings shows an "Update to X.Y.Z" button to admins when a newer stable release exists. The panel never replaces itself and never touches its own container:
+
+1. The panel checks GitHub server-side and accepts only the current latest stable release that is newer than the installed one. It writes `request.json` (version, user, time; mode 0600) to `/srv/craftd/update/` and records it in the audit log. Only one request can be open. A request the host ignores for 15 minutes expires.
+2. The systemd unit `craftd-update-request.path` starts `craftd-update-request.service`, which runs `install.py --apply-request` as root. It re-validates the file (regular file owned by root, no links, strict `X.Y.Z`), deletes it and runs the normal update: Cosign verification, snapshot, health check, automatic rollback. Older or equal versions are refused.
+3. The host writes `status.json` (phase, version, result, timestamps, error) that Settings polls. The panel is down for a moment while it restarts. Settings reconnects and shows the result. Reload the page after a successful update to load the new interface.
+
+`install.py` installs and enables the path unit on every fresh install and on every `--update` of an existing installation, and writes `host.json` next to the request. Without that marker, for example with a plain `docker compose` install or without systemd, Settings shows the manual command instead of the button. To turn the feature off run `sudo systemctl disable --now craftd-update-request.path` and delete `/srv/craftd/update/host.json`. Run `--update` again to re-enable it.
+
+The panel can only ask for a version. Image digest verification, the signing identity and rollback stay on the host, so a compromised panel cannot install an unsigned image or an older release. It can only trigger an update to the latest signed release.
+
 For installer-managed deployments run these commands on the host.
 
 ```sh

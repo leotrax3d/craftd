@@ -28,7 +28,27 @@
     "available": "Update verfügbar · {{version}}",
     "latest": "Neueste stabile Version · {{version}}",
     "unavailable": "Keine stabile Version abrufbar.",
-    "timer": "Automatische Panel-Updates lassen sich auf dem Docker-Host mit dem craftd-update.timer aktivieren."
+    "timer": "Automatische Panel-Updates lassen sich auf dem Docker-Host mit dem craftd-update.timer aktivieren.",
+    "update": "Auf {{version}} aktualisieren",
+    "confirmTitle": "Auf {{version}} aktualisieren?",
+    "confirmText": "craftd startet etwa eine Minute neu. Minecraft-Server laufen weiter. Das signierte Image wird geprüft; startet das Panel nicht, wird das Update zurückgerollt.",
+    "manual": "Kein Host-Updater gefunden. Auf dem Docker-Host ausführen:",
+    "restarting": "craftd startet neu…",
+    "phase": {
+      "queued": "Warte auf den Host…",
+      "verifying": "Signiertes Image wird geprüft…",
+      "snapshot": "Panel-Daten werden gesichert…",
+      "deploying": "Neue Version startet…",
+      "checking": "Health-Check läuft…",
+      "rollback": "Rollback läuft…",
+      "rolled_back": "Zurückgerollt",
+      "done": "Fertig",
+      "failed": "Fehlgeschlagen"
+    },
+    "ok": "Auf {{version}} aktualisiert.",
+    "reload": "Neu laden",
+    "failed": "Update auf {{version}} fehlgeschlagen.",
+    "rolledBack": "Update auf {{version}} fehlgeschlagen und zurückgerollt."
   },
   "app": {
     "name": "craftd"
@@ -186,7 +206,8 @@
       "server_mod_install": "Mod oder Plugin installiert",
       "server_mod_automatic": "Automatische Mod-Updates geändert",
       "server_mod_update": "Mod oder Plugin aktualisiert",
-      "server_mod_remove": "Mod oder Plugin entfernt"
+      "server_mod_remove": "Mod oder Plugin entfernt",
+      "panel_update_request": "Panel-Update angefordert"
     }
   },
   "errors": {
@@ -305,7 +326,14 @@
     "not_a_modpack": "Dieses Modrinth-Projekt ist kein Modpack.",
     "invalid_modpack_version": "Diese Version gehört nicht zum Modpack.",
     "unsupported_modpack_loader": "Unterstützt werden nur Fabric-, Forge- und NeoForge-Modpacks.",
-    "unsupported_modpack_version": "Das Modpack nennt keine nutzbare Minecraft-Version."
+    "unsupported_modpack_version": "Das Modpack nennt keine nutzbare Minecraft-Version.",
+    "invalid_release": "Keine gültige Release-Version.",
+    "update_unavailable": "Kein Host-Updater erkannt. Auf dem Docker-Host aktualisieren.",
+    "update_pending": "Ein Update ist bereits angefordert.",
+    "update_running": "Ein Update läuft bereits.",
+    "not_newer": "Diese Version ist nicht neuer als die installierte.",
+    "not_latest": "Nur die neueste stabile Version kann installiert werden.",
+    "release_unavailable": "Die neueste Version konnte nicht geprüft werden. Bitte später erneut versuchen."
   },
   "account": {
     "currentPassword": "Aktuelles Passwort",
@@ -808,7 +836,13 @@
     "back": "Zurück zu den Servern",
     "title": "Statistiken: {{name}}",
     "range": "Zeitraum",
-    "ranges": { "1h": "1 Std", "24h": "24 Std", "7d": "7 T", "30d": "30 T", "1y": "1 J" },
+    "ranges": {
+      "1h": "1 Std",
+      "24h": "24 Std",
+      "7d": "7 T",
+      "30d": "30 T",
+      "1y": "1 J"
+    },
     "uptime": "Laufzeit",
     "players": "Spieler",
     "tps": "TPS",

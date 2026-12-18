@@ -164,6 +164,7 @@ async fn configured_public_origin_is_enforced() {
         super::TEST_MAX_UPLOAD,
         Default::default(),
         env.modrinth.clone(),
+        env.releases.clone(),
     )
     .expect("state");
     let store = HashedStore::new(env.db.clone()).expect("store");

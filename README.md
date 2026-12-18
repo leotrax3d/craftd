@@ -87,7 +87,7 @@ From a trusted checkout on a fresh Linux Docker host with Compose v2 and Python 
 sudo python3 install.py --local
 ```
 
-Open http://localhost:8080 and create the administrator. This builds the checkout locally and gives the panel Docker socket access. For GitHub installations and automatic updates install Sigstore Cosign on the host. For a published signed stable release use `sudo python3 install.py` instead. Add `--auto` to opt into daily updates on systemd hosts. See [installation, release notifications and recovery](docs/updates.md).
+Open http://localhost:8080 and create the administrator. This builds the checkout locally and gives the panel Docker socket access. For GitHub installations and automatic updates install Sigstore Cosign on the host. For a published signed stable release use `sudo python3 install.py` instead. Add `--auto` to opt into daily updates on systemd hosts. On systemd hosts admins can also update with one click in Settings; the host verifies the signed image and rolls back on failure. See [installation, release notifications and recovery](docs/updates.md).
 
 ## Quick start
 

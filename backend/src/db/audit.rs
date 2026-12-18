@@ -73,6 +73,8 @@ pub enum Action {
     ServerModUpdate,
     ServerModAutomatic,
     ServerModRemove,
+    /// An admin asked the host to update the panel.
+    PanelUpdateRequest,
 }
 
 impl Action {
@@ -129,6 +131,7 @@ impl Action {
             Self::ServerModUpdate => "server.mod_update",
             Self::ServerModAutomatic => "server.mod_automatic",
             Self::ServerModRemove => "server.mod_remove",
+            Self::PanelUpdateRequest => "panel.update_request",
         }
     }
 }

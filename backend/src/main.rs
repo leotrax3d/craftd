@@ -20,6 +20,7 @@ mod safefile;
 mod scheduler;
 mod state;
 mod stats;
+mod update;
 
 use std::net::SocketAddr;
 
@@ -101,6 +102,7 @@ async fn main() -> anyhow::Result<()> {
         config.max_upload_bytes,
         config.trusted_proxies.clone(),
         std::sync::Arc::new(modrinth::http::UreqTransport::new()),
+        std::sync::Arc::new(update::GithubReleases::new()),
     )?;
 
     backups::job::recover(&state)
