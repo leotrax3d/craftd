@@ -1,3 +1,4 @@
+import { BackupExclusions } from './BackupExclusions'
 import { useEffect, useRef, useState } from 'react'
 import { Archive, ArrowLeft, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -97,6 +98,7 @@ function ServerBackups({ id }: { id: string }) {
             onDelete={(backup) => setDialog({ kind: 'delete', backup })}
           />
           <SchedulesPanel serverId={id} kinds={['backup']} title={t('backups.schedule.title')} />
+          <BackupExclusions id={id} />
         </>
       )}
 

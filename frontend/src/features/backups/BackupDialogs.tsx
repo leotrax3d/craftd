@@ -40,7 +40,7 @@ export function RestoreDialog(props: {
   return (
     <FormDialog
       title={t('backups.restore.title', { name: props.backup.server_name })}
-      description={t('backups.restore.description', { date: when(i18n.resolvedLanguage, props.backup) })}
+      description={t('backups.restore.description', { date: when(i18n.resolvedLanguage, props.backup) }) + (props.backup.kind === 'scheduled' ? ' ' + t('backupExclusions.restore') : '')}
       submitLabel={t('backups.restore.submit')}
       destructive
       pending={restore.isPending}

@@ -114,7 +114,7 @@ fn is_archivable_name(name: &str) -> bool {
 
 /// Sum of the sizes of all regular files, for the progress bar. Best
 /// effort: errors count as zero.
-fn measure(dir: BorrowedFd<'_>, depth: usize) -> u64 {
+fn measure(dir: BorrowedFd<'_>, prefix: &str, depth: usize, exclusions: &[String]) -> u64 {
     if depth >= MAX_DEPTH {
         return 0;
     }
@@ -127,6 +127,11 @@ fn measure(dir: BorrowedFd<'_>, depth: usize) -> u64 {
         if raw == c"." || raw == c".." {
             continue;
         }
+        let Ok(name) = raw.to_str() else { continue };
+        let path = format!("{prefix}{name}");
+        if is_transient(depth, name) || exclusions.contains(&path) {
+            continue;
+        }
         let Ok(Some(m)) = lstat_at(dir, raw) else {
             continue;
         };
@@ -134,7 +139,7 @@ fn measure(dir: BorrowedFd<'_>, depth: usize) -> u64 {
             total += m.len();
         } else if m.is_dir() {
             if let Ok(sub) = rustix::fs::openat(dir, raw, DIR_FLAGS, Mode::empty()) {
-                total += measure(sub.as_fd(), depth + 1);
+                total += measure(sub.as_fd(), &format!("{path}/"), depth + 1, exclusions);
             }
         }
     }
@@ -184,6 +189,7 @@ pub fn tests_exact_reader(inner: File, size: u64, progress: &Progress) -> impl R
 struct Walk<'p, W: Write> {
     tar: tar::Builder<W>,
     progress: &'p Progress,
+    exclusions: &'p [String],
     stats: ArchiveStats,
 }
 
@@ -227,6 +233,9 @@ impl<W: Write> Walk<'_, W> {
                 continue; // removed meanwhile
             };
             let path = format!("{prefix}{name}");
+            if self.exclusions.contains(&path) {
+                continue;
+            }
             if m.is_dir() {
                 let sub = match rustix::fs::openat(dir, &*raw, DIR_FLAGS, Mode::empty()) {
                     Ok(fd) => fd,
@@ -308,18 +317,19 @@ pub fn create(
     server_dir: &Path,
     dest: &Path,
     progress: &Progress,
+    exclusions: &[String],
 ) -> Result<(ArchiveStats, u64), BackupError> {
     let root = Root::open(server_dir).map_err(file_error)?;
     progress
         .total
-        .store(measure(root.fd(), 0), Ordering::Relaxed);
+        .store(measure(root.fd(), "", 0, exclusions), Ordering::Relaxed);
 
     let partial = {
         let mut name = dest.as_os_str().to_owned();
         name.push(".partial");
         std::path::PathBuf::from(name)
     };
-    let result = write_archive(&root, &partial, progress).and_then(|(stats, file)| {
+    let result = write_archive(&root, &partial, progress, exclusions).and_then(|(stats, file)| {
         file.sync_all()?;
         std::fs::rename(&partial, dest)?;
         let size = std::fs::metadata(dest)?.len();
@@ -335,6 +345,7 @@ fn write_archive(
     root: &Root,
     partial: &Path,
     progress: &Progress,
+    exclusions: &[String],
 ) -> Result<(ArchiveStats, File), BackupError> {
     // Backups can hold secrets (RCON password in server.properties).
     let file = std::fs::OpenOptions::new()
@@ -349,6 +360,7 @@ fn write_archive(
     let mut walk = Walk {
         tar: tar::Builder::new(enc),
         progress,
+        exclusions,
         stats: ArchiveStats::default(),
     };
     walk.dir(root.fd(), "", 0)?;

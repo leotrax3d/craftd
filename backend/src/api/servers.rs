@@ -693,6 +693,7 @@ pub async fn resources(
         let backups = db::backups::list_for_server(&state.db, id).await?;
         if !backups.iter().any(|b| {
             b.status == db::backups::BackupStatus::Complete
+                && b.kind == db::backups::BackupKind::Manual
                 && b.created_at >= db::now() - 3600
                 && std::path::Path::new(&b.path).is_file()
         }) {

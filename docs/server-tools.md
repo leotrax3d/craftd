@@ -17,7 +17,7 @@ Administrators can view the configured seed and request the live seed when the s
 
 ## Versions and undo
 
-Stop the server and take a complete backup before any version or software change. Under **Settings → RAM, port & software** an admin can change the version and software of a server without a managed modpack. craftd checks for a completed backup from the last hour. A recent backup may still predate your last changes. Verify it and check mod compatibility separately. Changing the container configuration does not migrate files between server types. Downgrading a world can corrupt it.
+Stop the server and take a complete backup before any version or software change. Under **Settings → RAM, port & software** an admin can change the version and software of a server without a managed modpack. craftd checks for a completed manual backup from the last hour. A recent backup may still predate your last changes. Verify it and check mod compatibility separately. Changing the container configuration does not migrate files between server types. Downgrading a world can corrupt it.
 
 Change history retains the last 50 previous configurations for RAM, host port, sleep, version and software. Restore values into the form, review and save. This creates a new revision. For a world rollback, separately restore the matching backup before starting. Inventory edits and arbitrary file changes are outside this history.
 

@@ -1,7 +1,7 @@
 # Backups
 
 Open a server's **Backups** page (needs the `backups` permission on that server) or the global **Backups** page in the sidebar, which lists every backup you may see.
-A backup is a `.tar.zst` archive of the server's whole folder. Archives live in a per-server subfolder of the backup directory, outside the file manager's reach, and are tracked in craftd's database.
+A backup is a `.tar.zst` archive of server files. Archives live in a per-server subfolder of the backup directory, outside the file manager's reach, and are tracked in craftd's database.
 
 ## Creating a backup
 
@@ -16,6 +16,10 @@ A backup is a `.tar.zst` archive of the server's whole folder. Archives live in 
 Backup schedules are one kind of schedule, managed on the server's **Backups** page (and on its **Schedules** page): daily at HH:MM, weekly on a day and time, every N hours, or a cron expression. Each schedule has an IANA time zone, so it follows daylight saving time. A server has one backup schedule. See [scheduling.md](scheduling.md) for time zones, missed runs and the run history. A schedule that cannot start (server busy or not ready) is retried after 5 minutes.
 
 **Keep last N** deletes the oldest scheduled backups beyond N after each scheduled backup. Manual backups are never deleted automatically. Failed backups do not count towards N. The `backups` permission also covers backup schedules.
+
+### Scheduled backup exclusions
+
+On the server's **Backups** page, enter one path relative to the server directory per line. For example, `logs` skips that directory and its contents, and `cache/index.json` skips that exact file. Manual backups ignore these exclusions. Restoring a scheduled backup replaces the server directory with the files in the archive, so excluded files will be absent after the restore.
 
 ## Restore
 

@@ -474,3 +474,58 @@ fn dir_error(e: DirError) -> ApiError {
     };
     ApiError::bad_request(code, e.to_string())
 }
+
+pub async fn get_exclusions(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<Vec<String>>, ApiError> {
+    require_server_permission(&state.db, &user, id, Permission::Backups).await?;
+    Ok(Json(db::backups::exclusions(&state.db, id).await?))
+}
+
+pub async fn put_exclusions(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ClientIp(ip): ClientIp,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiJson(mut paths): ApiJson<Vec<String>>,
+) -> Result<Json<Vec<String>>, ApiError> {
+    require_server_permission(&state.db, &user, id, Permission::Backups).await?;
+    if paths.len() > 64
+        || paths
+            .iter()
+            .any(|path| !crate::files::RelPath::parse(path).is_ok_and(|path| !path.is_root()))
+    {
+        return Err(ApiError::bad_request(
+            "backup_exclusions_invalid",
+            "expected up to 64 relative file or directory paths",
+        ));
+    }
+    paths.sort();
+    paths.dedup();
+    let server = find(&state, id).await?;
+    let mut tx = db::begin_write(&state.db).await?;
+    let key = id.to_string();
+    sqlx::query("DELETE FROM server_backup_exclusions WHERE server_id=?")
+        .bind(&key)
+        .execute(&mut *tx)
+        .await?;
+    for path in &paths {
+        sqlx::query("INSERT INTO server_backup_exclusions(server_id,path) VALUES (?,?)")
+            .bind(&key)
+            .bind(path)
+            .execute(&mut *tx)
+            .await?;
+    }
+    let entry = NewEntry::new(Action::ServerPropertiesUpdate, ip)
+        .actor(&user)
+        .target_server(id, &server.name)
+        .details(format!(
+            "scheduled backup exclusions: {} paths",
+            paths.len()
+        ));
+    audit::record(&mut *tx, entry, db::now()).await?;
+    tx.commit().await?;
+    Ok(Json(paths))
+}

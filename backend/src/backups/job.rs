@@ -210,7 +210,7 @@ async fn run_backup(
     let path = PathBuf::from(&row.path);
     let _slot = state.backups.slot().await;
 
-    let result = backup_inner(&state, server_id, &path, &progress).await;
+    let result = backup_inner(&state, server_id, &path, &progress, row.kind).await;
     match result {
         Ok((stats, size, warn)) => {
             let raw = i64::try_from(stats.bytes).unwrap_or(i64::MAX);
@@ -257,7 +257,13 @@ async fn backup_inner(
     id: Uuid,
     dest: &Path,
     progress: &Arc<Progress>,
+    kind: BackupKind,
 ) -> Result<(ArchiveStats, u64, Option<&'static str>), BackupError> {
+    let exclusions = if kind == BackupKind::Scheduled {
+        db::backups::exclusions(&state.db, id).await?
+    } else {
+        Vec::new()
+    };
     let rec = db::servers::find(&state.db, id)
         .await?
         .ok_or(BackupError::ServerDirInvalid)?;
@@ -276,10 +282,10 @@ async fn backup_inner(
                 .ok_or_else(|| BackupError::Internal("server without rcon password".to_string()))?;
             let mut client =
                 NetRcon::new(state.clone(), id, SocketAddr::new(ip, rcon::PORT), password);
-            archive_quiesced(Some(&mut client), server_dir, dest, progress_c).await?
+            archive_quiesced(Some(&mut client), server_dir, dest, progress_c, exclusions).await?
         }
         Mode::Sleeping | Mode::Stopped => {
-            archive_quiesced(None, server_dir, dest, progress_c).await?
+            archive_quiesced(None, server_dir, dest, progress_c, exclusions).await?
         }
     };
 
@@ -303,11 +309,13 @@ pub async fn archive_quiesced(
     server_dir: PathBuf,
     dest: PathBuf,
     progress: Arc<Progress>,
+    exclusions: Vec<String>,
 ) -> Result<(ArchiveStats, u64, bool), BackupError> {
     let work = async move {
         progress.set_phase(Phase::Archiving);
         let p = progress.clone();
-        archive::run_low_priority(move || archive::create(&server_dir, &dest, &p)).await
+        archive::run_low_priority(move || archive::create(&server_dir, &dest, &p, &exclusions))
+            .await
     };
     match rcon {
         Some(rcon) => {

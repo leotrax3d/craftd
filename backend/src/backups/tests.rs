@@ -89,7 +89,7 @@ fn archive_roundtrip_restores_the_tree() {
     let archive_path = tmp.path("backup.tar.zst");
 
     let progress = Progress::default();
-    let (stats, size) = archive::create(&server, &archive_path, &progress).expect("create");
+    let (stats, size) = archive::create(&server, &archive_path, &progress, &[]).expect("create");
     assert_eq!(stats.files, 5);
     assert_eq!(stats.skipped, 0);
     assert!(stats.dirs >= 4);
@@ -155,7 +155,8 @@ fn archive_skips_links_special_files_and_transient_names() {
     std::fs::write(server.join("world/.paused"), "kept: not at the root").expect("write");
 
     let archive_path = tmp.path("backup.tar.zst");
-    let (stats, _) = archive::create(&server, &archive_path, &Progress::default()).expect("create");
+    let (stats, _) =
+        archive::create(&server, &archive_path, &Progress::default(), &[]).expect("create");
     assert_eq!(stats.skipped, 4, "3 links and the FIFO");
 
     let restored = tmp.path("restored");
@@ -468,8 +469,14 @@ async fn failed_archive_still_sends_save_on() {
     // The destination folder does not exist: creating the archive fails.
     let dest = tmp.path("missing-dir/backup.tar.zst");
     let mut rcon = FakeRcon::default();
-    let result =
-        archive_quiesced(Some(&mut rcon), server, dest, Arc::new(Progress::default())).await;
+    let result = archive_quiesced(
+        Some(&mut rcon),
+        server,
+        dest,
+        Arc::new(Progress::default()),
+        vec![],
+    )
+    .await;
     assert!(matches!(result, Err(BackupError::Io(_))), "{result:?}");
     assert_eq!(rcon.log(), ["save-off", "save-all flush", "save-on"]);
 }
@@ -482,10 +489,15 @@ async fn successful_archive_is_framed_by_save_off_and_save_on() {
     let dest = tmp.path("backup.tar.zst");
     let progress = Arc::new(Progress::default());
     let mut rcon = FakeRcon::default();
-    let (stats, _, autosave) =
-        archive_quiesced(Some(&mut rcon), server, dest.clone(), progress.clone())
-            .await
-            .expect("backup");
+    let (stats, _, autosave) = archive_quiesced(
+        Some(&mut rcon),
+        server,
+        dest.clone(),
+        progress.clone(),
+        vec![],
+    )
+    .await
+    .expect("backup");
     assert!(autosave);
     assert_eq!(stats.files, 5);
     assert!(dest.is_file());
@@ -505,6 +517,7 @@ async fn failed_flush_does_not_archive_but_sends_save_on() {
         server,
         dest.clone(),
         Arc::new(Progress::default()),
+        vec![],
     )
     .await;
     assert!(matches!(result, Err(BackupError::Rcon(_))));
@@ -518,7 +531,7 @@ async fn sleeping_and_stopped_servers_need_no_rcon() {
     let server = tmp.path("server");
     sample_server(&server);
     let dest = tmp.path("backup.tar.zst");
-    let (stats, _, autosave) = archive_quiesced(None, server, dest.clone(), Arc::default())
+    let (stats, _, autosave) = archive_quiesced(None, server, dest.clone(), Arc::default(), vec![])
         .await
         .expect("backup");
     assert!(autosave);
@@ -649,4 +662,33 @@ fn manager_allows_one_job_per_server_and_remembers_the_last() {
         .begin(a, JobKind::Backup, Uuid::from_u128(13), 110)
         .expect("again");
     assert!(manager.last_finished(a).is_none());
+}
+
+#[test]
+fn excluded_directory_and_file_are_omitted_from_archive_and_progress() {
+    let tmp = Tmp::new();
+    let source = tmp.path("server");
+    std::fs::create_dir_all(source.join("logs/nested")).expect("logs");
+    for name in ["logs/nested/latest.log", "debug.txt", "debug.txt.old"] {
+        std::fs::write(source.join(name), b"data").expect("write fixture");
+    }
+    let archive_path = tmp.path("backup.tar.zst");
+    let progress = Progress::default();
+    let exclusions = ["logs".to_owned(), "debug.txt".to_owned()];
+    let (stats, _) =
+        archive::create(&source, &archive_path, &progress, &exclusions).expect("create archive");
+    assert_eq!(stats.files, 1);
+    assert_eq!(progress.total.load(Ordering::Relaxed), 4);
+    let restored = tmp.path("restored");
+    archive::extract(
+        &archive_path,
+        &restored,
+        &source,
+        &Progress::default(),
+        ExtractLimits::default(),
+    )
+    .expect("restore archive");
+    assert!(!restored.join("logs").exists());
+    assert!(!restored.join("debug.txt").exists());
+    assert!(restored.join("debug.txt.old").is_file());
 }

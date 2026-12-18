@@ -132,6 +132,10 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route("/api/v1/discord", get(discord::status).post(discord::save))
         .route("/api/v1/servers/{id}/history", get(servers::history))
         .route(
+            "/api/v1/servers/{id}/backup-exclusions",
+            get(backups::get_exclusions).put(backups::put_exclusions),
+        )
+        .route(
             "/api/v1/servers/{id}/gamerules",
             get(gameplay::read).put(gameplay::write),
         )

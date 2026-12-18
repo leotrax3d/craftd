@@ -198,3 +198,10 @@ pub async fn paths_for_server(db: &SqlitePool, server_id: Uuid) -> sqlx::Result<
         .fetch_all(db)
         .await
 }
+
+pub async fn exclusions(db: &SqlitePool, server: Uuid) -> sqlx::Result<Vec<String>> {
+    sqlx::query_scalar("SELECT path FROM server_backup_exclusions WHERE server_id=? ORDER BY path")
+        .bind(server.to_string())
+        .fetch_all(db)
+        .await
+}

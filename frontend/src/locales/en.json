@@ -1,4 +1,5 @@
 {
+  "backupExclusions": {"title": "Scheduled backup exclusions", "hint": "Enter one relative file or folder path per line, such as logs or cache/index.json. Manual backups still archive the entire server directory.", "saved": "Exclusions saved.", "restore": "Scheduled backups may contain exclusions. Files omitted from the archive will be absent after the restore."},
   "liveGameplay": {"mobKills": "Mob kills", "playerKills": "Player kills", "walkedMeters": "Walked (m)", "jumps": "Jumps", "title": "Game rules", "running": "Start the server to change game rules.", "inventory": "Keep inventory on death", "mobGriefing": "Mobs can change blocks", "daylight": "Daylight cycle", "weather": "Weather cycle", "fire": "Fire damage", "spark": "Read tick metrics", "sparkHint": "Reads TPS and tick time via Spark. Spark must be available on the server."},
   "crashAdvice": {"memory": "The log reports a JVM memory error. Check heap usage and garbage collection before changing the RAM limit.", "port": "The server could not bind to a port. Check for duplicate port assignments.", "java": "The Java runtime cannot load this server or mod. Check the required Java version.", "mods": "Check the listed mods and dependencies against the Minecraft version and loader.", "disk": "Check free space on the server volume before restarting."},
   "publicStatus": {"title": "Server status", "empty": "No servers published.", "players": "{{count}} online", "publish": "Show server on the public status page", "drag": "Drag to reorder", "up": "Move {{name}} up", "down": "Move {{name}} down", "memory": "Memory usage in the selected range · {{percent}}% of samples were at or above 90% of the container limit.", "memoryAdvice": "Before increasing RAM, review JVM memory usage and garbage collection. Leave enough free memory on the host."},
@@ -285,9 +286,10 @@
     }
   },
   "errors": {
+    "backup_exclusions_invalid": "Enter up to 64 relative file or folder paths.",
     "gamerule_unavailable": "The game rule is unavailable or could not be verified.",
     "discord_failed": "Cannot reach Discord. Check the webhook URL and connection.",
-    "recent_backup": "Create a complete backup no more than an hour old first.",
+    "recent_backup": "Create a manual backup no more than an hour old first.",
     "software_locked": "Only admins can confirm changes on servers without a managed modpack.",
     "stop_for_resources": "Stop the server to change RAM, port or sleep mode.",
     "inventory_changed": "Slot changed or command rejected. Please refresh.",
