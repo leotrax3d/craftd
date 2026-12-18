@@ -154,6 +154,10 @@ pub async fn resolve_status(
             if status == ServerStatus::Running {
                 status = docker::apply_sleep(status, sleep_marker_exists(state, id).await);
             }
+            // The mark only counts while the container stays stopped.
+            if status == ServerStatus::Stopped && rec.crashed_at.is_some() {
+                status = ServerStatus::Crashed;
+            }
             (status, Some(c))
         }
         Err(DockerError::NotFound) => (ServerStatus::Missing, None),

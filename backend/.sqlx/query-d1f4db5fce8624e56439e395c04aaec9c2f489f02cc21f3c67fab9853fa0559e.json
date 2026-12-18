@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT s.id, s.name, s.owner_user_id, s.server_type AS \"server_type: ServerType\",\n                  s.version, s.port, s.memory_mb, s.autopause AS \"autopause: bool\",\n                  s.container_id, s.created_at, p.permissions AS granted\n           FROM servers s\n           LEFT JOIN server_permissions p ON p.server_id = s.id AND p.user_id = ?1\n           WHERE ?2 OR s.owner_user_id = ?1 OR p.permissions IS NOT NULL\n           ORDER BY s.name COLLATE NOCASE, s.id",
+  "query": "SELECT id, name, owner_user_id, server_type AS \"server_type: ServerType\", version,\n                  port, memory_mb, autopause AS \"autopause: bool\", container_id, created_at,\n                  crash_restart AS \"crash_restart: bool\", crash_max_attempts, crash_window_min,\n                  crashed_at\n           FROM servers WHERE container_id IS NOT NULL",
   "describe": {
     "columns": [
       {
@@ -114,19 +114,52 @@
         }
       },
       {
-        "name": "granted",
+        "name": "crash_restart: bool",
         "ordinal": 10,
         "type_info": "Integer",
         "origin": {
           "Table": {
-            "table": "server_permissions",
-            "name": "permissions"
+            "table": "servers",
+            "name": "crash_restart"
+          }
+        }
+      },
+      {
+        "name": "crash_max_attempts",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "servers",
+            "name": "crash_max_attempts"
+          }
+        }
+      },
+      {
+        "name": "crash_window_min",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "servers",
+            "name": "crash_window_min"
+          }
+        }
+      },
+      {
+        "name": "crashed_at",
+        "ordinal": 13,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "servers",
+            "name": "crashed_at"
           }
         }
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 0
     },
     "nullable": [
       false,
@@ -139,8 +172,11 @@
       false,
       true,
       false,
+      false,
+      false,
+      false,
       true
     ]
   },
-  "hash": "942f0b540cd05d4ed1ac9fbbae74ba8f37b77345261e35cb55431874654f1177"
+  "hash": "d1f4db5fce8624e56439e395c04aaec9c2f489f02cc21f3c67fab9853fa0559e"
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM schedule_runs\n           WHERE schedule_id = ?1\n             AND id NOT IN (SELECT id FROM schedule_runs WHERE schedule_id = ?1\n                            ORDER BY id DESC LIMIT ?2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "70a29fb3d2ae09584241382087d7c5c64a4e699174f5acd163a166cddbb71a6e"
+}

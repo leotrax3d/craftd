@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE schedules SET enabled = ?3, frequency = ?4, minute_of_day = ?5, weekday = ?6,\n                  interval_hours = ?7, cron_expr = ?8, timezone = ?9, keep_last = ?10,\n                  command = ?11, announce = ?12, msg_10m = ?13, msg_1m = ?14, msg_10s = ?15,\n                  next_run_at = ?16, updated_at = ?17\n           WHERE server_id = ?1 AND id = ?2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 17
+    },
+    "nullable": []
+  },
+  "hash": "868b198add304f5dcc9d8f6b36a87eae425b154221ce6d0119b68f91bb7f3dbb"
+}

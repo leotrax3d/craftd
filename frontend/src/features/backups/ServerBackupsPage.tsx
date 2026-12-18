@@ -6,6 +6,7 @@ import type { BackupItem } from '@/api/types/BackupItem'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { errorMessage } from '@/features/auth/errors'
+import { SchedulesPanel } from '@/features/schedules/SchedulesPanel'
 import { useServers, useServersLive } from '@/features/servers/api'
 import { StatusBadge } from '@/features/servers/StatusBadge'
 import { useQueryClient } from '@tanstack/react-query'
@@ -13,7 +14,6 @@ import { useCreateBackup, useServerBackups } from './api'
 import { DeleteBackupDialog, RestoreDialog } from './BackupDialogs'
 import { BackupsTable } from './BackupsTable'
 import { JobProgress } from './JobProgress'
-import { ScheduleCard } from './ScheduleCard'
 
 export default function ServerBackupsPage() {
   const { id = '' } = useParams()
@@ -96,7 +96,7 @@ function ServerBackups({ id }: { id: string }) {
             onRestore={(backup) => setDialog({ kind: 'restore', backup })}
             onDelete={(backup) => setDialog({ kind: 'delete', backup })}
           />
-          <ScheduleCard serverId={id} schedule={data.schedule} />
+          <SchedulesPanel serverId={id} kinds={['backup']} title={t('backups.schedule.title')} />
         </>
       )}
 

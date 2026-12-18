@@ -6,20 +6,22 @@ use async_trait::async_trait;
 use bollard::{
     errors::Error as BollardError,
     models::{
-        ContainerCreateBody, ContainerStateStatusEnum, HealthStatusEnum, HostConfig,
-        HostConfigLogConfig, PortBinding, RestartPolicy, RestartPolicyNameEnum,
+        ContainerCreateBody, ContainerStateStatusEnum, ContainerUpdateBody, HealthStatusEnum,
+        HostConfig, HostConfigLogConfig, PortBinding, RestartPolicy, RestartPolicyNameEnum,
     },
     query_parameters::{
-        CreateContainerOptions, CreateImageOptions, KillContainerOptions, LogsOptionsBuilder,
-        RemoveContainerOptions, RestartContainerOptions, StatsOptionsBuilder, StopContainerOptions,
+        CreateContainerOptions, CreateImageOptions, EventsOptionsBuilder, KillContainerOptions,
+        LogsOptionsBuilder, RemoveContainerOptions, RestartContainerOptions, StatsOptionsBuilder,
+        StopContainerOptions,
     },
     Docker,
 };
 use futures_util::StreamExt;
 
 use super::{
-    ContainerInfo, ContainerSpec, ContainerState, ContainerStats, DockerApi, DockerError, Health,
-    LogStream, Managed, MINECRAFT_PORT, STOP_TIMEOUT_SECS,
+    parse_event, ContainerInfo, ContainerSpec, ContainerState, ContainerStats, DockerApi,
+    DockerError, EventStream, Health, LogStream, Managed, LABEL_MANAGED, MINECRAFT_PORT,
+    STOP_TIMEOUT_SECS,
 };
 
 /// Docker client. Connects lazily, using `DOCKER_HOST` or the local socket.
@@ -124,6 +126,13 @@ impl DockerApi for BollardDocker {
             state: status,
             health,
             ip,
+            auto_restart: res
+                .host_config
+                .and_then(|h| h.restart_policy)
+                .and_then(|p| p.name)
+                .is_some_and(|n| {
+                    !matches!(n, RestartPolicyNameEnum::EMPTY | RestartPolicyNameEnum::NO)
+                }),
         }))
     }
 
@@ -173,8 +182,10 @@ impl DockerApi for BollardDocker {
             memory: Some(spec.memory_bytes),
             // No swap on top of the memory limit.
             memory_swap: Some(spec.memory_bytes),
+            // craftd restarts crashed servers itself (with a limit); Docker's
+            // own policy would restart them forever.
             restart_policy: Some(RestartPolicy {
-                name: Some(RestartPolicyNameEnum::UNLESS_STOPPED),
+                name: Some(RestartPolicyNameEnum::NO),
                 maximum_retry_count: None,
             }),
             // Autopause uses knockd to wake the server, which needs raw
@@ -302,6 +313,46 @@ impl DockerApi for BollardDocker {
                 chunk
                     .map(|out| String::from_utf8_lossy(&out.into_bytes()).into_owned())
                     .map_err(map_err)
+            })
+            .boxed()
+    }
+
+    async fn disable_auto_restart(&self, c: &Managed) -> Result<(), DockerError> {
+        let body = ContainerUpdateBody {
+            restart_policy: Some(RestartPolicy {
+                name: Some(RestartPolicyNameEnum::NO),
+                maximum_retry_count: None,
+            }),
+            ..Default::default()
+        };
+        self.docker
+            .update_container(c.id(), body)
+            .await
+            .map_err(map_err)
+    }
+
+    fn events(&self) -> EventStream {
+        let filters = HashMap::from([
+            ("type", vec!["container".to_string()]),
+            ("event", vec!["die".to_string(), "start".to_string()]),
+            ("label", vec![format!("{LABEL_MANAGED}=true")]),
+        ]);
+        let options = EventsOptionsBuilder::new().filters(&filters).build();
+        self.docker
+            .events(Some(options))
+            .filter_map(|item| async move {
+                match item {
+                    Ok(msg) => {
+                        let actor = msg.actor?;
+                        parse_event(
+                            msg.action.as_deref()?,
+                            actor.id.as_deref()?,
+                            &actor.attributes.unwrap_or_default(),
+                        )
+                        .map(Ok)
+                    }
+                    Err(e) => Some(Err(map_err(e))),
+                }
             })
             .boxed()
     }

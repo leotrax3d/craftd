@@ -525,9 +525,15 @@ async fn lifecycle(
     }
     let container = rec.container_id.as_deref().ok_or(DockerError::NotFound)?;
     let managed = docker::guard(&*state.docker, container, id).await?;
+    // The exit that follows a stop is not a crash.
+    if !matches!(op, Lifecycle::Start) {
+        state.crash.expect_stop(id, db::now());
+    }
     let action = match op {
         Lifecycle::Start => {
             state.docker.start(&managed).await?;
+            // Starting a crashed server again clears the mark.
+            db::servers::set_crashed(&state.db, id, None).await?;
             Action::ServerStart
         }
         Lifecycle::Stop => {
@@ -536,6 +542,7 @@ async fn lifecycle(
         }
         Lifecycle::Restart => {
             state.docker.restart(&managed).await?;
+            db::servers::set_crashed(&state.db, id, None).await?;
             Action::ServerRestart
         }
         Lifecycle::Kill => {
@@ -625,6 +632,7 @@ pub async fn remove(
     if let Some(container) = rec.container_id.as_deref() {
         match docker::guard(&*state.docker, container, id).await {
             Ok(managed) => {
+                state.crash.expect_stop(id, db::now());
                 // Stop gracefully first so the world is saved.
                 if managed.is_running() {
                     state.docker.stop(&managed).await?;
@@ -670,6 +678,7 @@ pub async fn remove(
     tx.commit().await?;
     state.provisioning.clear(id);
     state.cpu.forget(id);
+    state.crash.forget(id);
     tracing::info!(actor = %user.username, server = %id, "server deleted");
     Ok(StatusCode::NO_CONTENT)
 }

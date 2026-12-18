@@ -13,6 +13,7 @@ const styles: Record<ServerStatus, { className: string; icon: typeof Play }> = {
   stopping: { className: 'bg-amber-500/15 text-amber-600 dark:text-amber-400', icon: Loader2 },
   stopped: { className: 'bg-secondary text-secondary-foreground', icon: Square },
   paused: { className: 'bg-secondary text-secondary-foreground', icon: Square },
+  crashed: { className: 'bg-destructive/10 text-destructive dark:bg-destructive/20', icon: TriangleAlert },
   failed: { className: 'bg-destructive/10 text-destructive dark:bg-destructive/20', icon: TriangleAlert },
   missing: { className: 'bg-destructive/10 text-destructive dark:bg-destructive/20', icon: TriangleAlert },
   unknown: { className: 'bg-destructive/10 text-destructive dark:bg-destructive/20', icon: TriangleAlert },

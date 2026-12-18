@@ -41,6 +41,8 @@ tokio-util = { version = "0.7.20", default-features = false, features = ["io"] }
 ipnet = "2"
 tar = { version = "0.4", default-features = false }
 zstd = { version = "0.14", default-features = false }
+croner = { version = "5.1", default-features = false, features = ["std", "jiff"] }
+jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

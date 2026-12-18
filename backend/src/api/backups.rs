@@ -31,14 +31,12 @@ use crate::{
     },
     backups::{
         job::{self, Requester},
-        schedule::{self, Spec, MAX_INTERVAL_HOURS, MAX_KEEP_LAST, MAX_OFFSET_MIN},
         BackupError, DirError, DirSource, FinishedJob, JobView,
     },
     db::{
         self,
         audit::{self, Action, NewEntry},
         backups::{BackupKind, BackupRow, BackupStatus},
-        schedules::{BackupScheduleValues, Frequency, ScheduleRow},
         users::User,
     },
     error::ApiError,
@@ -108,72 +106,6 @@ pub struct ServerBackups {
     pub job: Option<JobView>,
     /// How the last job ended (shown after a restore).
     pub last_job: Option<FinishedJob>,
-    pub schedule: ScheduleView,
-}
-
-#[derive(Debug, Serialize, TS)]
-#[ts(export)]
-pub struct ScheduleView {
-    pub enabled: bool,
-    pub frequency: Frequency,
-    /// Minutes after local midnight (daily, weekly).
-    pub minute_of_day: i64,
-    /// 0 = Monday ... 6 = Sunday (weekly).
-    pub weekday: i64,
-    /// Interval in hours.
-    pub interval_hours: i64,
-    /// "Local" time zone of daily/weekly schedules, minutes east of UTC.
-    pub utc_offset_min: i64,
-    /// Scheduled backups to keep; older ones are deleted. Manual backups
-    /// are never deleted automatically.
-    pub keep_last: i64,
-    /// Unix seconds.
-    pub next_run_at: Option<i64>,
-    pub last_run_at: Option<i64>,
-}
-
-impl ScheduleView {
-    fn default_off() -> Self {
-        Self {
-            enabled: false,
-            frequency: Frequency::Daily,
-            minute_of_day: 3 * 60,
-            weekday: 0,
-            interval_hours: 24,
-            utc_offset_min: 0,
-            keep_last: 7,
-            next_run_at: None,
-            last_run_at: None,
-        }
-    }
-}
-
-impl From<ScheduleRow> for ScheduleView {
-    fn from(r: ScheduleRow) -> Self {
-        Self {
-            enabled: r.enabled,
-            frequency: r.frequency,
-            minute_of_day: r.minute_of_day,
-            weekday: r.weekday,
-            interval_hours: r.interval_hours,
-            utc_offset_min: r.utc_offset_min,
-            keep_last: r.keep_last,
-            next_run_at: r.next_run_at,
-            last_run_at: r.last_run_at,
-        }
-    }
-}
-
-#[derive(Debug, Deserialize, TS)]
-#[ts(export)]
-pub struct ScheduleRequest {
-    pub enabled: bool,
-    pub frequency: Frequency,
-    pub minute_of_day: i64,
-    pub weekday: i64,
-    pub interval_hours: i64,
-    pub utc_offset_min: i64,
-    pub keep_last: i64,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -316,14 +248,10 @@ pub async fn list_server(
         .into_iter()
         .map(|b| item(b, &rec.name))
         .collect();
-    let schedule = db::schedules::find_backup(&state.db, id)
-        .await?
-        .map_or_else(ScheduleView::default_off, ScheduleView::from);
     Ok(Json(ServerBackups {
         backups,
         job: state.backups.job(id),
         last_job: state.backups.last_finished(id),
-        schedule,
     }))
 }
 
@@ -484,89 +412,6 @@ pub async fn restore(
     }
     job::start_restore(&state, id, &rec, row, req.start_after, requester(&user, ip)).await?;
     Ok(StatusCode::ACCEPTED)
-}
-
-// --- Schedule -----------------------------------------------------------------------
-
-/// `GET /api/v1/servers/{id}/backups/schedule`
-pub async fn get_schedule(
-    State(state): State<SharedState>,
-    CurrentUser(user): CurrentUser,
-    ApiPath(id): ApiPath<Uuid>,
-) -> Result<Json<ScheduleView>, ApiError> {
-    require_server_permission(&state.db, &user, id, Permission::Backups).await?;
-    find(&state, id).await?;
-    let schedule = db::schedules::find_backup(&state.db, id)
-        .await?
-        .map_or_else(ScheduleView::default_off, ScheduleView::from);
-    Ok(Json(schedule))
-}
-
-/// `PUT /api/v1/servers/{id}/backups/schedule`
-pub async fn put_schedule(
-    State(state): State<SharedState>,
-    CurrentUser(user): CurrentUser,
-    ClientIp(ip): ClientIp,
-    ApiPath(id): ApiPath<Uuid>,
-    ApiJson(req): ApiJson<ScheduleRequest>,
-) -> Result<Json<ScheduleView>, ApiError> {
-    require_server_permission(&state.db, &user, id, Permission::Backups).await?;
-    let rec = find(&state, id).await?;
-    let spec = Spec {
-        frequency: req.frequency,
-        minute_of_day: req.minute_of_day,
-        weekday: req.weekday,
-        interval_hours: req.interval_hours,
-        utc_offset_min: req.utc_offset_min,
-    };
-    if !spec.is_valid() || !(1..=MAX_KEEP_LAST).contains(&req.keep_last) {
-        return Err(ApiError::bad_request(
-            "invalid_schedule",
-            format!(
-                "time of day 0-1439 minutes, weekday 0-6, interval 1-{MAX_INTERVAL_HOURS} hours, \
-                 offset within +-{MAX_OFFSET_MIN} minutes, keep 1-{MAX_KEEP_LAST}"
-            ),
-        ));
-    }
-    let now = db::now();
-    let values = BackupScheduleValues {
-        enabled: req.enabled,
-        frequency: req.frequency,
-        minute_of_day: req.minute_of_day,
-        weekday: req.weekday,
-        interval_hours: req.interval_hours,
-        utc_offset_min: req.utc_offset_min,
-        keep_last: req.keep_last,
-        next_run_at: req.enabled.then(|| schedule::next_run(&spec, now)),
-    };
-    db::schedules::upsert_backup(&state.db, id, &values, now).await?;
-    let details = if req.enabled {
-        format!(
-            "{} {:02}:{:02} utc{:+} weekday {} every {}h keep {}",
-            req.frequency.as_str(),
-            req.minute_of_day / 60,
-            req.minute_of_day % 60,
-            req.utc_offset_min / 60,
-            req.weekday,
-            req.interval_hours,
-            req.keep_last
-        )
-    } else {
-        "off".to_string()
-    };
-    record(
-        &state,
-        &user,
-        ip,
-        Action::ServerBackupSchedule,
-        (id, &rec.name),
-        details,
-    )
-    .await?;
-    let row = db::schedules::find_backup(&state.db, id)
-        .await?
-        .ok_or_else(|| ApiError::Internal(anyhow::anyhow!("schedule vanished")))?;
-    Ok(Json(row.into()))
 }
 
 // --- Backup directory -------------------------------------------------------------

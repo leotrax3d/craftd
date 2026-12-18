@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE servers SET crash_restart = ?2, crash_max_attempts = ?3, crash_window_min = ?4,\n                  updated_at = ?5\n           WHERE id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "91840f328c7068931cbcf2645f93bc0eff26e61125712c03aec195627610e8b9"
+}

@@ -29,7 +29,6 @@ pub mod archive;
 pub mod job;
 pub mod quiesce;
 pub mod retention;
-pub mod schedule;
 #[cfg(test)]
 mod tests;
 

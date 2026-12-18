@@ -157,7 +157,14 @@
       "server_backup_restore": "Backup wiederhergestellt",
       "server_backup_failed": "Backup oder Wiederherstellung fehlgeschlagen",
       "server_backup_schedule": "Backup-Zeitplan geändert",
-      "backup_settings_update": "Backup-Speicherort geändert"
+      "backup_settings_update": "Backup-Speicherort geändert",
+      "server_schedule_create": "Zeitplan erstellt",
+      "server_schedule_update": "Zeitplan geändert",
+      "server_schedule_delete": "Zeitplan gelöscht",
+      "server_schedule_run": "Zeitplan ausgeführt",
+      "server_crash_policy": "Absturzbehandlung geändert",
+      "server_crash_restart": "Nach Absturz neu gestartet",
+      "server_crashed": "Server abgestürzt"
     }
   },
   "errors": {
@@ -242,7 +249,19 @@
     "invalid_backup_dir": "Gib einen absoluten Pfad ohne „..“ ein.",
     "backup_dir_inside_servers": "Der Speicherort der Backups darf nicht in den Serverdaten liegen.",
     "backup_dir_not_writable": "craftd kann dieses Verzeichnis nicht anlegen oder beschreiben.",
-    "server_restoring": "Der Server wird gerade aus einem Backup wiederhergestellt."
+    "server_restoring": "Der Server wird gerade aus einem Backup wiederhergestellt.",
+    "invalid_timezone": "Diese Zeitzone ist unbekannt. Verwende einen IANA-Namen wie Europe/Berlin.",
+    "invalid_cron": "Der Cron-Ausdruck ist ungültig oder läuft nie.",
+    "schedule_too_frequent": "Die Läufe liegen für diese Art von Zeitplan zu nah beieinander.",
+    "invalid_message": "Ein Ankündigungstext ist zu lang oder enthält Steuerzeichen.",
+    "invalid_command": "Der Befehl ist leer, zu lang oder enthält Steuerzeichen.",
+    "schedule_exists": "Dieser Server hat bereits einen Backup-Zeitplan.",
+    "too_many_schedules": "Dieser Server hat die maximale Anzahl an Zeitplänen.",
+    "schedule_kind_immutable": "Die Art eines Zeitplans kann nicht geändert werden.",
+    "schedule_not_found": "Dieser Zeitplan existiert nicht mehr.",
+    "invalid_crash_policy": "Versuche müssen 1–20 und das Zeitfenster 1–1440 Minuten sein.",
+    "server_missing": "Der Server existiert nicht mehr.",
+    "docker_error": "Docker hat die Anfrage nicht angenommen."
   },
   "account": {
     "currentPassword": "Aktuelles Passwort",
@@ -298,7 +317,8 @@
       "creating": "Wird erstellt…",
       "failed": "Fehlgeschlagen",
       "missing": "Container fehlt",
-      "unknown": "Unbekannt"
+      "unknown": "Unbekannt",
+      "crashed": "Abgestürzt"
     },
     "types": {
       "VANILLA": "Vanilla",
@@ -369,7 +389,9 @@
     "playersPage": "Spieler",
     "settingsPage": "Einstellungen",
     "filesPage": "Dateien",
-    "backupsPage": "Backups"
+    "backupsPage": "Backups",
+    "crashedHint": "Der Server ist abgestürzt. Starte ihn erneut, sobald die Ursache behoben ist.",
+    "schedulesPage": "Zeitpläne"
   },
   "console": {
     "title": "Konsole: {{name}}",
@@ -749,39 +771,7 @@
       "description": "Das Backup von {{name}} vom {{date}} wird endgültig gelöscht."
     },
     "schedule": {
-      "title": "Automatische Backups",
-      "description": "Sichere diesen Server regelmäßig. Schlafende Server werden gesichert, ohne sie aufzuwecken.",
-      "frequency": "Häufigkeit",
-      "mode": {
-        "off": "Aus",
-        "daily": "Jeden Tag",
-        "weekly": "Jede Woche",
-        "interval": "Alle paar Stunden"
-      },
-      "weekday": "Tag",
-      "weekdays": {
-        "0": "Montag",
-        "1": "Dienstag",
-        "2": "Mittwoch",
-        "3": "Donnerstag",
-        "4": "Freitag",
-        "5": "Samstag",
-        "6": "Sonntag"
-      },
-      "time": "Uhrzeit",
-      "everyHours": "Alle … Stunden",
-      "keep": "Die letzten behalten",
-      "keepHint": "Ältere automatische Backups werden nach jedem neuen gelöscht. Manuelle Backups werden nie automatisch gelöscht.",
-      "timezone": "Die Zeiten gelten in deiner Zeitzone ({{offset}}). Bei Zeitumstellung verschiebt sich der Plan um eine Stunde, bis du ihn erneut speicherst.",
-      "next": "Nächstes Backup: {{date}}",
-      "last": "Letztes automatisches Backup: {{date}}",
-      "save": "Zeitplan speichern",
-      "saved": "Zeitplan gespeichert.",
-      "invalid": {
-        "time": "Gib eine Uhrzeit wie 03:00 ein.",
-        "interval": "Gib eine ganze Zahl von Stunden zwischen 1 und {{max}} ein.",
-        "keep": "Gib eine ganze Zahl zwischen 1 und {{keepMax}} ein."
-      }
+      "title": "Automatische Backups"
     },
     "dir": {
       "title": "Speicherort der Backups",
@@ -795,6 +785,141 @@
         "env": "Mit CRAFTD_BACKUP_DIR festgelegt. Ein hier gespeicherter Ort hat Vorrang.",
         "default": "Standardort (CRAFTD_DATA_DIR/backups). Setze CRAFTD_BACKUP_DIR oder speichere hier einen anderen Ort."
       }
+    }
+  },
+  "schedules": {
+    "back": "Zurück zu den Servern",
+    "title": "Zeitpläne",
+    "pageTitle": "Zeitpläne von {{name}}",
+    "description": "Zeitpläne laufen, solange craftd läuft. Läufe, die verpasst wurden, während craftd gestoppt war, werden nicht nachgeholt.",
+    "empty": "Noch keine Zeitpläne.",
+    "paused": "Pausiert",
+    "pause": "Zeitplan pausieren",
+    "resume": "Zeitplan fortsetzen",
+    "edit": "Zeitplan bearbeiten",
+    "next": "Nächster Lauf: {{date}}",
+    "last": "Letzter Lauf: {{date}}",
+    "timezoneIs": "Zeitzone: {{zone}}",
+    "announcing": "Kündigt den Neustart im Chat an (10 Min., 1 Min., 10 s vorher).",
+    "notAnnouncing": "Keine Ankündigung im Chat.",
+    "kinds": {
+      "backup": "Backup",
+      "restart": "Neustart",
+      "command": "Befehl"
+    },
+    "add": {
+      "backup": "Backup-Zeitplan hinzufügen",
+      "restart": "Neustart-Zeitplan hinzufügen",
+      "command": "Befehls-Zeitplan hinzufügen"
+    },
+    "frequency": {
+      "daily": "Jeden Tag",
+      "weekly": "Jede Woche",
+      "interval": "Alle paar Stunden",
+      "cron": "Experte (Cron)"
+    },
+    "weekdays": {
+      "0": "Montag",
+      "1": "Dienstag",
+      "2": "Mittwoch",
+      "3": "Donnerstag",
+      "4": "Freitag",
+      "5": "Samstag",
+      "6": "Sonntag"
+    },
+    "summary": {
+      "daily": "Jeden Tag um {{time}}",
+      "weekly": "Jeden {{day}} um {{time}}",
+      "interval_one": "Jede Stunde",
+      "interval_other": "Alle {{count}} Stunden",
+      "cron": "Cron: {{expr}}"
+    },
+    "minSpacing": {
+      "backup": "10 Minuten",
+      "restart": "30 Minuten",
+      "command": "1 Minute"
+    },
+    "defaults": {
+      "tenMin": "Server startet in 10 Minuten neu",
+      "oneMin": "Server startet in 1 Minute neu",
+      "tenSec": "Server startet in 10 Sekunden neu"
+    },
+    "dialog": {
+      "createTitle": "Neuer Zeitplan: {{kind}}",
+      "editTitle": "Zeitplan bearbeiten: {{kind}}",
+      "description": {
+        "backup": "Sichert diesen Server regelmäßig. Schlafende Server werden gesichert, ohne sie aufzuwecken.",
+        "restart": "Startet diesen Server regelmäßig neu. Schlafende oder gestoppte Server werden nicht neu gestartet.",
+        "command": "Sendet regelmäßig einen Konsolenbefehl an den laufenden Server."
+      },
+      "save": "Speichern",
+      "command": "Befehl",
+      "commandHint": "Ohne führenden Schrägstrich, zum Beispiel: say Hallo! Schlafende oder gestoppte Server werden übersprungen.",
+      "frequency": "Häufigkeit",
+      "weekday": "Tag",
+      "time": "Uhrzeit",
+      "everyHours": "Alle … Stunden",
+      "keep": "Die letzten behalten",
+      "keepHint": "Ältere automatische Backups werden nach jedem neuen gelöscht. Manuelle Backups werden nie automatisch gelöscht.",
+      "cron": "Cron-Ausdruck",
+      "cronHint": "Fünf Felder: Minute Stunde Tag-des-Monats Monat Wochentag, zum Beispiel 0 4 * * 1. Die Läufe müssen mindestens {{kind}} auseinanderliegen.",
+      "timezone": "Zeitzone",
+      "timezoneHint": "IANA-Name wie Europe/Berlin. Die Sommerzeit wird automatisch berücksichtigt.",
+      "announcements": "Ankündigungen",
+      "announce": "Neustart im Chat ankündigen",
+      "announceHint": "Wird 10 Minuten, 1 Minute und 10 Sekunden vor dem Neustart an alle Spieler gesendet. Ein leeres Textfeld verwendet den Standardtext.",
+      "msgTenMin": "10 Minuten vorher",
+      "msgOneMin": "1 Minute vorher",
+      "msgTenSec": "10 Sekunden vorher",
+      "enabled": "Zeitplan ist aktiv"
+    },
+    "invalid": {
+      "time": "Gib eine Uhrzeit wie 04:00 ein.",
+      "interval": "Gib eine ganze Zahl von Stunden zwischen 1 und {{max}} ein.",
+      "keep": "Gib eine ganze Zahl zwischen 1 und {{keepMax}} ein.",
+      "cron": "Ein Cron-Ausdruck hat genau fünf Felder.",
+      "timezone": "Gib eine Zeitzone wie Europe/Berlin ein.",
+      "command": "Gib einen Befehl ein.",
+      "text": "Ankündigungstexte dürfen höchstens {{textMax}} Zeichen lang sein."
+    },
+    "delete": {
+      "title": "Zeitplan löschen?",
+      "description": "Der Zeitplan und sein Verlauf werden entfernt. Das kann nicht rückgängig gemacht werden.",
+      "action": "Zeitplan löschen"
+    },
+    "history": {
+      "title": "Letzte Läufe ({{count}})",
+      "empty": "Noch keine Läufe.",
+      "status": {
+        "success": "Erledigt",
+        "failed": "Fehlgeschlagen",
+        "skipped": "Übersprungen",
+        "missed": "Verpasst"
+      }
+    },
+    "messages": {
+      "backup_started": "Backup gestartet.",
+      "restarted": "Server neu gestartet.",
+      "command_sent": "Befehl gesendet.",
+      "server_sleeping": "Der Server schlief, daher wurde nichts getan.",
+      "server_not_running": "Der Server lief nicht, daher wurde nichts getan.",
+      "server_busy": "Der Server startete oder stoppte gerade, daher wurde nichts getan.",
+      "server_missing": "Der Server existiert nicht mehr.",
+      "docker_error": "Docker hat die Anfrage nicht angenommen.",
+      "internal": "Interner Fehler. Bitte prüfe die craftd-Logs.",
+      "unknown": "Der Lauf ist nicht wie erwartet beendet worden."
+    },
+    "crash": {
+      "title": "Absturzbehandlung",
+      "description": "Startet den Server automatisch neu, wenn er unerwartet stoppt. Server, die du selbst stoppst, bleiben gestoppt.",
+      "enabled": "Nach einem Absturz automatisch neu starten",
+      "attempts": "Neustartversuche",
+      "window": "Innerhalb von (Minuten)",
+      "hint": "Stürzt der Server häufiger ab, gibt craftd auf und zeigt ihn als abgestürzt an, bis du ihn wieder startest.",
+      "crashed": "Dieser Server ist abgestürzt und wird nicht mehr automatisch neu gestartet. Starte ihn manuell.",
+      "save": "Speichern",
+      "saved": "Absturzbehandlung gespeichert.",
+      "invalid": "Versuche: 1–20. Zeitfenster: 1–1440 Minuten."
     }
   }
 }

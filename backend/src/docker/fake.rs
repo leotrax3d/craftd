@@ -13,8 +13,8 @@ use tokio::sync::{broadcast, Notify};
 use uuid::Uuid;
 
 use super::{
-    ContainerInfo, ContainerSpec, ContainerState, ContainerStats, DockerApi, DockerError, Health,
-    LogStream, Managed, LABEL_MANAGED, LABEL_SERVER_ID,
+    ContainerEvent, ContainerInfo, ContainerSpec, ContainerState, ContainerStats, DockerApi,
+    DockerError, EventStream, Health, LogStream, Managed, LABEL_MANAGED, LABEL_SERVER_ID,
 };
 
 #[derive(Default)]
@@ -39,6 +39,7 @@ struct Inner {
     /// Log lines per container, and the senders feeding followers.
     log_lines: HashMap<String, Vec<String>>,
     log_senders: HashMap<String, broadcast::Sender<String>>,
+    events: Option<broadcast::Sender<ContainerEvent>>,
 }
 
 impl FakeDocker {
@@ -66,6 +67,7 @@ impl FakeDocker {
                 state: ContainerState::Created,
                 health: Health::None,
                 ip: None,
+                auto_restart: false,
             },
         );
         id
@@ -77,6 +79,25 @@ impl FakeDocker {
             info.state = state;
             info.health = health;
         }
+    }
+
+    /// Gives the container a Docker restart policy (like an old craftd did).
+    pub fn set_auto_restart(&self, id: &str) {
+        if let Some(info) = self.lock().containers.get_mut(id) {
+            info.auto_restart = true;
+        }
+    }
+
+    /// Delivers `event` to everyone listening to [`DockerApi::events`].
+    pub fn emit(&self, event: ContainerEvent) {
+        if let Some(tx) = &self.lock().events {
+            let _ = tx.send(event);
+        }
+    }
+
+    /// Ends all event streams, like a Docker daemon restart does.
+    pub fn close_events(&self) {
+        self.lock().events = None;
     }
 
     pub fn set_stats(&self, id: &str, stats: ContainerStats) {
@@ -224,6 +245,33 @@ impl DockerApi for FakeDocker {
             }
         });
         stream::iter(history).chain(live).boxed()
+    }
+
+    async fn disable_auto_restart(&self, c: &Managed) -> Result<(), DockerError> {
+        let mut inner = self.lock();
+        inner.calls.push(format!("disable_auto_restart {}", c.id()));
+        if let Some(info) = inner.containers.get_mut(c.id()) {
+            info.auto_restart = false;
+        }
+        Ok(())
+    }
+
+    fn events(&self) -> EventStream {
+        let rx = self
+            .lock()
+            .events
+            .get_or_insert_with(|| broadcast::channel(64).0)
+            .subscribe();
+        stream::unfold(rx, |mut rx| async move {
+            loop {
+                match rx.recv().await {
+                    Ok(event) => return Some((Ok(event), rx)),
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Closed) => return None,
+                }
+            }
+        })
+        .boxed()
     }
 
     async fn remove(&self, c: &Managed) -> Result<(), DockerError> {

@@ -9,6 +9,7 @@ mod files;
 mod minecraft;
 mod players;
 mod properties;
+mod schedules;
 mod server_permissions;
 mod servers;
 mod setup;
@@ -163,10 +164,6 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
             get(backups::list_server).post(backups::create),
         )
         .route(
-            "/api/v1/servers/{id}/backups/schedule",
-            get(backups::get_schedule).put(backups::put_schedule),
-        )
-        .route(
             "/api/v1/servers/{id}/backups/{backup_id}",
             delete(backups::remove),
         )
@@ -177,6 +174,19 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route(
             "/api/v1/servers/{id}/backups/{backup_id}/restore",
             post(backups::restore),
+        )
+        // Schedules: the permission depends on the kind (Backups or Settings).
+        .route(
+            "/api/v1/servers/{id}/schedules",
+            get(schedules::list).post(schedules::create),
+        )
+        .route(
+            "/api/v1/servers/{id}/schedules/{schedule_id}",
+            put(schedules::update).delete(schedules::remove),
+        )
+        .route(
+            "/api/v1/servers/{id}/crash-policy",
+            put(schedules::put_crash_policy),
         )
         .route("/api/v1/servers/{id}/start", post(servers::start))
         .route("/api/v1/servers/{id}/stop", post(servers::stop))

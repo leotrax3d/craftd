@@ -13,6 +13,7 @@ use crate::{
     live::{CpuTracker, Provisioning},
     minecraft::versions::{ManifestSource, VersionCache, CACHE_TTL},
     players::mojang::{ProfileCache, ProfileSource},
+    scheduler::{crash::CrashState, Wake},
 };
 
 pub type SharedState = Arc<AppState>;
@@ -44,6 +45,10 @@ pub struct AppState {
     pub trusted_proxies: TrustedProxies,
     /// Running backup and restore jobs.
     pub backups: BackupManager,
+    /// Wakes the scheduler when a schedule changes.
+    pub scheduler: Wake,
+    /// Stops craftd requested and restart attempts, for crash handling.
+    pub crash: CrashState,
 }
 
 impl AppState {
@@ -76,6 +81,8 @@ impl AppState {
             max_upload_bytes,
             trusted_proxies,
             backups: BackupManager::default(),
+            scheduler: Wake::default(),
+            crash: CrashState::default(),
         }))
     }
 }

@@ -54,7 +54,16 @@ pub enum Action {
     ServerBackupDownload,
     ServerBackupRestore,
     ServerBackupFailed,
-    ServerBackupSchedule,
+    ServerScheduleCreate,
+    ServerScheduleUpdate,
+    ServerScheduleDelete,
+    /// A schedule ran (written by the scheduler, without an actor).
+    ServerScheduleRun,
+    ServerCrashPolicy,
+    /// craftd restarted a crashed server (no actor).
+    ServerCrashRestart,
+    /// craftd gave up restarting a crashed server (no actor).
+    ServerCrashed,
     BackupSettingsUpdate,
 }
 
@@ -98,7 +107,13 @@ impl Action {
             Self::ServerBackupDownload => "server.backup_download",
             Self::ServerBackupRestore => "server.backup_restore",
             Self::ServerBackupFailed => "server.backup_failed",
-            Self::ServerBackupSchedule => "server.backup_schedule",
+            Self::ServerScheduleCreate => "server.schedule_create",
+            Self::ServerScheduleUpdate => "server.schedule_update",
+            Self::ServerScheduleDelete => "server.schedule_delete",
+            Self::ServerScheduleRun => "server.schedule_run",
+            Self::ServerCrashPolicy => "server.crash_policy",
+            Self::ServerCrashRestart => "server.crash_restart",
+            Self::ServerCrashed => "server.crashed",
             Self::BackupSettingsUpdate => "backup.settings_update",
         }
     }

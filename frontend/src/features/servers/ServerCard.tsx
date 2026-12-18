@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   Archive,
+  CalendarClock,
   Cpu,
   FolderOpen,
   Loader2,
@@ -59,13 +60,16 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
   const run = (a: ServerAction, onSuccess?: () => void) =>
     action.mutate({ id: server.id, action: a }, { onSuccess })
 
-  const showControls = canControl && (status === 'stopped' || isRunning)
+  const canStart = status === 'stopped' || status === 'crashed'
+  const showControls = canControl && (canStart || isRunning)
   // Logs of a stopped server stay readable; there is nothing without a container.
   const showConsole = !['creating', 'failed', 'missing', 'unknown'].includes(status)
   const showPlayers = server.permissions.includes('players') && showConsole
   const showSettings = server.permissions.includes('settings') && showConsole
   const showFiles = server.permissions.includes('files') && showConsole
   const showBackups = server.permissions.includes('backups') && showConsole
+  const showSchedules =
+    (server.permissions.includes('settings') || server.permissions.includes('backups')) && showConsole
   const showKill = canControl && isRunning
   const showMenu = showKill || server.can_delete || isAdmin
 
@@ -150,6 +154,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
             />
           </div>
         )}
+        {status === 'crashed' && <p className="text-sm text-muted-foreground">{t('servers.crashedHint')}</p>}
         {status === 'failed' && (
           <p className="text-sm text-muted-foreground">{t('servers.failedHint')}</p>
         )}
@@ -163,10 +168,10 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
         )}
       </CardContent>
 
-      {(showControls || showConsole || showPlayers || showFiles || showBackups || showSettings) && (
+      {(showControls || showConsole || showPlayers || showFiles || showBackups || showSchedules || showSettings) && (
         <CardFooter className="flex-wrap gap-2">
           {showControls &&
-            (status === 'stopped' ? (
+            (canStart ? (
               <ActionButton
                 label={t('servers.start')}
                 icon={Play}
@@ -214,6 +219,12 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
             <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/backups`} />}>
               <Archive />
               {t('servers.backupsPage')}
+            </Button>
+          )}
+          {showSchedules && (
+            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/schedules`} />}>
+              <CalendarClock />
+              {t('servers.schedulesPage')}
             </Button>
           )}
           {showSettings && (

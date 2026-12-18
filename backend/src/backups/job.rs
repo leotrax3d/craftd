@@ -56,9 +56,13 @@ pub async fn decide_mode(
     match (status, managed) {
         (ServerStatus::Running, Some(m)) => Ok(Mode::Awake(m)),
         (ServerStatus::Sleeping, _) => Ok(Mode::Sleeping),
-        (ServerStatus::Stopped | ServerStatus::Missing | ServerStatus::Failed, _) => {
-            Ok(Mode::Stopped)
-        }
+        (
+            ServerStatus::Stopped
+            | ServerStatus::Crashed
+            | ServerStatus::Missing
+            | ServerStatus::Failed,
+            _,
+        ) => Ok(Mode::Stopped),
         // Starting, stopping, frozen or unknown: the files may be mid-write.
         _ => Err(BackupError::ServerNotReady),
     }
@@ -516,7 +520,10 @@ async fn restore_inner(
     let (status, _) = live::resolve_status(state, id, &rec).await;
     if !matches!(
         status,
-        ServerStatus::Stopped | ServerStatus::Missing | ServerStatus::Failed
+        ServerStatus::Stopped
+            | ServerStatus::Crashed
+            | ServerStatus::Missing
+            | ServerStatus::Failed
     ) {
         remove_dir(&fresh).await;
         return Err(BackupError::ServerNotReady);
@@ -560,7 +567,10 @@ async fn stop_if_running(
 ) -> Result<(), BackupError> {
     let (status, managed) = live::resolve_status(state, id, rec).await;
     match status {
-        ServerStatus::Stopped | ServerStatus::Missing | ServerStatus::Failed => return Ok(()),
+        ServerStatus::Stopped
+        | ServerStatus::Crashed
+        | ServerStatus::Missing
+        | ServerStatus::Failed => return Ok(()),
         ServerStatus::Creating | ServerStatus::Unknown | ServerStatus::Stopping => {
             return Err(BackupError::ServerNotReady)
         }
@@ -568,9 +578,10 @@ async fn stop_if_running(
     }
     // Label-checked handle: only craftd's own container is touched.
     let managed = managed.ok_or(BackupError::ServerNotReady)?;
+    state.crash.expect_stop(id, db::now());
     state.docker.stop(&managed).await?;
     let (status, _) = live::resolve_status(state, id, rec).await;
-    if status == ServerStatus::Stopped {
+    if matches!(status, ServerStatus::Stopped | ServerStatus::Crashed) {
         Ok(())
     } else {
         Err(BackupError::ServerNotReady)

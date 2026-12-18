@@ -20,6 +20,7 @@ mod live;
 mod permissions;
 mod players;
 mod properties;
+mod schedules;
 mod servers;
 mod totp;
 

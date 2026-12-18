@@ -2,7 +2,6 @@
 import type { BackupItem } from "./BackupItem";
 import type { FinishedJob } from "./FinishedJob";
 import type { JobView } from "./JobView";
-import type { ScheduleView } from "./ScheduleView";
 
 export type ServerBackups = { 
 /**
@@ -12,4 +11,4 @@ backups: Array<BackupItem>, job: JobView | null,
 /**
  * How the last job ended (shown after a restore).
  */
-last_job: FinishedJob | null, schedule: ScheduleView, };
+last_job: FinishedJob | null, };

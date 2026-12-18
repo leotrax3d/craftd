@@ -73,6 +73,9 @@ pub enum ServerStatus {
     /// online. See [`SLEEP_MARKER`].
     Sleeping,
     Stopped,
+    /// Stopped after a crash that craftd could not recover from (it restarted
+    /// the server too often). Stays until the server is started again.
+    Crashed,
     Stopping,
     Restarting,
     /// Paused with `docker pause` (not the itzg autopause).
@@ -120,6 +123,9 @@ pub struct ContainerInfo {
     pub health: Health,
     /// Address of the container on the Docker network craftd reaches it on.
     pub ip: Option<IpAddr>,
+    /// Whether Docker itself restarts the container when it exits. craftd
+    /// does that (crash handling), so it switches Docker's policy off.
+    pub auto_restart: bool,
 }
 
 impl ContainerInfo {
@@ -179,6 +185,10 @@ impl Managed {
 
     pub fn ip(&self) -> Option<IpAddr> {
         self.info.ip
+    }
+
+    pub fn auto_restart(&self) -> bool {
+        self.info.auto_restart
     }
 
     pub fn is_running(&self) -> bool {
@@ -253,6 +263,58 @@ pub trait DockerApi: Send + Sync {
     /// Removes the container (forcefully if it is still running). Bind
     /// mounted server data is not touched.
     async fn remove(&self, c: &Managed) -> Result<(), DockerError>;
+    /// Turns off Docker's own restart policy (containers created before
+    /// craftd handled crashes itself have one).
+    async fn disable_auto_restart(&self, c: &Managed) -> Result<(), DockerError>;
+    /// Lifecycle events of craftd-managed containers (they start and exit),
+    /// starting now. The stream ends when the connection to Docker is lost.
+    fn events(&self) -> EventStream;
+}
+
+/// What happened to a container.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventKind {
+    /// The container's main process exited.
+    Die { exit_code: Option<i64> },
+    /// The container started.
+    Start,
+}
+
+/// A lifecycle event of a labelled container. Only a hint: handlers inspect
+/// the container through [`guard`] before they act on it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContainerEvent {
+    pub container_id: String,
+    /// From the `craftd.server_id` label of the event.
+    pub server_id: Uuid,
+    pub kind: EventKind,
+}
+
+pub type EventStream = BoxStream<'static, Result<ContainerEvent, DockerError>>;
+
+/// Turns a Docker container event into a [`ContainerEvent`]; `None` for
+/// other actions and for containers without the craftd labels.
+pub fn parse_event(
+    action: &str,
+    container_id: &str,
+    attributes: &HashMap<String, String>,
+) -> Option<ContainerEvent> {
+    let kind = match action {
+        "die" => EventKind::Die {
+            exit_code: attributes.get("exitCode").and_then(|c| c.parse().ok()),
+        },
+        "start" => EventKind::Start,
+        _ => return None,
+    };
+    if attributes.get(LABEL_MANAGED).map(String::as_str) != Some("true") {
+        return None;
+    }
+    let server_id = attributes.get(LABEL_SERVER_ID)?.parse().ok()?;
+    Some(ContainerEvent {
+        container_id: container_id.to_string(),
+        server_id,
+        kind,
+    })
 }
 
 /// Everything needed to create a server container. No `Debug`: the
@@ -404,6 +466,7 @@ mod tests {
             state,
             health,
             ip: None,
+            auto_restart: false,
         };
         assert_eq!(
             info(ContainerState::Running, Health::Healthy).status(),
@@ -421,6 +484,46 @@ mod tests {
             info(ContainerState::Created, Health::None).status(),
             ServerStatus::Stopped
         );
+    }
+
+    #[test]
+    fn parses_container_events() {
+        let id = Uuid::from_u128(5);
+        let attrs = |code: Option<&str>| {
+            let mut a = FakeDocker::managed_labels(id);
+            if let Some(code) = code {
+                a.insert("exitCode".into(), code.into());
+            }
+            a
+        };
+        let event = |kind| ContainerEvent {
+            container_id: "abc".into(),
+            server_id: id,
+            kind,
+        };
+        assert_eq!(
+            parse_event("die", "abc", &attrs(Some("137"))),
+            Some(event(EventKind::Die {
+                exit_code: Some(137)
+            }))
+        );
+        assert_eq!(
+            parse_event("die", "abc", &attrs(None)),
+            Some(event(EventKind::Die { exit_code: None }))
+        );
+        assert_eq!(
+            parse_event("start", "abc", &attrs(None)),
+            Some(event(EventKind::Start))
+        );
+        // Other actions, foreign containers, bad labels.
+        assert_eq!(parse_event("kill", "abc", &attrs(None)), None);
+        assert_eq!(parse_event("die", "abc", &HashMap::new()), None);
+        let mut bad = attrs(None);
+        bad.insert(LABEL_SERVER_ID.into(), "not-a-uuid".into());
+        assert_eq!(parse_event("start", "abc", &bad), None);
+        let mut unmanaged = attrs(None);
+        unmanaged.insert(LABEL_MANAGED.into(), "false".into());
+        assert_eq!(parse_event("start", "abc", &unmanaged), None);
     }
 
     #[test]

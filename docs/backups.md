@@ -13,9 +13,9 @@ A backup is a `.tar.zst` archive of the server's whole folder. Archives live in 
 
 ## Schedule and retention
 
-Per server: off, daily at HH:MM, weekly on a day and time, or every N hours. Schedules are stored in the database and survive restarts. Times use the UTC offset of the browser that saved them (a fixed offset, so they do not follow daylight saving time changes; re-save after a change). A schedule that cannot start (server busy or not ready) is retried after 5 minutes.
+Backup schedules are one kind of schedule, managed on the server's **Backups** page (and on its **Schedules** page): daily at HH:MM, weekly on a day and time, every N hours, or a cron expression. Each schedule has an IANA time zone, so it follows daylight saving time. A server has one backup schedule. See [scheduling.md](scheduling.md) for time zones, missed runs and the run history. A schedule that cannot start (server busy or not ready) is retried after 5 minutes.
 
-**Keep last N** deletes the oldest scheduled backups beyond N after each scheduled backup. Manual backups are never deleted automatically. Failed backups do not count towards N. The `backups` permission also covers schedules.
+**Keep last N** deletes the oldest scheduled backups beyond N after each scheduled backup. Manual backups are never deleted automatically. Failed backups do not count towards N. The `backups` permission also covers backup schedules.
 
 ## Restore
 

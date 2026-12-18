@@ -55,8 +55,10 @@ Container defaults:
   browser.
 - Port: the chosen host port (1024–65535, unique per craftd instance) is
   mapped to 25565/tcp.
-- Logs are capped at 3 × 10 MB, the restart policy is `unless-stopped`, and
-  stopping waits up to 60 s for the world to be saved.
+- Logs are capped at 3 × 10 MB and stopping waits up to 60 s for the world to be
+  saved. The Docker restart policy is `no`: craftd itself restarts crashed
+  servers (see [docs/scheduling.md](docs/scheduling.md)), so servers do not
+  start automatically when the host reboots.
 - Deleting a server requires an explicit confirmation and can keep the
   server's files on disk.
 - Creating a server returns immediately with status `creating`; the image
@@ -177,7 +179,7 @@ server):
   a user signs them out immediately.
 - The audit log records sign-ins (including failed ones), sign-outs, 2FA
   changes, backup code use, user management and server actions (create,
-  start, stop, restart, kill, delete, console commands, permission changes) with user, time and client IP (never
+  start, stop, restart, kill, delete, console commands, permission changes, schedule changes and runs, crashes) with user, time and client IP (never
   passwords). Entries
   are kept for 365 days.
 

@@ -98,7 +98,7 @@ pub fn choose_method(status: ServerStatus) -> Option<Method> {
     use ServerStatus::*;
     match status {
         Running => Some(Method::Rcon),
-        Sleeping | Stopped | Failed | Missing | Creating | Unknown => Some(Method::Files),
+        Sleeping | Stopped | Crashed | Failed | Missing | Creating | Unknown => Some(Method::Files),
         Starting | Stopping | Restarting | Paused => None,
     }
 }
@@ -194,7 +194,11 @@ mod tests {
     #[test]
     fn method_depends_on_status() {
         assert_eq!(choose_method(ServerStatus::Running), Some(Method::Rcon));
-        for s in [ServerStatus::Stopped, ServerStatus::Sleeping] {
+        for s in [
+            ServerStatus::Stopped,
+            ServerStatus::Crashed,
+            ServerStatus::Sleeping,
+        ] {
             assert_eq!(choose_method(s), Some(Method::Files));
         }
         for s in [

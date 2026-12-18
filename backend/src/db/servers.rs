@@ -45,6 +45,15 @@ pub struct ServerRecord {
     pub autopause: bool,
     pub container_id: Option<String>,
     pub created_at: i64,
+    /// Restart the server when it crashes.
+    pub crash_restart: bool,
+    /// Restarts allowed within `crash_window_min` minutes before craftd
+    /// gives up and marks the server as crashed.
+    pub crash_max_attempts: i64,
+    pub crash_window_min: i64,
+    /// Set when craftd gave up restarting a crashed server (unix seconds);
+    /// cleared when the server is started again.
+    pub crashed_at: Option<i64>,
 }
 
 /// A server row plus the permissions granted to one user.
@@ -221,12 +230,62 @@ pub async fn find(db: &SqlitePool, id: Uuid) -> sqlx::Result<Option<ServerRecord
     sqlx::query_as!(
         ServerRecord,
         r#"SELECT id, name, owner_user_id, server_type AS "server_type: ServerType", version,
-                  port, memory_mb, autopause AS "autopause: bool", container_id, created_at
+                  port, memory_mb, autopause AS "autopause: bool", container_id, created_at,
+                  crash_restart AS "crash_restart: bool", crash_max_attempts, crash_window_min,
+                  crashed_at
            FROM servers WHERE id = ?1"#,
         id,
     )
     .fetch_optional(db)
     .await
+}
+
+/// Every server that has a container, for the crash watcher.
+pub async fn list_with_container(db: &SqlitePool) -> sqlx::Result<Vec<ServerRecord>> {
+    sqlx::query_as!(
+        ServerRecord,
+        r#"SELECT id, name, owner_user_id, server_type AS "server_type: ServerType", version,
+                  port, memory_mb, autopause AS "autopause: bool", container_id, created_at,
+                  crash_restart AS "crash_restart: bool", crash_max_attempts, crash_window_min,
+                  crashed_at
+           FROM servers WHERE container_id IS NOT NULL"#,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Changes how crashes are handled.
+pub async fn set_crash_policy(
+    db: &SqlitePool,
+    id: Uuid,
+    restart: bool,
+    max_attempts: i64,
+    window_min: i64,
+    now: i64,
+) -> sqlx::Result<bool> {
+    let id = id.to_string();
+    let res = sqlx::query!(
+        r#"UPDATE servers SET crash_restart = ?2, crash_max_attempts = ?3, crash_window_min = ?4,
+                  updated_at = ?5
+           WHERE id = ?1"#,
+        id,
+        restart,
+        max_attempts,
+        window_min,
+        now,
+    )
+    .execute(db)
+    .await?;
+    Ok(res.rows_affected() > 0)
+}
+
+/// Marks the server as crashed (`Some`) or clears the mark (`None`).
+pub async fn set_crashed(db: &SqlitePool, id: Uuid, at: Option<i64>) -> sqlx::Result<()> {
+    let id = id.to_string();
+    sqlx::query!("UPDATE servers SET crashed_at = ?2 WHERE id = ?1", id, at)
+        .execute(db)
+        .await?;
+    Ok(())
 }
 
 /// The server's RCON password. Secret: only for the RCON client, never log
@@ -249,7 +308,9 @@ pub async fn list_candidates(
     let rows = sqlx::query!(
         r#"SELECT s.id, s.name, s.owner_user_id, s.server_type AS "server_type: ServerType",
                   s.version, s.port, s.memory_mb, s.autopause AS "autopause: bool",
-                  s.container_id, s.created_at, p.permissions AS granted
+                  s.container_id, s.created_at, s.crash_restart AS "crash_restart: bool",
+                  s.crash_max_attempts, s.crash_window_min, s.crashed_at,
+                  p.permissions AS granted
            FROM servers s
            LEFT JOIN server_permissions p ON p.server_id = s.id AND p.user_id = ?1
            WHERE ?2 OR s.owner_user_id = ?1 OR p.permissions IS NOT NULL
@@ -273,6 +334,10 @@ pub async fn list_candidates(
                 autopause: r.autopause,
                 container_id: r.container_id,
                 created_at: r.created_at,
+                crash_restart: r.crash_restart,
+                crash_max_attempts: r.crash_max_attempts,
+                crash_window_min: r.crash_window_min,
+                crashed_at: r.crashed_at,
             },
             granted: r.granted,
         })

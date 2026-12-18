@@ -3,8 +3,6 @@ import { apiFetch } from '@/api/client'
 import type { BackupItem } from '@/api/types/BackupItem'
 import type { BackupList } from '@/api/types/BackupList'
 import type { BackupSettings } from '@/api/types/BackupSettings'
-import type { ScheduleRequest } from '@/api/types/ScheduleRequest'
-import type { ScheduleView } from '@/api/types/ScheduleView'
 import type { ServerBackups } from '@/api/types/ServerBackups'
 import { pollInterval } from './progress'
 
@@ -80,18 +78,6 @@ export function useRestoreBackup() {
         body: { confirm: true, start_after: startAfter },
       }),
     onSettled: refresh,
-  })
-}
-
-export function useSaveSchedule(serverId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (request: ScheduleRequest) =>
-      apiFetch<ScheduleView>(`${base(serverId)}/schedule`, { method: 'PUT', body: request }),
-    onSuccess: (schedule) =>
-      queryClient.setQueryData<ServerBackups>(serverKey(serverId), (old) =>
-        old ? { ...old, schedule } : old,
-      ),
   })
 }
 

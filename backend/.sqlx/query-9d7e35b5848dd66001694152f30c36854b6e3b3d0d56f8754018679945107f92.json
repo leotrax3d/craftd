@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT r.schedule_id, r.started_at, r.finished_at, r.status AS \"status: RunStatus\",\n                  r.message\n           FROM schedule_runs r JOIN schedules s ON s.id = r.schedule_id\n           WHERE s.server_id = ?1\n           ORDER BY r.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "schedule_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "schedule_runs",
+            "name": "schedule_id"
+          }
+        }
+      },
+      {
+        "name": "started_at",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "schedule_runs",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "name": "finished_at",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "schedule_runs",
+            "name": "finished_at"
+          }
+        }
+      },
+      {
+        "name": "status: RunStatus",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "schedule_runs",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "name": "message",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "schedule_runs",
+            "name": "message"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "9d7e35b5848dd66001694152f30c36854b6e3b3d0d56f8754018679945107f92"
+}

@@ -29,6 +29,7 @@ const ConsolePage = lazy(() => import('@/features/console/ConsolePage'))
 const FilesPage = lazy(() => import('@/features/files/FilesPage'))
 /** The per-server backup page is loaded on first use. */
 const ServerBackupsPage = lazy(() => import('@/features/backups/ServerBackupsPage'))
+const SchedulesPage = lazy(() => import('@/features/schedules/SchedulesPage'))
 
 /** An expired session on any request sends the user back to the login page. */
 function onApiError(error: Error) {
@@ -80,6 +81,14 @@ function App() {
                 element={
                   <Suspense fallback={<PageLoading />}>
                     <ServerBackupsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="servers/:id/schedules"
+                element={
+                  <Suspense fallback={<PageLoading />}>
+                    <SchedulesPage />
                   </Suspense>
                 }
               />

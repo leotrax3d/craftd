@@ -157,7 +157,14 @@
       "server_backup_restore": "Restored a backup",
       "server_backup_failed": "Backup or restore failed",
       "server_backup_schedule": "Changed backup schedule",
-      "backup_settings_update": "Changed backup location"
+      "backup_settings_update": "Changed backup location",
+      "server_schedule_create": "Created a schedule",
+      "server_schedule_update": "Changed a schedule",
+      "server_schedule_delete": "Deleted a schedule",
+      "server_schedule_run": "Schedule ran",
+      "server_crash_policy": "Changed crash handling",
+      "server_crash_restart": "Restarted after a crash",
+      "server_crashed": "Server crashed"
     }
   },
   "errors": {
@@ -242,7 +249,19 @@
     "invalid_backup_dir": "Enter an absolute path without \"..\".",
     "backup_dir_inside_servers": "The backup location must not be inside the servers' data.",
     "backup_dir_not_writable": "craftd cannot create or write to this directory.",
-    "server_restoring": "The server is being restored from a backup."
+    "server_restoring": "The server is being restored from a backup.",
+    "invalid_timezone": "This time zone is unknown. Use an IANA name such as Europe/Berlin.",
+    "invalid_cron": "The cron expression is invalid or never runs.",
+    "schedule_too_frequent": "The runs are too close together for this kind of schedule.",
+    "invalid_message": "An announcement text is too long or contains control characters.",
+    "invalid_command": "The command is empty, too long or contains control characters.",
+    "schedule_exists": "This server already has a backup schedule.",
+    "too_many_schedules": "This server has the maximum number of schedules.",
+    "schedule_kind_immutable": "The kind of a schedule cannot be changed.",
+    "schedule_not_found": "This schedule no longer exists.",
+    "invalid_crash_policy": "Attempts must be 1–20 and the time window 1–1440 minutes.",
+    "server_missing": "The server no longer exists.",
+    "docker_error": "Docker did not accept the request."
   },
   "account": {
     "currentPassword": "Current password",
@@ -298,7 +317,8 @@
       "creating": "Creating…",
       "failed": "Failed",
       "missing": "Container missing",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "crashed": "Crashed"
     },
     "types": {
       "VANILLA": "Vanilla",
@@ -369,7 +389,9 @@
     "playersPage": "Players",
     "settingsPage": "Settings",
     "filesPage": "Files",
-    "backupsPage": "Backups"
+    "backupsPage": "Backups",
+    "crashedHint": "The server crashed. Start it again once the cause is fixed.",
+    "schedulesPage": "Schedules"
   },
   "console": {
     "title": "Console: {{name}}",
@@ -749,39 +771,7 @@
       "description": "The backup of {{name}} from {{date}} is deleted permanently."
     },
     "schedule": {
-      "title": "Automatic backups",
-      "description": "Back up this server regularly. Sleeping servers are backed up without waking them.",
-      "frequency": "Frequency",
-      "mode": {
-        "off": "Off",
-        "daily": "Every day",
-        "weekly": "Every week",
-        "interval": "Every few hours"
-      },
-      "weekday": "Day",
-      "weekdays": {
-        "0": "Monday",
-        "1": "Tuesday",
-        "2": "Wednesday",
-        "3": "Thursday",
-        "4": "Friday",
-        "5": "Saturday",
-        "6": "Sunday"
-      },
-      "time": "Time",
-      "everyHours": "Every … hours",
-      "keep": "Keep the last",
-      "keepHint": "Older automatic backups are deleted after each new one. Manual backups are never deleted automatically.",
-      "timezone": "Times are in your time zone ({{offset}}). When the clocks change, the schedule shifts by an hour until you save it again.",
-      "next": "Next backup: {{date}}",
-      "last": "Last automatic backup: {{date}}",
-      "save": "Save schedule",
-      "saved": "Schedule saved.",
-      "invalid": {
-        "time": "Enter a time like 03:00.",
-        "interval": "Enter a whole number of hours from 1 to {{max}}.",
-        "keep": "Enter a whole number from 1 to {{keepMax}}."
-      }
+      "title": "Automatic backups"
     },
     "dir": {
       "title": "Backup location",
@@ -795,6 +785,141 @@
         "env": "Set with CRAFTD_BACKUP_DIR. A location saved here takes precedence.",
         "default": "Default location (CRAFTD_DATA_DIR/backups). Set CRAFTD_BACKUP_DIR or save another location here."
       }
+    }
+  },
+  "schedules": {
+    "back": "Back to servers",
+    "title": "Schedules",
+    "pageTitle": "Schedules of {{name}}",
+    "description": "Schedules run while craftd is running. Runs missed while craftd was stopped are not made up.",
+    "empty": "No schedules yet.",
+    "paused": "Paused",
+    "pause": "Pause schedule",
+    "resume": "Resume schedule",
+    "edit": "Edit schedule",
+    "next": "Next run: {{date}}",
+    "last": "Last run: {{date}}",
+    "timezoneIs": "Time zone: {{zone}}",
+    "announcing": "Announces the restart in chat (10 min, 1 min, 10 s before).",
+    "notAnnouncing": "No announcement in chat.",
+    "kinds": {
+      "backup": "Backup",
+      "restart": "Restart",
+      "command": "Command"
+    },
+    "add": {
+      "backup": "Add backup schedule",
+      "restart": "Add restart schedule",
+      "command": "Add command schedule"
+    },
+    "frequency": {
+      "daily": "Every day",
+      "weekly": "Every week",
+      "interval": "Every few hours",
+      "cron": "Expert (cron)"
+    },
+    "weekdays": {
+      "0": "Monday",
+      "1": "Tuesday",
+      "2": "Wednesday",
+      "3": "Thursday",
+      "4": "Friday",
+      "5": "Saturday",
+      "6": "Sunday"
+    },
+    "summary": {
+      "daily": "Every day at {{time}}",
+      "weekly": "Every {{day}} at {{time}}",
+      "interval_one": "Every hour",
+      "interval_other": "Every {{count}} hours",
+      "cron": "Cron: {{expr}}"
+    },
+    "minSpacing": {
+      "backup": "10 minutes",
+      "restart": "30 minutes",
+      "command": "1 minute"
+    },
+    "defaults": {
+      "tenMin": "Server restarts in 10 minutes",
+      "oneMin": "Server restarts in 1 minute",
+      "tenSec": "Server restarts in 10 seconds"
+    },
+    "dialog": {
+      "createTitle": "New schedule: {{kind}}",
+      "editTitle": "Edit schedule: {{kind}}",
+      "description": {
+        "backup": "Back up this server regularly. Sleeping servers are backed up without waking them.",
+        "restart": "Restart this server regularly. Sleeping or stopped servers are not restarted.",
+        "command": "Send a console command to the running server regularly."
+      },
+      "save": "Save",
+      "command": "Command",
+      "commandHint": "Without the leading slash, for example: say Hello! Sleeping or stopped servers are skipped.",
+      "frequency": "Frequency",
+      "weekday": "Day",
+      "time": "Time",
+      "everyHours": "Every … hours",
+      "keep": "Keep the last",
+      "keepHint": "Older automatic backups are deleted after each new one. Manual backups are never deleted automatically.",
+      "cron": "Cron expression",
+      "cronHint": "Five fields: minute hour day-of-month month day-of-week, for example 0 4 * * 1. Runs must be at least {{kind}} apart.",
+      "timezone": "Time zone",
+      "timezoneHint": "IANA name such as Europe/Berlin. Daylight saving time is handled for you.",
+      "announcements": "Announcements",
+      "announce": "Announce the restart in chat",
+      "announceHint": "Sent to all players 10 minutes, 1 minute and 10 seconds before the restart. Leave a text empty to use the default.",
+      "msgTenMin": "10 minutes before",
+      "msgOneMin": "1 minute before",
+      "msgTenSec": "10 seconds before",
+      "enabled": "Schedule is active"
+    },
+    "invalid": {
+      "time": "Enter a time like 04:00.",
+      "interval": "Enter a whole number of hours from 1 to {{max}}.",
+      "keep": "Enter a whole number from 1 to {{keepMax}}.",
+      "cron": "A cron expression has exactly five fields.",
+      "timezone": "Enter a time zone such as Europe/Berlin.",
+      "command": "Enter a command.",
+      "text": "Announcement texts can have at most {{textMax}} characters."
+    },
+    "delete": {
+      "title": "Delete schedule?",
+      "description": "The schedule and its run history are removed. This cannot be undone.",
+      "action": "Delete schedule"
+    },
+    "history": {
+      "title": "Recent runs ({{count}})",
+      "empty": "No runs yet.",
+      "status": {
+        "success": "Done",
+        "failed": "Failed",
+        "skipped": "Skipped",
+        "missed": "Missed"
+      }
+    },
+    "messages": {
+      "backup_started": "Backup started.",
+      "restarted": "Server restarted.",
+      "command_sent": "Command sent.",
+      "server_sleeping": "The server was sleeping, so nothing was done.",
+      "server_not_running": "The server was not running, so nothing was done.",
+      "server_busy": "The server was starting or stopping, so nothing was done.",
+      "server_missing": "The server no longer exists.",
+      "docker_error": "Docker did not accept the request.",
+      "internal": "Internal error. Please check the craftd logs.",
+      "unknown": "The run did not finish as expected."
+    },
+    "crash": {
+      "title": "Crash handling",
+      "description": "Restart the server automatically when it stops unexpectedly. Servers you stop yourself stay stopped.",
+      "enabled": "Restart automatically after a crash",
+      "attempts": "Restart attempts",
+      "window": "Within (minutes)",
+      "hint": "If the server crashes more often than this, craftd gives up and shows it as crashed until you start it again.",
+      "crashed": "This server crashed and is not restarted automatically any more. Start it manually.",
+      "save": "Save",
+      "saved": "Crash handling saved.",
+      "invalid": "Attempts: 1–20. Time window: 1–1440 minutes."
     }
   }
 }

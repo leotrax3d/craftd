@@ -1,5 +1,6 @@
 //! Integration tests for backups: the full flow against a fake Docker
-//! daemon, permissions, schedules, the scheduler and the backup directory.
+//! daemon, permissions and the backup directory. Schedules are tested in
+//! `schedules.rs`.
 
 use std::path::PathBuf;
 
@@ -444,10 +445,6 @@ async fn backups_need_the_backups_permission() {
     let nogrant = login_cookie(&s.env.app, "nogrant").await;
     let allowed = login_cookie(&s.env.app, "backups").await;
 
-    let schedule = json!({
-        "enabled": true, "frequency": "daily", "minute_of_day": 180, "weekday": 0,
-        "interval_hours": 24, "utc_offset_min": 0, "keep_last": 3
-    });
     let restore = json!({ "confirm": true, "start_after": false });
     let requests = |id: &str| {
         vec![
@@ -458,11 +455,6 @@ async fn backups_need_the_backups_permission() {
             Req::post(
                 format!("/api/v1/servers/{id}/backups/{backup_id}/restore"),
                 Some(restore.clone()),
-            ),
-            Req::get(format!("/api/v1/servers/{id}/backups/schedule")),
-            Req::put(
-                format!("/api/v1/servers/{id}/backups/schedule"),
-                Some(schedule.clone()),
             ),
         ]
     };
@@ -488,7 +480,6 @@ async fn backups_need_the_backups_permission() {
     // Nothing happened.
     let list = json_body(s.get(&s.path("")).await).await;
     assert_eq!(list["backups"].as_array().expect("backups").len(), 1);
-    assert_eq!(list["schedule"]["enabled"], false);
 
     // With the permission: allowed, on this server only.
     let res = Req::get(s.path("")).cookie(&allowed).send(&s.env.app).await;
@@ -543,198 +534,6 @@ async fn backups_need_the_backups_permission() {
         .send(&s.env.app)
         .await;
     assert_eq!(res.status(), StatusCode::FORBIDDEN);
-    s.cleanup();
-}
-
-#[tokio::test]
-async fn schedule_is_validated_and_persisted() {
-    let s = setup().await;
-    let default = json_body(s.get(&s.path("/schedule")).await).await;
-    assert_eq!(default["enabled"], false);
-    assert!(default["next_run_at"].is_null());
-
-    let put = |body: Value| {
-        Req::put(s.path("/schedule"), Some(body))
-            .cookie(&s.admin)
-            .send(&s.env.app)
-    };
-    let valid = json!({
-        "enabled": true, "frequency": "weekly", "minute_of_day": 270, "weekday": 6,
-        "interval_hours": 24, "utc_offset_min": 120, "keep_last": 5
-    });
-    let res = put(valid.clone()).await;
-    assert_eq!(res.status(), StatusCode::OK);
-    let saved = json_body(res).await;
-    assert_eq!(saved["frequency"], "weekly");
-    assert_eq!(saved["keep_last"], 5);
-    let next = saved["next_run_at"].as_i64().expect("next run");
-    let now = crate::db::now();
-    assert!(next > now && next <= now + 7 * 86_400);
-    // Sunday 04:30 at UTC+2.
-    assert_eq!((next + 120 * 60).rem_euclid(86_400), 270 * 60);
-
-    // Read back (it is stored, not kept in memory).
-    let again = json_body(s.get(&s.path("/schedule")).await).await;
-    assert_eq!(again, saved);
-    assert_eq!(json_body(s.get(&s.path("")).await).await["schedule"], saved);
-
-    for patch in [
-        json!({ "minute_of_day": 1440 }),
-        json!({ "minute_of_day": -1 }),
-        json!({ "weekday": 7 }),
-        json!({ "interval_hours": 0 }),
-        json!({ "interval_hours": 721 }),
-        json!({ "utc_offset_min": 841 }),
-        json!({ "keep_last": 0 }),
-        json!({ "keep_last": 1001 }),
-    ] {
-        let mut body = valid.clone();
-        for (k, v) in patch.as_object().expect("object") {
-            body[k] = v.clone();
-        }
-        let res = put(body).await;
-        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{patch}");
-        assert_eq!(error_code(res).await, "invalid_schedule");
-    }
-    let res = put(json!({ "enabled": true, "frequency": "yearly" })).await;
-    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(
-        s.get(&s.path("/schedule")).await.status(),
-        StatusCode::OK,
-        "invalid requests changed nothing"
-    );
-    assert_eq!(json_body(s.get(&s.path("/schedule")).await).await, saved);
-
-    // Off: kept, but not scheduled.
-    let mut off = valid;
-    off["enabled"] = json!(false);
-    let saved = json_body(put(off).await).await;
-    assert_eq!(saved["enabled"], false);
-    assert!(saved["next_run_at"].is_null());
-    assert_eq!(saved["keep_last"], 5);
-    assert!(s
-        .audit()
-        .await
-        .iter()
-        .any(|a| a == "server.backup_schedule"));
-    s.cleanup();
-}
-
-async fn make_due(s: &Setup) {
-    sqlx::query("UPDATE schedules SET next_run_at = 1 WHERE server_id = ?1")
-        .bind(&s.id)
-        .execute(&s.env.db)
-        .await
-        .expect("update");
-}
-
-#[tokio::test]
-async fn scheduler_runs_due_schedules_and_applies_retention() {
-    let s = setup().await;
-    let manual = s.backup().await;
-    let res = Req::put(
-        s.path("/schedule"),
-        Some(json!({
-            "enabled": true, "frequency": "interval", "minute_of_day": 0, "weekday": 0,
-            "interval_hours": 1, "utc_offset_min": 0, "keep_last": 2
-        })),
-    )
-    .cookie(&s.admin)
-    .send(&s.env.app)
-    .await;
-    assert_eq!(res.status(), StatusCode::OK);
-
-    // Nothing is due yet.
-    assert_eq!(
-        crate::scheduler::tick(&s.env.state, crate::db::now())
-            .await
-            .expect("tick"),
-        0
-    );
-
-    for _ in 0..4 {
-        make_due(&s).await;
-        let now = crate::db::now();
-        assert_eq!(
-            crate::scheduler::tick(&s.env.state, now)
-                .await
-                .expect("tick"),
-            1
-        );
-        s.wait_idle().await;
-        // Pushed to the next interval right away, so it cannot fire twice.
-        let schedule = json_body(s.get(&s.path("/schedule")).await).await;
-        assert_eq!(schedule["next_run_at"], now + 3600);
-        assert_eq!(schedule["last_run_at"], now);
-        assert_eq!(
-            crate::scheduler::tick(&s.env.state, now)
-                .await
-                .expect("tick"),
-            0
-        );
-    }
-
-    let list = json_body(s.get(&s.path("")).await).await;
-    let backups = list["backups"].as_array().expect("backups");
-    let scheduled: Vec<_> = backups
-        .iter()
-        .filter(|b| b["kind"] == "scheduled")
-        .collect();
-    let manuals: Vec<_> = backups.iter().filter(|b| b["kind"] == "manual").collect();
-    assert_eq!(scheduled.len(), 2, "keep_last = 2");
-    assert!(scheduled
-        .iter()
-        .all(|b| b["status"] == "complete" && b["created_by"].is_null()));
-    assert_eq!(manuals.len(), 1, "manual backups are never removed");
-    assert_eq!(manuals[0]["id"], manual["id"]);
-    // Files of removed backups are gone.
-    let on_disk = std::fs::read_dir(s.env.paths.backup_dir.join(&s.id))
-        .expect("dir")
-        .count();
-    assert_eq!(on_disk, 3);
-    let audit = s.audit().await;
-    assert_eq!(
-        audit
-            .iter()
-            .filter(|a| *a == "server.backup_delete")
-            .count(),
-        2
-    );
-    s.cleanup();
-}
-
-#[tokio::test]
-async fn scheduler_retries_later_when_the_server_is_not_ready() {
-    let s = setup().await;
-    Req::put(
-        s.path("/schedule"),
-        Some(json!({
-            "enabled": true, "frequency": "daily", "minute_of_day": 60, "weekday": 0,
-            "interval_hours": 24, "utc_offset_min": 0, "keep_last": 7
-        })),
-    )
-    .cookie(&s.admin)
-    .send(&s.env.app)
-    .await;
-    let container = s.container().await;
-    s.env
-        .docker
-        .set_container_state(&container, ContainerState::Restarting, Health::None);
-    make_due(&s).await;
-    let now = crate::db::now();
-    assert_eq!(
-        crate::scheduler::tick(&s.env.state, now)
-            .await
-            .expect("tick"),
-        1
-    );
-    let schedule = json_body(s.get(&s.path("/schedule")).await).await;
-    assert_eq!(schedule["next_run_at"], now + crate::scheduler::RETRY_SECS);
-    assert!(schedule["last_run_at"].is_null(), "it did not run");
-    assert!(json_body(s.get(&s.path("")).await).await["backups"]
-        .as_array()
-        .expect("backups")
-        .is_empty());
     s.cleanup();
 }
 

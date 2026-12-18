@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, server_id, kind, enabled AS \"enabled: bool\",\n                  frequency AS \"frequency: Frequency\", minute_of_day, weekday, interval_hours,\n                  utc_offset_min, keep_last, next_run_at, last_run_at\n           FROM schedules WHERE server_id = ?1 AND kind = 'backup'",
+  "query": "SELECT id, server_id, kind AS \"kind: ScheduleKind\", enabled AS \"enabled: bool\",\n                  frequency AS \"frequency: Frequency\", minute_of_day, weekday, interval_hours,\n                  cron_expr, timezone, keep_last, command, announce AS \"announce: bool\",\n                  msg_10m, msg_1m, msg_10s, next_run_at, last_run_at\n           FROM schedules WHERE server_id = ?1 AND id = ?2",
   "describe": {
     "columns": [
       {
@@ -26,7 +26,7 @@
         }
       },
       {
-        "name": "kind",
+        "name": "kind: ScheduleKind",
         "ordinal": 2,
         "type_info": "Text",
         "origin": {
@@ -92,19 +92,30 @@
         }
       },
       {
-        "name": "utc_offset_min",
+        "name": "cron_expr",
         "ordinal": 8,
-        "type_info": "Integer",
+        "type_info": "Text",
         "origin": {
           "Table": {
             "table": "schedules",
-            "name": "utc_offset_min"
+            "name": "cron_expr"
+          }
+        }
+      },
+      {
+        "name": "timezone",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "schedules",
+            "name": "timezone"
           }
         }
       },
       {
         "name": "keep_last",
-        "ordinal": 9,
+        "ordinal": 10,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -114,8 +125,63 @@
         }
       },
       {
+        "name": "command",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "schedules",
+            "name": "command"
+          }
+        }
+      },
+      {
+        "name": "announce: bool",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "schedules",
+            "name": "announce"
+          }
+        }
+      },
+      {
+        "name": "msg_10m",
+        "ordinal": 13,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "schedules",
+            "name": "msg_10m"
+          }
+        }
+      },
+      {
+        "name": "msg_1m",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "schedules",
+            "name": "msg_1m"
+          }
+        }
+      },
+      {
+        "name": "msg_10s",
+        "ordinal": 15,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "schedules",
+            "name": "msg_10s"
+          }
+        }
+      },
+      {
         "name": "next_run_at",
-        "ordinal": 10,
+        "ordinal": 16,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -126,7 +192,7 @@
       },
       {
         "name": "last_run_at",
-        "ordinal": 11,
+        "ordinal": 17,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -137,7 +203,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
@@ -148,11 +214,17 @@
       false,
       false,
       false,
+      true,
       false,
       false,
+      true,
+      false,
+      true,
+      true,
+      true,
       true,
       true
     ]
   },
-  "hash": "1e93b7fc178e9185d89e7ebb52487d6fba32e8b0428af218a099114fe3035913"
+  "hash": "b3f42248d47340d2864d1da3bc616045658af2a16f1a3b753ff00d4eeb661e0f"
 }
