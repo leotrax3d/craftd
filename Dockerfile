@@ -11,6 +11,8 @@ RUN npm run build
 # --- Stage 2: Rust build (musl, static; native per target platform) ---
 FROM rust:alpine AS backend
 RUN apk add --no-cache musl-dev gcc
+# sqlx checks queries against the committed .sqlx metadata.
+ENV SQLX_OFFLINE=true
 WORKDIR /src/backend
 COPY backend/Cargo.toml backend/Cargo.lock ./
 # Pre-build dependencies for better layer caching.

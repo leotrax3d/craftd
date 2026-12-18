@@ -15,6 +15,9 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      # Queries are checked against the committed .sqlx metadata.
+      SQLX_OFFLINE: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -26,6 +29,8 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      - name: TypeScript bindings are up to date
+        run: test -z "$(git status --porcelain -- ../frontend/src/api/types)"
 
   frontend:
     runs-on: ubuntu-latest

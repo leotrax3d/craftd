@@ -1,12 +1,77 @@
 {
-  "app": { "name": "craftd" },
-  "nav": { "servers": "Servers", "backups": "Backups", "users": "Users", "settings": "Settings" },
-  "topbar": { "language": "Language", "userMenu": "User menu", "profile": "Profile", "logout": "Log out" },
+  "app": {
+    "name": "craftd"
+  },
+  "nav": {
+    "servers": "Servers",
+    "backups": "Backups",
+    "users": "Users",
+    "settings": "Settings"
+  },
+  "topbar": {
+    "language": "Language",
+    "userMenu": "User menu",
+    "logout": "Log out"
+  },
   "pages": {
-    "servers": { "title": "Servers", "description": "Manage your Minecraft servers." },
-    "backups": { "title": "Backups", "description": "Create and restore backups." },
-    "users": { "title": "Users", "description": "Manage users and roles." },
-    "settings": { "title": "Settings", "description": "Configure craftd." },
+    "servers": {
+      "title": "Servers",
+      "description": "Manage your Minecraft servers."
+    },
+    "backups": {
+      "title": "Backups",
+      "description": "Create and restore backups."
+    },
+    "users": {
+      "title": "Users",
+      "description": "Manage users and roles."
+    },
+    "settings": {
+      "title": "Settings",
+      "description": "Configure craftd."
+    },
     "placeholder": "Nothing here yet."
+  },
+  "roles": {
+    "admin": "Administrator",
+    "moderator": "Moderator",
+    "viewer": "Viewer"
+  },
+  "auth": {
+    "loading": "Loading…",
+    "pending": "Please wait…",
+    "username": "Username",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "usernameHint": "3–32 characters: letters, digits, _ . -",
+    "passwordHint": "At least {{min}} characters.",
+    "setup": {
+      "title": "Welcome to craftd",
+      "description": "Create the first administrator account. It has full control over this panel and the servers it manages.",
+      "submit": "Create admin account"
+    },
+    "login": {
+      "title": "Sign in",
+      "description": "Sign in to manage your Minecraft servers.",
+      "submit": "Sign in"
+    },
+    "validation": {
+      "username": "Username must be 3–32 characters: letters, digits, _ . -",
+      "passwordLength": "Password must be at least {{min}} characters long.",
+      "passwordMismatch": "Passwords do not match."
+    }
+  },
+  "errors": {
+    "invalid_credentials": "Invalid username or password.",
+    "too_many_attempts": "Too many login attempts. Please try again in {{minutes}} min.",
+    "setup_completed": "Setup has already been completed. Please sign in.",
+    "invalid_username": "Username must be 3–32 characters: letters, digits, _ . -",
+    "invalid_password": "Password must be between 10 and 256 characters long.",
+    "invalid_body": "The request was invalid.",
+    "origin_mismatch": "Request blocked: this address does not match the configured CRAFTD_PUBLIC_URL.",
+    "unauthorized": "Your session has expired. Please sign in again.",
+    "internal": "Internal server error. Please check the craftd logs.",
+    "network": "Cannot reach the craftd server.",
+    "unknown": "Something went wrong. Please try again."
   }
 }

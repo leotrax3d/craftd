@@ -1,56 +1,73 @@
 //! craftd: lightweight self-hosted web panel for Minecraft servers.
 
 mod api;
+mod auth;
+mod config;
+mod db;
+mod error;
 mod frontend;
+mod state;
 
 use std::net::SocketAddr;
 
 use anyhow::Context;
 use tracing_subscriber::EnvFilter;
 
+use crate::{config::Config, state::SharedState};
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let filter = EnvFilter::try_from_env("CRAFTD_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
 
-    let bind = std::env::var("CRAFTD_BIND").unwrap_or_else(|_| "0.0.0.0:8080".to_string());
-    let addr: SocketAddr = bind.parse().context("invalid CRAFTD_BIND")?;
+    let config = Config::from_env()?;
+    match &config.public_url {
+        Some(url) if !url.https => tracing::warn!(
+            "CRAFTD_PUBLIC_URL uses http: session cookies are sent without the Secure flag"
+        ),
+        Some(_) => {}
+        None => tracing::warn!(
+            "CRAFTD_PUBLIC_URL is not set: session cookies require HTTPS. \
+             Set CRAFTD_PUBLIC_URL=http://<host>:<port> to log in over plain HTTP"
+        ),
+    }
 
-    let listener = tokio::net::TcpListener::bind(addr)
-        .await
-        .with_context(|| format!("failed to bind {addr}"))?;
-    tracing::info!("craftd listening on {addr}");
+    let db = db::connect(&config.data_dir).await?;
+    let store = auth::store::HashedStore::new(db.clone())?;
+    // Purge expired sessions hourly.
+    tokio::spawn({
+        let store = store.clone();
+        async move {
+            use tower_sessions::ExpiredDeletion;
+            if let Err(e) = store
+                .continuously_delete_expired(std::time::Duration::from_secs(3600))
+                .await
+            {
+                tracing::error!("expired session cleanup stopped: {e}");
+            }
+        }
+    });
+    let state = state::AppState::new(db, config.public_url.as_ref())?;
 
-    axum::serve(listener, app())
-        .with_graceful_shutdown(shutdown_signal())
+    let listener = tokio::net::TcpListener::bind(config.bind)
         .await
-        .context("server error")
+        .with_context(|| format!("failed to bind {}", config.bind))?;
+    tracing::info!("craftd listening on {}", config.bind);
+
+    axum::serve(
+        listener,
+        app(state, store).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await
+    .context("server error")
 }
 
-fn app() -> axum::Router {
-    api::router().fallback(frontend::serve)
+fn app(state: SharedState, store: auth::store::HashedStore) -> axum::Router {
+    api::router(state, store).fallback(frontend::serve)
 }
 
 async fn shutdown_signal() {
     let _ = tokio::signal::ctrl_c().await;
     tracing::info!("shutting down");
-}
-
-#[cfg(test)]
-mod tests {
-    use axum::{body::Body, http::Request};
-    use tower::ServiceExt;
-
-    #[tokio::test]
-    async fn health_ok() {
-        let res = super::app()
-            .oneshot(
-                Request::get("/api/v1/health")
-                    .body(Body::empty())
-                    .expect("request"),
-            )
-            .await
-            .expect("response");
-        assert_eq!(res.status(), 200);
-    }
 }

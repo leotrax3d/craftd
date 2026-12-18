@@ -1,12 +1,77 @@
 {
-  "app": { "name": "craftd" },
-  "nav": { "servers": "Server", "backups": "Backups", "users": "Benutzer", "settings": "Einstellungen" },
-  "topbar": { "language": "Sprache", "userMenu": "Benutzermenü", "profile": "Profil", "logout": "Abmelden" },
+  "app": {
+    "name": "craftd"
+  },
+  "nav": {
+    "servers": "Server",
+    "backups": "Backups",
+    "users": "Benutzer",
+    "settings": "Einstellungen"
+  },
+  "topbar": {
+    "language": "Sprache",
+    "userMenu": "Benutzermenü",
+    "logout": "Abmelden"
+  },
   "pages": {
-    "servers": { "title": "Server", "description": "Verwalte deine Minecraft-Server." },
-    "backups": { "title": "Backups", "description": "Backups erstellen und wiederherstellen." },
-    "users": { "title": "Benutzer", "description": "Benutzer und Rollen verwalten." },
-    "settings": { "title": "Einstellungen", "description": "craftd konfigurieren." },
+    "servers": {
+      "title": "Server",
+      "description": "Verwalte deine Minecraft-Server."
+    },
+    "backups": {
+      "title": "Backups",
+      "description": "Backups erstellen und wiederherstellen."
+    },
+    "users": {
+      "title": "Benutzer",
+      "description": "Benutzer und Rollen verwalten."
+    },
+    "settings": {
+      "title": "Einstellungen",
+      "description": "craftd konfigurieren."
+    },
     "placeholder": "Hier ist noch nichts."
+  },
+  "roles": {
+    "admin": "Administrator",
+    "moderator": "Moderator",
+    "viewer": "Betrachter"
+  },
+  "auth": {
+    "loading": "Wird geladen…",
+    "pending": "Bitte warten…",
+    "username": "Benutzername",
+    "password": "Passwort",
+    "confirmPassword": "Passwort bestätigen",
+    "usernameHint": "3–32 Zeichen: Buchstaben, Ziffern, _ . -",
+    "passwordHint": "Mindestens {{min}} Zeichen.",
+    "setup": {
+      "title": "Willkommen bei craftd",
+      "description": "Lege das erste Administratorkonto an. Es hat volle Kontrolle über dieses Panel und die verwalteten Server.",
+      "submit": "Admin-Konto anlegen"
+    },
+    "login": {
+      "title": "Anmelden",
+      "description": "Melde dich an, um deine Minecraft-Server zu verwalten.",
+      "submit": "Anmelden"
+    },
+    "validation": {
+      "username": "Der Benutzername muss 3–32 Zeichen lang sein: Buchstaben, Ziffern, _ . -",
+      "passwordLength": "Das Passwort muss mindestens {{min}} Zeichen lang sein.",
+      "passwordMismatch": "Die Passwörter stimmen nicht überein."
+    }
+  },
+  "errors": {
+    "invalid_credentials": "Benutzername oder Passwort ist falsch.",
+    "too_many_attempts": "Zu viele Anmeldeversuche. Bitte versuche es in {{minutes}} Min. erneut.",
+    "setup_completed": "Die Einrichtung ist bereits abgeschlossen. Bitte melde dich an.",
+    "invalid_username": "Der Benutzername muss 3–32 Zeichen lang sein: Buchstaben, Ziffern, _ . -",
+    "invalid_password": "Das Passwort muss zwischen 10 und 256 Zeichen lang sein.",
+    "invalid_body": "Die Anfrage war ungültig.",
+    "origin_mismatch": "Anfrage blockiert: Diese Adresse passt nicht zur konfigurierten CRAFTD_PUBLIC_URL.",
+    "unauthorized": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
+    "internal": "Interner Serverfehler. Bitte prüfe die craftd-Logs.",
+    "network": "Der craftd-Server ist nicht erreichbar.",
+    "unknown": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
   }
 }

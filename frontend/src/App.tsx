@@ -1,24 +1,49 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { ApiError } from '@/api/client'
 import AppLayout from '@/app/AppLayout'
+import { meKey } from '@/features/auth/api'
+import LoginPage from '@/features/auth/LoginPage'
+import RequireAuth from '@/features/auth/RequireAuth'
+import SetupPage from '@/features/auth/SetupPage'
 import BackupsPage from '@/features/backups/BackupsPage'
 import ServersPage from '@/features/servers/ServersPage'
 import SettingsPage from '@/features/settings/SettingsPage'
 import UsersPage from '@/features/users/UsersPage'
 
-const queryClient = new QueryClient()
+/** An expired session on any request sends the user back to the login page. */
+function onApiError(error: Error) {
+  if (error instanceof ApiError && error.status === 401 && error.code === 'unauthorized') {
+    queryClient.setQueryData(meKey, null)
+  }
+}
+
+const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: onApiError }),
+  mutationCache: new MutationCache({ onError: onApiError }),
+  defaultOptions: {
+    queries: {
+      // Client errors (401, 403, 404, ...) will not succeed on retry.
+      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+    },
+  },
+})
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
-          <Route element={<AppLayout />}>
-            <Route index element={<Navigate to="/servers" replace />} />
-            <Route path="servers" element={<ServersPage />} />
-            <Route path="backups" element={<BackupsPage />} />
-            <Route path="users" element={<UsersPage />} />
-            <Route path="settings" element={<SettingsPage />} />
+          <Route path="setup" element={<SetupPage />} />
+          <Route path="login" element={<LoginPage />} />
+          <Route element={<RequireAuth />}>
+            <Route element={<AppLayout />}>
+              <Route index element={<Navigate to="/servers" replace />} />
+              <Route path="servers" element={<ServersPage />} />
+              <Route path="backups" element={<BackupsPage />} />
+              <Route path="users" element={<UsersPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
           </Route>
         </Routes>
       </BrowserRouter>

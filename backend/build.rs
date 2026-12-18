@@ -6,4 +6,6 @@ fn main() {
         println!("cargo:warning=could not create {}: {e}", dist.display());
     }
     println!("cargo:rerun-if-changed=../frontend/dist");
+    // `sqlx::migrate!` embeds the migrations; rebuild when they change.
+    println!("cargo:rerun-if-changed=migrations");
 }

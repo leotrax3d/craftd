@@ -1,11 +1,13 @@
-import { Boxes, Archive, Users, Settings, Languages, CircleUser } from 'lucide-react'
+import { Boxes, Archive, Users, Settings, Languages, CircleUser, LogOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -22,6 +24,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
+import { useLogout, useMe } from '@/features/auth/api'
 import { languages } from '@/i18n'
 
 const navItems = [
@@ -34,6 +37,11 @@ const navItems = [
 export default function AppLayout() {
   const { t, i18n } = useTranslation()
   const current = i18n.resolvedLanguage ?? 'en'
+  const navigate = useNavigate()
+  const { data: me } = useMe()
+  const logout = useLogout()
+  const onLogout = () =>
+    logout.mutate(undefined, { onSettled: () => void navigate('/login', { replace: true }) })
 
   return (
     <SidebarProvider>
@@ -87,9 +95,19 @@ export default function AppLayout() {
                 <CircleUser />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem>{t('topbar.profile')}</DropdownMenuItem>
+                {me && (
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>
+                      <div className="font-medium text-foreground">{me.username}</div>
+                      <div className="text-xs font-normal">{t(`roles.${me.role}`)}</div>
+                    </DropdownMenuLabel>
+                  </DropdownMenuGroup>
+                )}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>{t('topbar.logout')}</DropdownMenuItem>
+                <DropdownMenuItem onClick={onLogout} disabled={logout.isPending}>
+                  <LogOut />
+                  {t('topbar.logout')}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
