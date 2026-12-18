@@ -26,7 +26,7 @@ use uuid::Uuid;
 use super::{container_spec, guard, DockerError, Managed, ModpackSettings, ServerSettings, IMAGE};
 use crate::{
     db::{self, servers::ServerRecord},
-    state::SharedState,
+    state::AppState,
 };
 
 /// Replaces `managed` if it was created with outdated settings. Returns the
@@ -37,7 +37,7 @@ use crate::{
 /// start never touches a running one. The caller holds the server's
 /// operation lock.
 pub async fn recreate_if_outdated(
-    state: &SharedState,
+    state: &AppState,
     id: Uuid,
     rec: &ServerRecord,
     managed: &Managed,
@@ -63,7 +63,7 @@ fn other(e: impl std::fmt::Display) -> DockerError {
 }
 
 async fn recreate(
-    state: &SharedState,
+    state: &AppState,
     id: Uuid,
     rec: &ServerRecord,
     old: &Managed,

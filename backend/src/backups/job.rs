@@ -597,6 +597,10 @@ async fn start_server(state: &AppState, id: Uuid, rec: &ServerRecord) -> Result<
         .as_deref()
         .ok_or(docker::DockerError::NotFound)?;
     let managed = docker::guard(&*state.docker, container, id).await?;
+    // Same as every other start: refresh containers of older versions.
+    let managed = docker::refresh::recreate_if_outdated(state, id, rec, &managed, false)
+        .await
+        .unwrap_or(managed);
     state.docker.start(&managed).await?;
     Ok(())
 }

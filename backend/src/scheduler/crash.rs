@@ -313,6 +313,11 @@ async fn on_die(
         // Already started again, or gone.
         return Ok(());
     };
+    // A crash restart is a start like any other: containers from older
+    // craftd versions get the current settings first.
+    let managed = docker::refresh::recreate_if_outdated(state, id, &rec, &managed, false)
+        .await
+        .unwrap_or(managed);
     match state.docker.start(&managed).await {
         Ok(()) => {
             tracing::info!(server = %id, attempt, max, "restarted crashed server");

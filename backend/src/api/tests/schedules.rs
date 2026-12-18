@@ -938,6 +938,27 @@ async fn crashed_servers_are_restarted_up_to_the_limit() {
     s.cleanup();
 }
 
+#[tokio::test]
+async fn crash_restart_replaces_an_outdated_container_first() {
+    let s = setup().await;
+    s.env
+        .state
+        .crash
+        .set_restart_delay(std::time::Duration::ZERO);
+    s.run();
+    // Created by an older craftd (e.g. without NET_RAW for autopause).
+    s.env.docker.make_outdated(&s.container);
+    exited(&s);
+    crash::handle(&s.env.state, die(&s, Some(137))).await;
+    let calls = s.calls();
+    let created: Vec<&String> = calls.iter().filter(|c| c.starts_with("create ")).collect();
+    assert_eq!(created.len(), 2, "initial and replacement: {calls:?}");
+    let new = created[1].trim_start_matches("create ");
+    assert!(calls.contains(&format!("start {new}")), "{calls:?}");
+    assert_eq!(starts(&s), 0, "the outdated container is not started");
+    s.cleanup();
+}
+
 const FABRIC_LOG: [&str; 8] = [
     "[init] Starting the Minecraft server...",
     "[17:52:39] [main/INFO]: Loading Minecraft 26.4 with Fabric Loader 0.20.1",
