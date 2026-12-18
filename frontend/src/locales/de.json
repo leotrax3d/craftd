@@ -478,6 +478,11 @@
     "reasonPlaceholder": "Grund (optional)",
     "add": "Hinzufügen",
     "kick": "Kicken",
+    "op": "OP",
+    "makeOp": "Zum OP machen",
+    "removeOp": "OP entziehen",
+    "whitelistAdd": "Whitelist",
+    "unwhitelist": "Von Whitelist entfernen",
     "remove": "{{name}} entfernen",
     "level": "Stufe {{level}}",
     "method": {

@@ -16,4 +16,9 @@ method: Method | null,
  * Names of the players online; `None` if the server is not running or
  * RCON did not answer.
  */
-online: Array<string> | null, whitelist: Array<PlayerEntry>, ops: Array<OpEntry>, bans: Array<BanEntry>, ip_bans: Array<IpBanEntry>, };
+online: Array<string> | null, 
+/**
+ * Players seen on this server recently (from the statistics), newest
+ * first. For name suggestions.
+ */
+recent: Array<string>, whitelist: Array<PlayerEntry>, ops: Array<OpEntry>, bans: Array<BanEntry>, ip_bans: Array<IpBanEntry>, };

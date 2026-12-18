@@ -93,6 +93,36 @@ async fn stopped_server_is_edited_through_files() {
 }
 
 #[tokio::test]
+async fn recently_seen_players_are_suggested_newest_first() {
+    let s = setup().await;
+    for (name, joined, left) in [("Old", 100, 200), ("New", 300, 400), ("Open", 500, 0)] {
+        sqlx::query(
+            "INSERT INTO player_sessions (server_id, name, joined_at, left_at)
+             VALUES (?1, ?2, ?3, NULLIF(?4, 0))",
+        )
+        .bind(&s.id)
+        .bind(name)
+        .bind(joined)
+        .bind(left)
+        .execute(&s.env.db)
+        .await
+        .expect("session");
+    }
+    let res = Req::get(&s.base).cookie(&s.admin).send(&s.env.app).await;
+    assert_eq!(
+        json_body(res).await["recent"],
+        json!(["Open", "New", "Old"])
+    );
+
+    // Same permission as the lists: a viewer without `players` is refused.
+    let viewer_id = create_user(&s.env.app, &s.admin, "viewer", "viewer").await;
+    grant(&s.env, viewer_id, &s.id, &[Permission::View]).await;
+    let viewer = login_cookie(&s.env.app, "viewer").await;
+    let res = Req::get(&s.base).cookie(&viewer).send(&s.env.app).await;
+    assert_eq!(res.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
 async fn running_server_uses_rcon() {
     let s = setup().await;
     let container = container_id(&s.env, &s.id).await;

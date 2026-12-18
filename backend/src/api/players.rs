@@ -39,6 +39,9 @@ use crate::{
     state::SharedState,
 };
 
+/// How many recently seen names the player view lists.
+const RECENT_PLAYERS: i64 = 30;
+
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub struct PlayerEntry {
@@ -85,6 +88,9 @@ pub struct PlayersView {
     /// Names of the players online; `None` if the server is not running or
     /// RCON did not answer.
     pub online: Option<Vec<String>>,
+    /// Players seen on this server recently (from the statistics), newest
+    /// first. For name suggestions.
+    pub recent: Vec<String>,
     pub whitelist: Vec<PlayerEntry>,
     pub ops: Vec<OpEntry>,
     pub bans: Vec<BanEntry>,
@@ -264,6 +270,7 @@ pub async fn list(
         status,
         method: choose_method(status),
         online,
+        recent: db::stats::recent_names(&state.db, id, RECENT_PLAYERS).await?,
         whitelist: whitelist
             .iter()
             .filter_map(|v| {

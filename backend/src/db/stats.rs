@@ -360,6 +360,24 @@ pub async fn top_players(
     .await
 }
 
+/// Names of the players seen on the server most recently, newest first.
+pub async fn recent_names(db: &SqlitePool, server: Uuid, limit: i64) -> sqlx::Result<Vec<String>> {
+    let id = server.to_string();
+    let rows = sqlx::query!(
+        r#"SELECT name AS "name!", MAX(COALESCE(left_at, joined_at)) AS "seen!: i64"
+           FROM player_sessions
+           WHERE server_id = ?1
+           GROUP BY name
+           ORDER BY 2 DESC, name
+           LIMIT ?2"#,
+        id,
+        limit,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows.into_iter().map(|r| r.name).collect())
+}
+
 /// Names of the players whose session is still open.
 pub async fn open_sessions(db: &SqlitePool, server: Uuid) -> sqlx::Result<Vec<String>> {
     let id = server.to_string();
