@@ -111,19 +111,17 @@ async fn login_skips_empty_output_packet() {
     RconClient::login(client, "x").await.expect("login");
 }
 
-/// Reads a command and its sentinel, then answers with `chunks` followed by
-/// the sentinel reply.
+/// Reads a command and answers with `chunks`, like Minecraft.
 async fn serve_exec(s: &mut DuplexStream, chunks: &[&[u8]]) -> String {
     let cmd = read_packet(s).await.expect("command");
     assert_eq!(cmd.kind, TYPE_COMMAND);
-    let sentinel = read_packet(s).await.expect("sentinel");
-    assert_eq!(sentinel.kind, TYPE_SENTINEL);
-    assert_ne!(cmd.id, sentinel.id);
     let mut reply: Vec<Packet> = chunks
         .iter()
         .map(|c| pkt(cmd.id, TYPE_RESPONSE, c))
         .collect();
-    reply.push(pkt(sentinel.id, TYPE_RESPONSE, b"Unknown request 64"));
+    if reply.is_empty() {
+        reply.push(pkt(cmd.id, TYPE_RESPONSE, b""));
+    }
     write_all(s, &reply).await;
     String::from_utf8(cmd.body).expect("utf8")
 }
@@ -174,13 +172,11 @@ async fn exec_ignores_foreign_packets_and_strips_formatting() {
     let (mut client, mut server) = connected().await;
     let srv = tokio::spawn(async move {
         let cmd = read_packet(&mut server).await.expect("command");
-        let sentinel = read_packet(&mut server).await.expect("sentinel");
         write_all(
             &mut server,
             &[
                 pkt(cmd.id + 1000, TYPE_RESPONSE, b"stale output"),
                 pkt(cmd.id, TYPE_RESPONSE, "§aHello §lworld".as_bytes()),
-                pkt(sentinel.id, TYPE_RESPONSE, b"Unknown request 64"),
             ],
         )
         .await;
@@ -196,7 +192,8 @@ async fn exec_output_is_capped() {
     let srv = tokio::spawn(async move {
         let chunk = vec![b'x'; 4096];
         let chunks: Vec<&[u8]> = vec![&chunk[..]; 20];
-        serve_exec(&mut server, &chunks).await
+        serve_exec(&mut server, &chunks).await;
+        server
     });
     let out = client.exec("big").await.expect("exec");
     assert_eq!(out.text.len(), MAX_OUTPUT);
@@ -262,4 +259,30 @@ fn validates_commands() {
         validate_command(&"é".repeat(MAX_COMMAND_BYTES / 2 + 1)),
         Err(CommandError::TooLong)
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn exec_ends_after_an_exactly_full_packet_without_follow_up() {
+    let (mut client, mut server) = connected().await;
+    let full = vec![b'a'; CHUNK];
+    let srv = tokio::spawn(async move {
+        serve_exec(&mut server, &[&full]).await;
+        server
+    });
+    let out = client.exec("x").await.expect("exec");
+    assert_eq!(out.text.len(), CHUNK);
+    srv.await.expect("join");
+}
+
+#[tokio::test]
+async fn exec_sends_only_the_command() {
+    let (mut client, mut server) = connected().await;
+    let srv = tokio::spawn(async move {
+        serve_exec(&mut server, &[b"ok"]).await;
+        let extra =
+            tokio::time::timeout(Duration::from_millis(100), read_packet(&mut server)).await;
+        assert!(extra.is_err(), "unexpected extra packet");
+    });
+    client.exec("list").await.expect("exec");
+    srv.await.expect("join");
 }

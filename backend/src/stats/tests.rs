@@ -390,24 +390,19 @@ async fn serve_rcon(mut s: DuplexStream, commands: Vec<(&'static str, &'static s
         .await
         .expect("write");
     while let Ok(command) = read_packet(&mut s).await {
-        let Ok(sentinel) = read_packet(&mut s).await else {
-            return;
-        };
         let text = String::from_utf8_lossy(&command.body).into_owned();
         let reply = commands.iter().find(|(c, _)| *c == text).map_or(
             "Unknown or incomplete command, see below for error",
             |(_, r)| *r,
         );
-        for (id, body) in [(command.id, reply), (sentinel.id, "")] {
-            let packet = Packet {
-                id,
-                kind: 0,
-                body: body.as_bytes().to_vec(),
-            };
-            s.write_all(&packet.encode().expect("encode"))
-                .await
-                .expect("write");
-        }
+        let packet = Packet {
+            id: command.id,
+            kind: 0,
+            body: reply.as_bytes().to_vec(),
+        };
+        s.write_all(&packet.encode().expect("encode"))
+            .await
+            .expect("write");
     }
 }
 

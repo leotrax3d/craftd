@@ -65,7 +65,8 @@ impl Dial for FakeDial {
     }
 }
 
-/// Logs in, then answers every command with `echo:<command>`.
+/// Logs in, then answers every command with `echo:<command>`. Like recent
+/// Minecraft versions it hangs up on a packet of an unknown type.
 async fn serve(mut s: DuplexStream, mut kill: watch::Receiver<u32>) {
     let work = async {
         let login = read_packet(&mut s).await.ok()?;
@@ -77,16 +78,16 @@ async fn serve(mut s: DuplexStream, mut kill: watch::Receiver<u32>) {
         s.write_all(&ok.encode().ok()?).await.ok()?;
         loop {
             let command = read_packet(&mut s).await.ok()?;
-            let sentinel = read_packet(&mut s).await.ok()?;
-            let reply = format!("echo:{}", String::from_utf8_lossy(&command.body));
-            for (id, body) in [(command.id, reply.as_str()), (sentinel.id, "")] {
-                let packet = Packet {
-                    id,
-                    kind: 0,
-                    body: body.as_bytes().to_vec(),
-                };
-                s.write_all(&packet.encode().ok()?).await.ok()?;
+            if command.kind != 2 {
+                return None;
             }
+            let reply = format!("echo:{}", String::from_utf8_lossy(&command.body));
+            let packet = Packet {
+                id: command.id,
+                kind: 0,
+                body: reply.into_bytes(),
+            };
+            s.write_all(&packet.encode().ok()?).await.ok()?;
         }
     };
     let _: Option<()> = tokio::select! {
@@ -223,4 +224,15 @@ async fn waiting_for_a_busy_connection_times_out_without_closing_it() {
     drop(guard);
     pool.exec(id(1), ADDR, "pw", "c").await.expect("c");
     assert_eq!(dial.connects(), 1, "the connection survived the timeout");
+}
+
+#[tokio::test]
+async fn unknown_packet_types_are_never_sent_so_the_connection_survives() {
+    let dial = FakeDial::new();
+    let pool = RconPool::with_dial(dial.clone());
+    for i in 0..20 {
+        let out = pool.exec(id(1), ADDR, "pw", &format!("c{i}")).await;
+        assert_eq!(out.expect("exec").text, format!("echo:c{i}"));
+    }
+    assert_eq!(dial.connects(), 1, "one dial for all commands");
 }

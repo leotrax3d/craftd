@@ -13,12 +13,15 @@
 //! where `length` counts everything after itself. Types: `3` login, `2` run
 //! command (`2` is also the login reply), `0` command output.
 //!
-//! Minecraft splits output longer than 4096 bytes into several type-0
-//! packets with the same id and does not mark the last one. To know when the
-//! output is complete, [`RconClient::exec`] sends an unknown packet type
-//! right after the command; the server answers it in order (with "Unknown
-//! request") using the id we gave it, so everything before that reply belongs
-//! to the command.
+//! Minecraft answers a command with type-0 packets carrying the command's
+//! id. Output longer than [`CHUNK`] (4096) bytes is split into several
+//! packets; the last one is the only one shorter than [`CHUNK`] (the protocol
+//! has no end marker). [`RconClient::exec`] therefore finishes after the
+//! first reply packet that is shorter than [`CHUNK`], and after a full-size
+//! one waits up to [`CONTINUATION`] for a follow-up. It deliberately sends
+//! nothing but the command: a "sentinel" packet of an unknown type makes
+//! recent Minecraft versions close the connection, which defeated the pool
+//! (two connections per command in the server log).
 //!
 //! Callers do not connect themselves: they go through [`RconPool`], which
 //! keeps one connection per server (see [`pool`]).
@@ -55,8 +58,10 @@ pub const MAX_COMMAND_BYTES: usize = 1000;
 const TYPE_RESPONSE: i32 = 0;
 const TYPE_COMMAND: i32 = 2;
 const TYPE_LOGIN: i32 = 3;
-/// Not defined by the protocol; makes the server answer with a marker.
-const TYPE_SENTINEL: i32 = 100;
+/// Minecraft splits command output into packets of at most this many bytes.
+const CHUNK: usize = 4096;
+/// How long to wait for another packet after a full-size one.
+const CONTINUATION: Duration = Duration::from_millis(150);
 /// Smallest valid length field: id + type + two terminating zeros.
 const MIN_PACKET: usize = 10;
 
@@ -214,25 +219,34 @@ impl<S: AsyncRead + AsyncWrite + Unpin> RconClient<S> {
 
     async fn exec_inner(&mut self, command: &str) -> Result<Output, RconError> {
         let id = self.take_id();
-        let sentinel = self.take_id();
         self.send(id, TYPE_COMMAND, command.as_bytes()).await?;
-        self.send(sentinel, TYPE_SENTINEL, b"").await?;
 
         let mut raw: Vec<u8> = Vec::new();
         let mut truncated = false;
+        let mut first = true;
         loop {
-            let packet = read_packet(&mut self.stream).await?;
-            if packet.id == sentinel {
-                break;
-            }
+            let packet = if first {
+                read_packet(&mut self.stream).await?
+            } else {
+                // More output may follow a full-size packet; if nothing
+                // arrives shortly, the output was exactly that long.
+                match timeout(CONTINUATION, read_packet(&mut self.stream)).await {
+                    Ok(p) => p?,
+                    Err(_) => break,
+                }
+            };
             if packet.id != id || packet.kind != TYPE_RESPONSE {
                 continue;
             }
+            first = false;
             let room = MAX_OUTPUT.saturating_sub(raw.len());
             if packet.body.len() > room {
                 truncated = true;
             }
             raw.extend_from_slice(&packet.body[..packet.body.len().min(room)]);
+            if packet.body.len() < CHUNK {
+                break;
+            }
         }
         Ok(Output {
             text: strip_formatting(&String::from_utf8_lossy(&raw)),
