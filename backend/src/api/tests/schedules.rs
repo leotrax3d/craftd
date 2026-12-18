@@ -938,6 +938,66 @@ async fn crashed_servers_are_restarted_up_to_the_limit() {
     s.cleanup();
 }
 
+const FABRIC_LOG: [&str; 8] = [
+    "[init] Starting the Minecraft server...",
+    "[17:52:39] [main/INFO]: Loading Minecraft 26.4 with Fabric Loader 0.20.1",
+    "[17:52:39] [main/WARN]: Mod resolution failed",
+    "[17:52:39] [main/ERROR]: Incompatible mods found!",
+    "net.fabricmc.loader.impl.FormattedException: Some of your mods are incompatible with the game or each other!",
+    "         - Install almanac, version 1.26.11.1 or later.",
+    "         at net.fabricmc.loader.impl.FormattedException.ofLocalized(FormattedException.java:51)",
+    "2026-12-18T17:52:39.738Z\tWARN\tmc-server-runner\tMinecraft server failed. {\"exitCode\": 1}",
+];
+
+#[tokio::test]
+async fn the_limit_holds_when_docker_restarts_the_container_itself() {
+    let s = setup().await;
+    s.env
+        .state
+        .crash
+        .set_restart_delay(std::time::Duration::ZERO);
+    // A container from an old craftd: Docker restarts it on every exit.
+    s.env.docker.set_auto_restart(&s.container);
+    for line in FABRIC_LOG {
+        // Real Docker chunks end with the newline.
+        s.env.docker.append_log(&s.container, &format!("{line}\n"));
+    }
+    s.run();
+    for attempt in 1..=3 {
+        exited(&s);
+        crash::handle(&s.env.state, die(&s, Some(1))).await;
+        assert_eq!(starts(&s), attempt);
+    }
+    assert!(s
+        .calls()
+        .contains(&format!("disable_auto_restart {}", s.container)));
+    // Over the limit while Docker has already brought the container back:
+    // it is stopped and marked as crashed.
+    s.env.docker.set_auto_restart(&s.container);
+    s.env
+        .docker
+        .set_container_state(&s.container, ContainerState::Running, Health::None);
+    crash::handle(&s.env.state, die(&s, Some(1))).await;
+    assert_eq!(starts(&s), 3);
+    assert!(s.calls().contains(&format!("stop {}", s.container)));
+    assert_eq!(status(&s).await, "crashed");
+    let server = json_body(s.get(&s.path("")).await).await;
+    let reason = server["crash_reason"].as_str().expect("reason");
+    assert!(reason.contains("Incompatible mods found!"), "{reason}");
+    assert!(reason.contains("Install almanac"), "{reason}");
+    assert!(!reason.contains("mc-server-runner"), "{reason}");
+
+    // Starting it again clears the mark and the reason.
+    let res = Req::post(s.path("/start"), None)
+        .cookie(&s.admin)
+        .send(&s.env.app)
+        .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let server = json_body(s.get(&s.path("")).await).await;
+    assert_eq!(server["crash_reason"], Value::Null);
+    s.cleanup();
+}
+
 #[tokio::test]
 async fn clean_exits_and_stops_by_craftd_are_not_crashes() {
     let s = setup().await;

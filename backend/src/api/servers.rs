@@ -66,6 +66,9 @@ pub struct Server {
     pub permissions: Vec<Permission>,
     /// Whether the current user may delete the server (admins and the owner).
     pub can_delete: bool,
+    /// For a `crashed` server: the last relevant log lines of the crash
+    /// (e.g. "Incompatible mods found!"), if they could be read.
+    pub crash_reason: Option<String>,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -301,6 +304,7 @@ fn to_api(
         status,
         permissions: perms.list(),
         can_delete,
+        crash_reason: rec.crash_reason.filter(|_| status == ServerStatus::Crashed),
     }
 }
 

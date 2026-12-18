@@ -462,6 +462,7 @@
     "filesPage": "Dateien",
     "backupsPage": "Backups",
     "crashedHint": "Abgestürzt.",
+    "crashReason": "Letzte Log-Zeilen vor dem Absturz",
     "modsPage": "Mods",
     "statsPage": "Statistiken",
     "progress": {

@@ -185,7 +185,19 @@ export function ServerCard(props: {
           </div>
         )}
         {detail && <CreationProgressPanel status={status} onboarding={onboarding} />}
-        {status === 'crashed' && <p className="text-sm text-muted-foreground">{t('servers.crashedHint')}</p>}
+        {status === 'crashed' && (
+          <div className="space-y-1">
+            <p className="text-sm text-muted-foreground">{t('servers.crashedHint')}</p>
+            {server.crash_reason && (
+              <pre
+                aria-label={t('servers.crashReason')}
+                className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-2 text-xs"
+              >
+                {server.crash_reason}
+              </pre>
+            )}
+          </div>
+        )}
         {status === 'failed' && (
           <p className="text-sm text-muted-foreground">{t('servers.failedHint')}</p>
         )}

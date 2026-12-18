@@ -54,6 +54,8 @@ pub struct ServerRecord {
     /// Set when craftd gave up restarting a crashed server (unix seconds);
     /// cleared when the server is started again.
     pub crashed_at: Option<i64>,
+    /// Last relevant log lines of the crash that made craftd give up.
+    pub crash_reason: Option<String>,
 }
 
 /// A server row plus the permissions granted to one user.
@@ -232,7 +234,7 @@ pub async fn find(db: &SqlitePool, id: Uuid) -> sqlx::Result<Option<ServerRecord
         r#"SELECT id, name, owner_user_id, server_type AS "server_type: ServerType", version,
                   port, memory_mb, autopause AS "autopause: bool", container_id, created_at,
                   crash_restart AS "crash_restart: bool", crash_max_attempts, crash_window_min,
-                  crashed_at
+                  crashed_at, crash_reason
            FROM servers WHERE id = ?1"#,
         id,
     )
@@ -247,7 +249,7 @@ pub async fn list_with_container(db: &SqlitePool) -> sqlx::Result<Vec<ServerReco
         r#"SELECT id, name, owner_user_id, server_type AS "server_type: ServerType", version,
                   port, memory_mb, autopause AS "autopause: bool", container_id, created_at,
                   crash_restart AS "crash_restart: bool", crash_max_attempts, crash_window_min,
-                  crashed_at
+                  crashed_at, crash_reason
            FROM servers WHERE container_id IS NOT NULL"#,
     )
     .fetch_all(db)
@@ -279,12 +281,31 @@ pub async fn set_crash_policy(
     Ok(res.rows_affected() > 0)
 }
 
-/// Marks the server as crashed (`Some`) or clears the mark (`None`).
+/// Marks the server as crashed (`Some`) or clears the mark and the reason
+/// (`None`).
 pub async fn set_crashed(db: &SqlitePool, id: Uuid, at: Option<i64>) -> sqlx::Result<()> {
     let id = id.to_string();
-    sqlx::query!("UPDATE servers SET crashed_at = ?2 WHERE id = ?1", id, at)
-        .execute(db)
-        .await?;
+    sqlx::query!(
+        "UPDATE servers SET crashed_at = ?2, crash_reason = CASE WHEN ?2 IS NULL THEN NULL ELSE crash_reason END
+         WHERE id = ?1",
+        id,
+        at
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Stores why the server crashed (see [`set_crashed`]).
+pub async fn set_crash_reason(db: &SqlitePool, id: Uuid, reason: Option<&str>) -> sqlx::Result<()> {
+    let id = id.to_string();
+    sqlx::query!(
+        "UPDATE servers SET crash_reason = ?2 WHERE id = ?1",
+        id,
+        reason
+    )
+    .execute(db)
+    .await?;
     Ok(())
 }
 
@@ -309,7 +330,7 @@ pub async fn list_candidates(
         r#"SELECT s.id, s.name, s.owner_user_id, s.server_type AS "server_type: ServerType",
                   s.version, s.port, s.memory_mb, s.autopause AS "autopause: bool",
                   s.container_id, s.created_at, s.crash_restart AS "crash_restart: bool",
-                  s.crash_max_attempts, s.crash_window_min, s.crashed_at,
+                  s.crash_max_attempts, s.crash_window_min, s.crashed_at, s.crash_reason,
                   p.permissions AS granted
            FROM servers s
            LEFT JOIN server_permissions p ON p.server_id = s.id AND p.user_id = ?1
@@ -338,6 +359,7 @@ pub async fn list_candidates(
                 crash_max_attempts: r.crash_max_attempts,
                 crash_window_min: r.crash_window_min,
                 crashed_at: r.crashed_at,
+                crash_reason: r.crash_reason,
             },
             granted: r.granted,
         })

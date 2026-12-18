@@ -37,6 +37,7 @@ craftd watches the Docker event stream (no polling, so it costs nothing while id
 - A container that exits **unexpectedly with a non-zero exit code** is a crash. Exit code 0 (for example `stop` typed in the console, or itzg's autostop) is not a crash, and neither is a stop made through craftd (stop, restart, kill, delete, restore).
 - With crash handling enabled (default), craftd restarts the server after a short delay, **at most 3 times within 10 minutes**. Both numbers can be changed per server under Settings → Schedules (1 to 20 attempts, 1 to 1440 minutes; needs the `settings` permission).
 - When the limit is reached, craftd gives up, records the crash in the audit log and shows the status **Crashed** until someone starts the server manually. Starting it clears the status.
+- craftd also **stops the container** when it gives up, so the limit holds even if Docker restarts it on its own (containers created by old craftd versions had a Docker restart policy; craftd switches it off on every exit and at startup). The last relevant log lines (for example `Incompatible mods found!` with the missing dependencies) are stored as the crash reason and shown on the server card while the status is Crashed.
 - The attempt counter is kept in memory, so it starts fresh when craftd restarts.
 - Servers are created with the Docker restart policy `no`. craftd also switches the policy off for existing containers, so Docker and craftd never restart a server at the same time. As a consequence, servers do not start by themselves when the host reboots.
 

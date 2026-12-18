@@ -43,7 +43,7 @@ use crate::{
         self,
         audit::{self, Action, NewEntry},
     },
-    docker::{self, ContainerEvent, EventKind, ServerStatus, STOP_TIMEOUT_SECS},
+    docker::{self, ContainerEvent, EventKind, Managed, ServerStatus, STOP_TIMEOUT_SECS},
     live,
     state::SharedState,
 };
@@ -214,11 +214,15 @@ async fn disable_docker_restart_policies(state: &SharedState) {
         let Ok(managed) = docker::guard(&*state.docker, container, id).await else {
             continue;
         };
-        if managed.auto_restart() {
-            match state.docker.disable_auto_restart(&managed).await {
-                Ok(()) => tracing::info!(server = %id, "turned off the Docker restart policy"),
-                Err(e) => tracing::warn!(server = %id, "cannot turn off the restart policy: {e}"),
-            }
+        turn_off_docker_restart(state, id, &managed).await;
+    }
+}
+
+async fn turn_off_docker_restart(state: &SharedState, id: Uuid, managed: &Managed) {
+    if managed.auto_restart() {
+        match state.docker.disable_auto_restart(managed).await {
+            Ok(()) => tracing::info!(server = %id, "turned off the Docker restart policy"),
+            Err(e) => tracing::warn!(server = %id, "cannot turn off the restart policy: {e}"),
         }
     }
 }
@@ -263,6 +267,13 @@ async fn on_die(
     // The event only counts for the server's own container.
     if rec.container_id.as_deref() != Some(event.container_id.as_str()) {
         return Ok(());
+    }
+    // Docker must not restart the container behind craftd's back: that
+    // would bypass the limit below.
+    if let Some(container) = rec.container_id.as_deref() {
+        if let Ok(managed) = docker::guard(&*state.docker, container, id).await {
+            turn_off_docker_restart(state, id, &managed).await;
+        }
     }
     let now = db::now();
     if state.crash.is_expected(id, now) {
@@ -322,7 +333,9 @@ async fn give_up(
     code: i64,
     now: i64,
 ) -> sqlx::Result<()> {
+    let reason = stop_and_explain(state, id).await;
     db::servers::set_crashed(&state.db, id, Some(now)).await?;
+    db::servers::set_crash_reason(&state.db, id, reason.as_deref()).await?;
     db::autostart::set_desired_running(&state.db, id, false).await?;
     tracing::error!(server = %id, "server crashed and is not restarted again");
     record(
@@ -333,6 +346,106 @@ async fn give_up(
         format!("exit code {code}"),
     )
     .await
+}
+
+/// Makes sure the container stays down (Docker may have restarted it, see
+/// the module docs) and reads why it crashed from its log.
+async fn stop_and_explain(state: &SharedState, id: Uuid) -> Option<String> {
+    let rec = db::servers::find(&state.db, id).await.ok()??;
+    let managed = docker::guard(&*state.docker, rec.container_id.as_deref()?, id)
+        .await
+        .ok()?;
+    turn_off_docker_restart(state, id, &managed).await;
+    if managed.is_running() {
+        tracing::warn!(server = %id, "container is running after giving up, stopping it");
+        state.crash.expect_stop(id, db::now());
+        if let Err(e) = state.docker.stop(&managed).await {
+            tracing::error!(server = %id, "cannot stop the crashed server: {e}");
+        }
+    }
+    read_reason(state, &managed).await
+}
+
+/// Lines of the container log read for the crash reason.
+const REASON_TAIL: usize = 120;
+/// The log of a stopped container ends by itself; this is only a safety net.
+const REASON_READ_LIMIT: Duration = Duration::from_secs(5);
+const REASON_READ_BYTES: usize = 128 * 1024;
+
+async fn read_reason(state: &SharedState, managed: &Managed) -> Option<String> {
+    let mut stream = state.docker.logs(managed, REASON_TAIL);
+    let mut text = String::new();
+    let read = async {
+        while let Some(Ok(chunk)) = stream.next().await {
+            text.push_str(&chunk);
+            if text.len() > REASON_READ_BYTES {
+                break;
+            }
+        }
+    };
+    let _ = tokio::time::timeout(REASON_READ_LIMIT, read).await;
+    extract_reason(&text)
+}
+
+/// Longest crash reason stored, in characters.
+const REASON_MAX_CHARS: usize = 1500;
+/// Lines kept after the line that starts the reason.
+const REASON_MAX_LINES: usize = 12;
+/// Lines that mark where an error starts (matched case-sensitively).
+const ERROR_MARKERS: [&str; 6] = [
+    "Incompatible mods found",
+    "/ERROR]",
+    "Exception in thread",
+    "OutOfMemoryError",
+    "Failed to start the minecraft server",
+    "Mod resolution failed",
+];
+
+/// Picks the lines of a container log that explain why the server died: the
+/// last line that looks like the start of an error and what follows it
+/// (stack frames and the runner's own closing lines are left out). Without
+/// such a line, the last few lines. `None` for an empty log.
+pub fn extract_reason(log: &str) -> Option<String> {
+    let lines: Vec<String> = log
+        .lines()
+        .map(clean_line)
+        .filter(|l| !l.trim().is_empty())
+        .collect();
+    let start = lines
+        .iter()
+        .rposition(|l| ERROR_MARKERS.iter().any(|m| l.contains(m)))
+        .unwrap_or_else(|| lines.len().saturating_sub(5));
+    let picked: Vec<&str> = lines[start..]
+        .iter()
+        .map(String::as_str)
+        .filter(|l| !l.trim_start().starts_with("at ") && !l.contains("mc-server-runner"))
+        .take(REASON_MAX_LINES)
+        .collect();
+    if picked.is_empty() {
+        return None;
+    }
+    let text = picked.join("\n");
+    Some(text.chars().take(REASON_MAX_CHARS).collect())
+}
+
+/// Removes ANSI escape sequences (colours) and other control characters.
+fn clean_line(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            if chars.next() == Some('[') {
+                for next in chars.by_ref() {
+                    if next.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            }
+        } else if !c.is_control() || c == '\t' {
+            out.push(c);
+        }
+    }
+    out
 }
 
 async fn record(
@@ -423,6 +536,40 @@ mod tests {
         );
         // Zero attempts: never restart.
         assert_eq!(decide(&mut VecDeque::new(), 0, 0, 60), Decision::GiveUp);
+    }
+
+    #[test]
+    fn the_reason_starts_at_the_last_error_and_skips_noise() {
+        let log = "[init] Starting\n\
+            [17:52:39] [main/INFO]: Loading Minecraft 26.4\n\
+            [17:52:39] [main/ERROR]: Incompatible mods found!\n\
+            Some of your mods are incompatible\n\
+            \tat net.fabricmc.Foo.bar(Foo.java:1)\n\
+            \u{1b}[31m - Install almanac.\u{1b}[0m\n\
+            2026-12-18T17:52:39Z\tWARN\tmc-server-runner\tMinecraft server failed\n";
+        assert_eq!(
+            extract_reason(log).as_deref(),
+            Some(
+                "[17:52:39] [main/ERROR]: Incompatible mods found!\n\
+                 Some of your mods are incompatible\n - Install almanac."
+            )
+        );
+    }
+
+    #[test]
+    fn without_an_error_line_the_reason_is_the_end_of_the_log() {
+        let log: String = (1..=9).map(|i| format!("line {i}\n")).collect();
+        assert_eq!(
+            extract_reason(&log).as_deref(),
+            Some("line 5\nline 6\nline 7\nline 8\nline 9")
+        );
+        assert_eq!(extract_reason(""), None);
+        assert_eq!(extract_reason("\n  \n"), None);
+        let huge = format!("[x/ERROR]: {}", "a".repeat(5000));
+        assert_eq!(
+            extract_reason(&huge).map(|r| r.chars().count()),
+            Some(REASON_MAX_CHARS)
+        );
     }
 
     #[test]

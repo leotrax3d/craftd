@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, name, owner_user_id, server_type AS \"server_type: ServerType\", version,\n                  port, memory_mb, autopause AS \"autopause: bool\", container_id, created_at,\n                  crash_restart AS \"crash_restart: bool\", crash_max_attempts, crash_window_min,\n                  crashed_at\n           FROM servers WHERE container_id IS NOT NULL",
+  "query": "SELECT id, name, owner_user_id, server_type AS \"server_type: ServerType\", version,\n                  port, memory_mb, autopause AS \"autopause: bool\", container_id, created_at,\n                  crash_restart AS \"crash_restart: bool\", crash_max_attempts, crash_window_min,\n                  crashed_at, crash_reason\n           FROM servers WHERE id = ?1",
   "describe": {
     "columns": [
       {
@@ -156,10 +156,21 @@
             "name": "crashed_at"
           }
         }
+      },
+      {
+        "name": "crash_reason",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "servers",
+            "name": "crash_reason"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 0
+      "Right": 1
     },
     "nullable": [
       false,
@@ -175,8 +186,9 @@
       false,
       false,
       false,
+      true,
       true
     ]
   },
-  "hash": "d1f4db5fce8624e56439e395c04aaec9c2f489f02cc21f3c67fab9853fa0559e"
+  "hash": "3b593e7aaf484eafeace9f8a33797358f651d2df4c8af59329bf0879a23cff00"
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT s.id, s.name, s.owner_user_id, s.server_type AS \"server_type: ServerType\",\n                  s.version, s.port, s.memory_mb, s.autopause AS \"autopause: bool\",\n                  s.container_id, s.created_at, s.crash_restart AS \"crash_restart: bool\",\n                  s.crash_max_attempts, s.crash_window_min, s.crashed_at,\n                  p.permissions AS granted\n           FROM servers s\n           LEFT JOIN server_permissions p ON p.server_id = s.id AND p.user_id = ?1\n           WHERE ?2 OR s.owner_user_id = ?1 OR p.permissions IS NOT NULL\n           ORDER BY s.name COLLATE NOCASE, s.id",
+  "query": "SELECT s.id, s.name, s.owner_user_id, s.server_type AS \"server_type: ServerType\",\n                  s.version, s.port, s.memory_mb, s.autopause AS \"autopause: bool\",\n                  s.container_id, s.created_at, s.crash_restart AS \"crash_restart: bool\",\n                  s.crash_max_attempts, s.crash_window_min, s.crashed_at, s.crash_reason,\n                  p.permissions AS granted\n           FROM servers s\n           LEFT JOIN server_permissions p ON p.server_id = s.id AND p.user_id = ?1\n           WHERE ?2 OR s.owner_user_id = ?1 OR p.permissions IS NOT NULL\n           ORDER BY s.name COLLATE NOCASE, s.id",
   "describe": {
     "columns": [
       {
@@ -158,8 +158,19 @@
         }
       },
       {
-        "name": "granted",
+        "name": "crash_reason",
         "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "servers",
+            "name": "crash_reason"
+          }
+        }
+      },
+      {
+        "name": "granted",
+        "ordinal": 15,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -187,8 +198,9 @@
       false,
       false,
       true,
+      true,
       true
     ]
   },
-  "hash": "b5e1090f3f10bbca4ea017aae691b95784787fbb62bff5b4c0519b2071057468"
+  "hash": "ec7ff6a475ed348a1b57bd007a833dff65119ef6cbfd4dcc9ecaba2a05b3ad3a"
 }

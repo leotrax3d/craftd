@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE servers SET crashed_at = ?2, crash_reason = CASE WHEN ?2 IS NULL THEN NULL ELSE crash_reason END\n         WHERE id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "ab6f61c43dac1c02582eab6d1afc922db728fecfd5ea593bfa3246c469ce541a"
+}

@@ -32,4 +32,9 @@ permissions: Array<Permission>,
 /**
  * Whether the current user may delete the server (admins and the owner).
  */
-can_delete: boolean, };
+can_delete: boolean, 
+/**
+ * For a `crashed` server: the last relevant log lines of the crash
+ * (e.g. "Incompatible mods found!"), if they could be read.
+ */
+crash_reason: string | null, };
