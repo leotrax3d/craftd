@@ -4,6 +4,7 @@ mod api;
 mod auth;
 mod config;
 mod db;
+mod docker;
 mod error;
 mod frontend;
 mod state;
@@ -61,7 +62,24 @@ async fn main() -> anyhow::Result<()> {
         }
     });
     let secrets = auth::totp::SecretBox::load_or_create(&config.data_dir)?;
-    let state = state::AppState::new(db, config.public_url.as_ref(), secrets)?;
+    let paths = config::ServerPaths::resolve(&config)?;
+    let docker = docker::BollardDocker::connect().context("invalid Docker configuration")?;
+    tokio::spawn({
+        let docker = docker.clone();
+        async move {
+            match docker.ping().await {
+                Ok(()) => tracing::info!("connected to Docker"),
+                Err(e) => tracing::warn!("Docker is not reachable: {e}"),
+            }
+        }
+    });
+    let state = state::AppState::new(
+        db,
+        config.public_url.as_ref(),
+        secrets,
+        std::sync::Arc::new(docker),
+        paths,
+    )?;
 
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await

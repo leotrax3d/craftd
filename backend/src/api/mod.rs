@@ -3,6 +3,7 @@
 mod account;
 mod audit;
 mod auth;
+mod servers;
 mod setup;
 #[cfg(test)]
 mod tests;
@@ -84,6 +85,16 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route("/api/v1/users/{id}/password", put(users::reset_password))
         .route("/api/v1/users/{id}/totp", delete(users::reset_totp))
         .route("/api/v1/audit", get(audit::list))
+        // Servers: every handler checks per-server permissions itself.
+        .route("/api/v1/servers", get(servers::list).post(servers::create))
+        .route(
+            "/api/v1/servers/{id}",
+            get(servers::get).delete(servers::remove),
+        )
+        .route("/api/v1/servers/{id}/start", post(servers::start))
+        .route("/api/v1/servers/{id}/stop", post(servers::stop))
+        .route("/api/v1/servers/{id}/restart", post(servers::restart))
+        .route("/api/v1/servers/{id}/kill", post(servers::kill))
         .route_layer(from_fn(require_auth));
 
     let public = Router::new()

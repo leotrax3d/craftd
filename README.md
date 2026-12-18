@@ -18,7 +18,43 @@ create the first administrator account; afterwards the wizard is disabled.
 | `CRAFTD_BIND` | `0.0.0.0:8080` | listen address |
 | `CRAFTD_DATA_DIR` | `/data` | SQLite DB (`craftd.db`), 2FA key (`totp.key`), server data, backups |
 | `CRAFTD_PUBLIC_URL` | – | the URL you open craftd at, e.g. `https://craftd.example.com` |
+| `CRAFTD_HOST_DATA_DIR` | – | absolute path of `CRAFTD_DATA_DIR` on the Docker host; required when craftd itself runs in a container (see below) |
 | `CRAFTD_LOG` | `info` | log level |
+| `DOCKER_HOST` | local socket | Docker connection |
+
+### Server containers and `CRAFTD_HOST_DATA_DIR`
+
+Every Minecraft server runs in its own `itzg/minecraft-server` container
+(pulled automatically on first use), named `craftd-<id>` and labelled
+`craftd.managed=true` / `craftd.server_id=<id>`. craftd only ever touches
+containers carrying both labels with the matching id.
+
+Server files live in `CRAFTD_DATA_DIR/servers/<id>` and are bind-mounted to
+`/data` in the server container. Bind mounts are resolved by the Docker
+daemon on the host, so when craftd runs in a container its own path
+(`/data/...`) is not the host path. Set `CRAFTD_HOST_DATA_DIR` to the host
+directory mounted at `CRAFTD_DATA_DIR`; the provided `docker-compose.yml`
+mounts `/srv/craftd` and sets it accordingly. When craftd runs directly on
+the host, leave it unset.
+
+Container defaults:
+
+- The Minecraft EULA must be accepted when creating a server; only then is
+  `EULA=TRUE` set.
+- Autopause is on by default: the server is suspended while nobody is online
+  and wakes up on the next connection (`ENABLE_AUTOPAUSE=TRUE`,
+  `MAX_TICK_LAG=-1`, `NET_RAW` capability for the wake-up listener).
+- Memory: the chosen amount is the Java heap (`MEMORY`); the container limit
+  adds 25 % (at least 512 MiB) for JVM overhead, without swap.
+- A random RCON password is generated per server. It is stored only in the
+  database and the container environment and is never logged or sent to the
+  browser.
+- Port: the chosen host port (1024–65535, unique per craftd instance) is
+  mapped to 25565/tcp.
+- Logs are capped at 3 × 10 MB, the restart policy is `unless-stopped`, and
+  stopping waits up to 60 s for the world to be saved.
+- Deleting a server requires an explicit confirmation and can keep the
+  server's files on disk.
 
 ### Login, cookies and `CRAFTD_PUBLIC_URL`
 
@@ -56,6 +92,9 @@ create the first administrator account; afterwards the wizard is disabled.
 - **Administrator:** full access to everything, including user management
   (Users page) and the audit log. The last administrator cannot be deleted or
   demoted, and nobody can delete their own account or change their own role.
+- Only administrators create servers; the creator becomes the owner. Owners
+  have every permission on their server (capped by their role) and, like
+  administrators, may delete it.
 - **Moderator:** only sees servers they own or were given access to; per
   server it can be granted any of: view, console, control, files, players,
   backups, settings.
@@ -63,7 +102,9 @@ create the first administrator account; afterwards the wizard is disabled.
 - Resetting a user's password signs out all of that user's sessions; deleting
   a user signs them out immediately.
 - The audit log records sign-ins (including failed ones), sign-outs, 2FA
-  changes, backup code use and user management actions with user, time and client IP (never passwords). Entries
+  changes, backup code use, user management and server actions (create,
+  start, stop, restart, kill, delete) with user, time and client IP (never
+  passwords). Entries
   are kept for 365 days.
 
 ## Development

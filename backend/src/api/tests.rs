@@ -13,6 +13,7 @@ use axum::{
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
+mod servers;
 mod totp;
 
 use crate::{
@@ -31,10 +32,43 @@ const ADMIN: &str = "admin";
 const PASSWORD: &str = "correct horse battery";
 
 async fn test_app() -> Router {
+    test_env().await.app
+}
+
+/// The app plus direct access to its database and fake Docker daemon.
+struct TestEnv {
+    app: Router,
+    db: sqlx::SqlitePool,
+    docker: std::sync::Arc<crate::docker::fake::FakeDocker>,
+    paths: crate::config::ServerPaths,
+}
+
+async fn test_env() -> TestEnv {
     let db = db::connect_memory().await.expect("db");
     let store = HashedStore::new(db.clone()).expect("store");
-    let state = AppState::new(db, None, SecretBox::random()).expect("state");
-    crate::app(state, store)
+    let docker = std::sync::Arc::new(crate::docker::fake::FakeDocker::default());
+    let dir = std::env::temp_dir().join(format!(
+        "craftd-test-{}",
+        crate::auth::random_hex(8).expect("rnd")
+    ));
+    let paths = crate::config::ServerPaths {
+        data_dir: dir.clone(),
+        host_data_dir: dir,
+    };
+    let state = AppState::new(
+        db.clone(),
+        None,
+        SecretBox::random(),
+        docker.clone(),
+        paths.clone(),
+    )
+    .expect("state");
+    TestEnv {
+        app: crate::app(state, store),
+        db,
+        docker,
+        paths,
+    }
 }
 
 struct Req {

@@ -1,7 +1,77 @@
-//! Server queries. The table is a stub until the Docker integration lands.
+//! Server records. The container itself is managed by `crate::docker`.
 
-use sqlx::SqlitePool;
+use serde::{Deserialize, Serialize};
+use sqlx::{SqliteConnection, SqlitePool};
+use ts_rs::TS;
 use uuid::Uuid;
+
+/// Server software, passed to the itzg image as `TYPE`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, TS)]
+#[serde(rename_all = "UPPERCASE")]
+#[sqlx(type_name = "TEXT", rename_all = "UPPERCASE")]
+#[ts(export)]
+pub enum ServerType {
+    Vanilla,
+    Paper,
+    Fabric,
+    Forge,
+    Neoforge,
+}
+
+impl ServerType {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Vanilla => "VANILLA",
+            Self::Paper => "PAPER",
+            Self::Fabric => "FABRIC",
+            Self::Forge => "FORGE",
+            Self::Neoforge => "NEOFORGE",
+        }
+    }
+}
+
+/// A server row without its secrets.
+#[derive(Debug, Clone)]
+pub struct ServerRecord {
+    pub id: String,
+    pub name: String,
+    pub owner_user_id: Option<i64>,
+    pub server_type: ServerType,
+    pub version: String,
+    pub port: i64,
+    pub memory_mb: i64,
+    pub autopause: bool,
+    pub container_id: Option<String>,
+    pub created_at: i64,
+}
+
+/// A server row plus the permissions granted to one user.
+pub struct ServerWithGrant {
+    pub server: ServerRecord,
+    pub granted: Option<i64>,
+}
+
+/// A new server. No `Debug`: contains the RCON password.
+pub struct NewServer<'a> {
+    pub id: Uuid,
+    pub name: &'a str,
+    pub owner_user_id: i64,
+    pub server_type: ServerType,
+    pub version: &'a str,
+    pub port: u16,
+    pub memory_mb: u32,
+    pub autopause: bool,
+    pub rcon_password: &'a str,
+    pub now: i64,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum InsertError {
+    #[error("port already used by another server")]
+    PortTaken,
+    #[error(transparent)]
+    Db(#[from] sqlx::Error),
+}
 
 /// What the permission check needs to know about a user and a server.
 pub struct Access {
@@ -11,7 +81,6 @@ pub struct Access {
 }
 
 /// `None` if the server does not exist.
-#[allow(dead_code)] // used through auth::permissions by the server endpoints
 pub async fn access(
     db: &SqlitePool,
     server_id: Uuid,
@@ -29,4 +98,116 @@ pub async fn access(
     )
     .fetch_optional(db)
     .await
+}
+
+/// Inserts a server. The EULA counts as accepted now: servers are only
+/// created after the user accepted it.
+pub async fn insert(conn: &mut SqliteConnection, s: &NewServer<'_>) -> Result<(), InsertError> {
+    let id = s.id.to_string();
+    let server_type = s.server_type.as_str();
+    let port = i64::from(s.port);
+    let memory_mb = i64::from(s.memory_mb);
+    let res = sqlx::query!(
+        r#"INSERT INTO servers (id, name, owner_user_id, server_type, version, port, memory_mb,
+                                autopause, eula_accepted_at, rcon_password, created_at, updated_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?9, ?9)"#,
+        id,
+        s.name,
+        s.owner_user_id,
+        server_type,
+        s.version,
+        port,
+        memory_mb,
+        s.autopause,
+        s.now,
+        s.rcon_password,
+    )
+    .execute(conn)
+    .await;
+    match res {
+        Ok(_) => Ok(()),
+        Err(sqlx::Error::Database(e)) if e.is_unique_violation() => Err(InsertError::PortTaken),
+        Err(e) => Err(e.into()),
+    }
+}
+
+pub async fn set_container_id(
+    db: &SqlitePool,
+    id: Uuid,
+    container_id: &str,
+    now: i64,
+) -> sqlx::Result<()> {
+    let id = id.to_string();
+    sqlx::query!(
+        "UPDATE servers SET container_id = ?2, updated_at = ?3 WHERE id = ?1",
+        id,
+        container_id,
+        now,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn find(db: &SqlitePool, id: Uuid) -> sqlx::Result<Option<ServerRecord>> {
+    let id = id.to_string();
+    sqlx::query_as!(
+        ServerRecord,
+        r#"SELECT id, name, owner_user_id, server_type AS "server_type: ServerType", version,
+                  port, memory_mb, autopause AS "autopause: bool", container_id, created_at
+           FROM servers WHERE id = ?1"#,
+        id,
+    )
+    .fetch_optional(db)
+    .await
+}
+
+/// Servers `user_id` might see: all servers if `all`, otherwise the ones
+/// they own or have a grant on. The caller decides visibility with
+/// `auth::permissions::effective`.
+pub async fn list_candidates(
+    db: &SqlitePool,
+    user_id: i64,
+    all: bool,
+) -> sqlx::Result<Vec<ServerWithGrant>> {
+    let rows = sqlx::query!(
+        r#"SELECT s.id, s.name, s.owner_user_id, s.server_type AS "server_type: ServerType",
+                  s.version, s.port, s.memory_mb, s.autopause AS "autopause: bool",
+                  s.container_id, s.created_at, p.permissions AS granted
+           FROM servers s
+           LEFT JOIN server_permissions p ON p.server_id = s.id AND p.user_id = ?1
+           WHERE ?2 OR s.owner_user_id = ?1 OR p.permissions IS NOT NULL
+           ORDER BY s.name COLLATE NOCASE, s.id"#,
+        user_id,
+        all,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| ServerWithGrant {
+            server: ServerRecord {
+                id: r.id,
+                name: r.name,
+                owner_user_id: r.owner_user_id,
+                server_type: r.server_type,
+                version: r.version,
+                port: r.port,
+                memory_mb: r.memory_mb,
+                autopause: r.autopause,
+                container_id: r.container_id,
+                created_at: r.created_at,
+            },
+            granted: r.granted,
+        })
+        .collect())
+}
+
+/// Deletes the server; its grants go with it (ON DELETE CASCADE).
+pub async fn delete(conn: &mut SqliteConnection, id: Uuid) -> sqlx::Result<bool> {
+    let id = id.to_string();
+    let res = sqlx::query!("DELETE FROM servers WHERE id = ?1", id)
+        .execute(conn)
+        .await?;
+    Ok(res.rows_affected() > 0)
 }

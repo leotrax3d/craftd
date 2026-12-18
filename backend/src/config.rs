@@ -8,7 +8,47 @@ use anyhow::{bail, Context};
 pub struct Config {
     pub bind: SocketAddr,
     pub data_dir: PathBuf,
+    /// `CRAFTD_HOST_DATA_DIR`: where `data_dir` is on the Docker host, if
+    /// craftd itself runs in a container. Used as bind mount source.
+    pub host_data_dir: Option<PathBuf>,
     pub public_url: Option<PublicUrl>,
+}
+
+/// Where server data lives, as seen by craftd and by the Docker daemon.
+#[derive(Debug, Clone)]
+pub struct ServerPaths {
+    /// `CRAFTD_DATA_DIR` as seen by craftd.
+    pub data_dir: PathBuf,
+    /// The same directory as seen by the Docker daemon (absolute).
+    pub host_data_dir: PathBuf,
+}
+
+impl ServerPaths {
+    /// Resolves the host path: `CRAFTD_HOST_DATA_DIR` if set, otherwise
+    /// the absolute `data_dir` (craftd runs directly on the host).
+    pub fn resolve(config: &Config) -> anyhow::Result<Self> {
+        let host_data_dir = match &config.host_data_dir {
+            Some(dir) => dir.clone(),
+            None => std::fs::canonicalize(&config.data_dir).with_context(|| {
+                format!("failed to resolve data dir {}", config.data_dir.display())
+            })?,
+        };
+        Ok(Self {
+            data_dir: config.data_dir.clone(),
+            host_data_dir,
+        })
+    }
+
+    /// Directory of one server, for craftd's own file access. Built from the
+    /// UUID only, never from user input.
+    pub fn server_dir(&self, id: uuid::Uuid) -> PathBuf {
+        self.data_dir.join("servers").join(id.to_string())
+    }
+
+    /// The same directory on the Docker host (bind mount source).
+    pub fn host_server_dir(&self, id: uuid::Uuid) -> PathBuf {
+        self.host_data_dir.join("servers").join(id.to_string())
+    }
 }
 
 /// The externally visible URL of the panel (`CRAFTD_PUBLIC_URL`).
@@ -24,6 +64,16 @@ impl Config {
         let bind = std::env::var("CRAFTD_BIND").unwrap_or_else(|_| "0.0.0.0:8080".to_string());
         let bind = bind.parse().context("invalid CRAFTD_BIND")?;
         let data_dir = std::env::var("CRAFTD_DATA_DIR").unwrap_or_else(|_| "/data".to_string());
+        let host_data_dir = match std::env::var("CRAFTD_HOST_DATA_DIR") {
+            Ok(v) if !v.trim().is_empty() => {
+                let dir = PathBuf::from(v.trim());
+                if !dir.is_absolute() {
+                    bail!("CRAFTD_HOST_DATA_DIR must be an absolute path");
+                }
+                Some(dir)
+            }
+            _ => None,
+        };
         let public_url = match std::env::var("CRAFTD_PUBLIC_URL") {
             Ok(v) if !v.trim().is_empty() => {
                 Some(PublicUrl::parse(&v).context("invalid CRAFTD_PUBLIC_URL")?)
@@ -33,6 +83,7 @@ impl Config {
         Ok(Self {
             bind,
             data_dir: PathBuf::from(data_dir),
+            host_data_dir,
             public_url,
         })
     }

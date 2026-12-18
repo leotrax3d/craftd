@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO servers (id, name, owner_user_id, server_type, version, port, memory_mb,\n                                autopause, eula_accepted_at, rcon_password, created_at, updated_at)\n           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?9, ?9)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 10
+    },
+    "nullable": []
+  },
+  "hash": "e59c1480814514699e3f7c340b61f8dfd25b0f346773a5cef7e2d79b4d153d38"
+}

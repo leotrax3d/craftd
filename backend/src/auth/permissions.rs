@@ -42,7 +42,7 @@ use crate::{
 /// A single permission on a server. The discriminant is its bit in
 /// `server_permissions.permissions`; never renumber existing variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(dead_code)] // used by the server endpoints
+#[allow(dead_code)] // some permissions are used by later features
 pub enum Permission {
     /// See the server, its status and logs.
     View = 1 << 0,
@@ -111,7 +111,6 @@ fn server_not_found() -> ApiError {
 /// exactly like servers that do not exist, so their existence is not leaked.
 /// A visible server without the requested permission yields `403 forbidden`.
 /// Admins pass for every existing server.
-#[allow(dead_code)] // used by the server endpoints
 pub async fn require_server_permission(
     db: &SqlitePool,
     user: &User,
@@ -208,12 +207,16 @@ mod tests {
         let [admin, owner, moderator, viewer, stranger] = users.try_into().expect("5 users");
 
         let server = Uuid::from_u128(1);
-        sqlx::query("INSERT INTO servers (id, name, owner_user_id, created_at, updated_at) VALUES (?1, 's', ?2, 0, 0)")
-            .bind(server.to_string())
-            .bind(owner.id)
-            .execute(&db)
-            .await
-            .expect("server");
+        sqlx::query(
+            "INSERT INTO servers (id, name, owner_user_id, server_type, version, port, memory_mb,
+                                  eula_accepted_at, rcon_password, created_at, updated_at)
+             VALUES (?1, 's', ?2, 'VANILLA', 'LATEST', 25565, 2048, 0, 'x', 0, 0)",
+        )
+        .bind(server.to_string())
+        .bind(owner.id)
+        .execute(&db)
+        .await
+        .expect("server");
         for (u, perms) in [
             (&moderator, Console as i64),
             (&viewer, Permissions::ALL.0 as i64),

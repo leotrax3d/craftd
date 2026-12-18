@@ -1,0 +1,416 @@
+//! Docker integration: one `itzg/minecraft-server` container per server.
+//!
+//! # Safety model
+//!
+//! craftd has access to the Docker socket, which is effectively root on the
+//! host. It therefore only ever touches containers labelled
+//! `craftd.managed=true` and `craftd.server_id=<uuid>`:
+//!
+//! - Containers are only created through [`DockerApi::create`], which always
+//!   sets both labels from [`ContainerSpec::server_id`].
+//! - Every operation on an existing container takes a [`Managed`] handle.
+//!   The only way to get one is [`guard`], which inspects the container and
+//!   checks both labels against the server id first. Code outside this
+//!   module cannot construct a [`Managed`] itself.
+//! - The Docker API is never exposed to clients; handlers only call the
+//!   small set of operations below.
+
+mod client;
+#[cfg(test)]
+pub mod fake;
+
+use std::{collections::HashMap, path::PathBuf};
+
+use async_trait::async_trait;
+use serde::Serialize;
+use ts_rs::TS;
+use uuid::Uuid;
+
+pub use client::BollardDocker;
+
+use crate::db::servers::ServerType;
+
+/// Image every server runs. `latest` selects a current Java version.
+pub const IMAGE: &str = "itzg/minecraft-server:latest";
+pub const LABEL_MANAGED: &str = "craftd.managed";
+pub const LABEL_SERVER_ID: &str = "craftd.server_id";
+/// Minecraft port inside the container.
+pub const MINECRAFT_PORT: u16 = 25565;
+/// Seconds Docker waits for a graceful stop (world save) before killing.
+pub const STOP_TIMEOUT_SECS: i64 = 60;
+
+#[derive(Debug, thiserror::Error)]
+pub enum DockerError {
+    /// The container does not exist.
+    #[error("container not found")]
+    NotFound,
+    /// The container exists but is not labelled as this craftd server.
+    #[error("container is not managed by craftd for this server")]
+    NotManaged,
+    /// Docker refused the operation in the container's current state.
+    #[error("docker conflict: {0}")]
+    Conflict(String),
+    /// Docker is unreachable or returned an unexpected error.
+    #[error("docker error: {0}")]
+    Other(String),
+}
+
+/// Container state as craftd sees it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum ServerStatus {
+    /// Running and healthy (or without health information).
+    Running,
+    /// Running, but the server is still starting up.
+    Starting,
+    Stopped,
+    Stopping,
+    Restarting,
+    /// Paused with `docker pause` (not the itzg autopause).
+    Paused,
+    /// The container does not exist (removed outside craftd or never created).
+    Missing,
+    /// The state could not be determined (Docker unreachable, label mismatch).
+    Unknown,
+}
+
+/// Raw container state from Docker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContainerState {
+    Created,
+    Running,
+    Paused,
+    Restarting,
+    Removing,
+    Exited,
+    Dead,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Health {
+    None,
+    Starting,
+    Healthy,
+    Unhealthy,
+}
+
+/// The parts of `docker inspect` craftd uses.
+#[derive(Debug, Clone)]
+pub struct ContainerInfo {
+    /// Full container id.
+    pub id: String,
+    pub labels: HashMap<String, String>,
+    pub state: ContainerState,
+    pub health: Health,
+}
+
+impl ContainerInfo {
+    pub fn status(&self) -> ServerStatus {
+        match self.state {
+            ContainerState::Running if self.health == Health::Starting => ServerStatus::Starting,
+            ContainerState::Running => ServerStatus::Running,
+            ContainerState::Created | ContainerState::Exited | ContainerState::Dead => {
+                ServerStatus::Stopped
+            }
+            ContainerState::Paused => ServerStatus::Paused,
+            ContainerState::Restarting => ServerStatus::Restarting,
+            ContainerState::Removing => ServerStatus::Stopping,
+            ContainerState::Unknown => ServerStatus::Unknown,
+        }
+    }
+}
+
+/// A container that [`guard`] verified to belong to a craftd server.
+/// Cannot be constructed outside this module.
+#[derive(Debug)]
+pub struct Managed {
+    id: String,
+    info: ContainerInfo,
+}
+
+impl Managed {
+    /// Full container id.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn status(&self) -> ServerStatus {
+        self.info.status()
+    }
+
+    pub fn is_running(&self) -> bool {
+        matches!(
+            self.info.state,
+            ContainerState::Running | ContainerState::Restarting | ContainerState::Paused
+        )
+    }
+}
+
+/// Checks that `labels` mark a container managed by craftd for `server_id`.
+pub fn check_labels(labels: &HashMap<String, String>, server_id: Uuid) -> Result<(), DockerError> {
+    let managed = labels.get(LABEL_MANAGED).map(String::as_str) == Some("true");
+    let id = server_id.to_string();
+    let matches = labels.get(LABEL_SERVER_ID) == Some(&id);
+    if managed && matches {
+        Ok(())
+    } else {
+        Err(DockerError::NotManaged)
+    }
+}
+
+/// The single entry point for operations on existing containers: inspects
+/// `container` and returns a [`Managed`] handle only if it is labelled as
+/// the craftd container of `server_id`.
+pub async fn guard(
+    docker: &dyn DockerApi,
+    container: &str,
+    server_id: Uuid,
+) -> Result<Managed, DockerError> {
+    let info = docker
+        .inspect(container)
+        .await?
+        .ok_or(DockerError::NotFound)?;
+    if let Err(e) = check_labels(&info.labels, server_id) {
+        tracing::warn!(%server_id, "refusing to touch container without matching craftd labels");
+        return Err(e);
+    }
+    Ok(Managed {
+        id: info.id.clone(),
+        info,
+    })
+}
+
+/// The minimal Docker interface craftd needs. Implemented by
+/// [`BollardDocker`] and by a fake for tests.
+#[async_trait]
+pub trait DockerApi: Send + Sync {
+    /// `None` if the container does not exist. Read-only; use [`guard`]
+    /// instead of calling this directly.
+    async fn inspect(&self, container: &str) -> Result<Option<ContainerInfo>, DockerError>;
+    /// Pulls `image` unless it is already present.
+    async fn ensure_image(&self, image: &str) -> Result<(), DockerError>;
+    /// Creates (but does not start) the container and returns its id. The
+    /// craftd labels are always set from `spec.server_id`.
+    async fn create(&self, spec: &ContainerSpec) -> Result<String, DockerError>;
+    async fn start(&self, c: &Managed) -> Result<(), DockerError>;
+    /// Graceful stop, killed after [`STOP_TIMEOUT_SECS`].
+    async fn stop(&self, c: &Managed) -> Result<(), DockerError>;
+    async fn restart(&self, c: &Managed) -> Result<(), DockerError>;
+    async fn kill(&self, c: &Managed) -> Result<(), DockerError>;
+    /// Removes the container (forcefully if it is still running). Bind
+    /// mounted server data is not touched.
+    async fn remove(&self, c: &Managed) -> Result<(), DockerError>;
+}
+
+/// Everything needed to create a server container. No `Debug`: the
+/// environment contains the RCON password.
+pub struct ContainerSpec {
+    pub server_id: Uuid,
+    pub image: &'static str,
+    /// `KEY=value` pairs.
+    pub env: Vec<String>,
+    pub host_port: u16,
+    /// Container memory limit (heap plus JVM overhead).
+    pub memory_bytes: i64,
+    /// Host path bind mounted to `/data`.
+    pub bind_source: PathBuf,
+    pub autopause: bool,
+}
+
+impl ContainerSpec {
+    pub fn container_name(&self) -> String {
+        format!("craftd-{}", self.server_id)
+    }
+
+    pub fn labels(&self) -> HashMap<String, String> {
+        HashMap::from([
+            (LABEL_MANAGED.to_string(), "true".to_string()),
+            (LABEL_SERVER_ID.to_string(), self.server_id.to_string()),
+        ])
+    }
+}
+
+/// Settings of a server that end up in its container.
+pub struct ServerSettings<'a> {
+    pub server_id: Uuid,
+    pub server_type: ServerType,
+    pub version: &'a str,
+    pub port: u16,
+    /// Java heap in MiB.
+    pub memory_mb: u32,
+    pub autopause: bool,
+    /// The `EULA` variable is only set when the user accepted the EULA.
+    pub eula_accepted: bool,
+    pub rcon_password: &'a str,
+    pub bind_source: PathBuf,
+}
+
+/// JVM overhead on top of the heap: 25 %, at least 512 MiB.
+pub fn container_memory_mb(heap_mb: u32) -> u32 {
+    heap_mb + (heap_mb / 4).max(512)
+}
+
+/// Builds the container spec for a server (see the itzg documentation for
+/// the variables).
+pub fn container_spec(s: &ServerSettings<'_>) -> ContainerSpec {
+    let mut env = vec![
+        format!("TYPE={}", s.server_type.as_str()),
+        format!("VERSION={}", s.version),
+        format!("MEMORY={}M", s.memory_mb),
+        "ENABLE_RCON=true".to_string(),
+        format!("RCON_PASSWORD={}", s.rcon_password),
+    ];
+    if s.eula_accepted {
+        env.push("EULA=TRUE".to_string());
+    }
+    if s.autopause {
+        // Autopause suspends the JVM when no player is online and wakes it
+        // on the next connection attempt. The server watchdog must be off,
+        // otherwise it kills the server after resuming.
+        env.push("ENABLE_AUTOPAUSE=TRUE".to_string());
+        env.push("MAX_TICK_LAG=-1".to_string());
+    } else {
+        env.push("ENABLE_AUTOPAUSE=FALSE".to_string());
+    }
+    ContainerSpec {
+        server_id: s.server_id,
+        image: IMAGE,
+        env,
+        host_port: s.port,
+        memory_bytes: i64::from(container_memory_mb(s.memory_mb)) * 1024 * 1024,
+        bind_source: s.bind_source.clone(),
+        autopause: s.autopause,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{fake::FakeDocker, *};
+
+    fn settings(eula: bool, autopause: bool) -> ServerSettings<'static> {
+        ServerSettings {
+            server_id: Uuid::from_u128(7),
+            server_type: ServerType::Paper,
+            version: "1.21.4",
+            port: 25570,
+            memory_mb: 2048,
+            autopause,
+            eula_accepted: eula,
+            rcon_password: "secret",
+            bind_source: PathBuf::from("/srv/craftd/servers/x"),
+        }
+    }
+
+    #[test]
+    fn spec_sets_labels_env_and_limits() {
+        let spec = container_spec(&settings(true, true));
+        assert_eq!(spec.labels()[LABEL_MANAGED], "true");
+        assert_eq!(
+            spec.labels()[LABEL_SERVER_ID],
+            Uuid::from_u128(7).to_string()
+        );
+        assert_eq!(
+            spec.container_name(),
+            format!("craftd-{}", Uuid::from_u128(7))
+        );
+        for var in [
+            "TYPE=PAPER",
+            "VERSION=1.21.4",
+            "MEMORY=2048M",
+            "EULA=TRUE",
+            "ENABLE_RCON=true",
+            "RCON_PASSWORD=secret",
+            "ENABLE_AUTOPAUSE=TRUE",
+            "MAX_TICK_LAG=-1",
+        ] {
+            assert!(spec.env.iter().any(|e| e == var), "missing {var}");
+        }
+        assert_eq!(spec.memory_bytes, 2560 * 1024 * 1024);
+        assert_eq!(spec.host_port, 25570);
+    }
+
+    #[test]
+    fn eula_only_after_acceptance_and_autopause_optional() {
+        let spec = container_spec(&settings(false, false));
+        assert!(!spec.env.iter().any(|e| e.starts_with("EULA=")));
+        assert!(spec.env.iter().any(|e| e == "ENABLE_AUTOPAUSE=FALSE"));
+        assert!(!spec.env.iter().any(|e| e.starts_with("MAX_TICK_LAG")));
+    }
+
+    #[test]
+    fn container_memory_adds_overhead() {
+        assert_eq!(container_memory_mb(1024), 1536);
+        assert_eq!(container_memory_mb(8192), 10240);
+    }
+
+    #[test]
+    fn status_from_state() {
+        let info = |state, health| ContainerInfo {
+            id: "c".into(),
+            labels: HashMap::new(),
+            state,
+            health,
+        };
+        assert_eq!(
+            info(ContainerState::Running, Health::Healthy).status(),
+            ServerStatus::Running
+        );
+        assert_eq!(
+            info(ContainerState::Running, Health::Starting).status(),
+            ServerStatus::Starting
+        );
+        assert_eq!(
+            info(ContainerState::Exited, Health::None).status(),
+            ServerStatus::Stopped
+        );
+        assert_eq!(
+            info(ContainerState::Created, Health::None).status(),
+            ServerStatus::Stopped
+        );
+    }
+
+    #[tokio::test]
+    async fn guard_accepts_only_matching_managed_containers() {
+        let docker = FakeDocker::default();
+        let server = Uuid::from_u128(1);
+        let other = Uuid::from_u128(2);
+
+        let ok = docker.insert_container(FakeDocker::managed_labels(server));
+        let g = guard(&docker, &ok, server).await.expect("managed");
+        assert_eq!(g.id(), ok);
+
+        // Labelled for a different server.
+        assert!(matches!(
+            guard(&docker, &ok, other).await,
+            Err(DockerError::NotManaged)
+        ));
+        // Not managed by craftd at all.
+        let foreign = docker.insert_container(HashMap::new());
+        assert!(matches!(
+            guard(&docker, &foreign, server).await,
+            Err(DockerError::NotManaged)
+        ));
+        // Right server id, but craftd.managed missing or not "true".
+        let mut labels = FakeDocker::managed_labels(server);
+        labels.insert(LABEL_MANAGED.into(), "false".into());
+        let half = docker.insert_container(labels);
+        assert!(matches!(
+            guard(&docker, &half, server).await,
+            Err(DockerError::NotManaged)
+        ));
+        let mut labels = FakeDocker::managed_labels(server);
+        labels.remove(LABEL_MANAGED);
+        let half = docker.insert_container(labels);
+        assert!(matches!(
+            guard(&docker, &half, server).await,
+            Err(DockerError::NotManaged)
+        ));
+        // Missing container.
+        assert!(matches!(
+            guard(&docker, "nope", server).await,
+            Err(DockerError::NotFound)
+        ));
+    }
+}

@@ -1,6 +1,6 @@
 //! Audit log: who did what, when, from where.
 //!
-//! Entries are written for authentication and user-management actions.
+//! Entries are written for authentication, user-management and server actions.
 //! They must never contain secrets (passwords, hashes, tokens).
 
 use std::net::IpAddr;
@@ -30,6 +30,12 @@ pub enum Action {
     TotpReset,
     BackupCodesRegenerate,
     BackupCodeUsed,
+    ServerCreate,
+    ServerStart,
+    ServerStop,
+    ServerRestart,
+    ServerKill,
+    ServerDelete,
 }
 
 impl Action {
@@ -48,6 +54,12 @@ impl Action {
             Self::TotpReset => "user.totp_reset",
             Self::BackupCodesRegenerate => "user.backup_codes_regenerate",
             Self::BackupCodeUsed => "auth.backup_code_used",
+            Self::ServerCreate => "server.create",
+            Self::ServerStart => "server.start",
+            Self::ServerStop => "server.stop",
+            Self::ServerRestart => "server.restart",
+            Self::ServerKill => "server.kill",
+            Self::ServerDelete => "server.delete",
         }
     }
 }
@@ -56,8 +68,8 @@ impl Action {
 pub struct NewEntry<'a> {
     pub action: Action,
     pub actor: Option<&'a User>,
-    /// Target user of the action (id, username), if any.
-    pub target: Option<(i64, &'a str)>,
+    /// Target of the action (type, id, name), if any.
+    pub target: Option<(&'static str, String, &'a str)>,
     /// Short non-secret detail, e.g. `viewer -> admin`.
     pub details: Option<String>,
     pub ip: Option<IpAddr>,
@@ -80,7 +92,12 @@ impl<'a> NewEntry<'a> {
     }
 
     pub fn target_user(mut self, id: i64, username: &'a str) -> Self {
-        self.target = Some((id, username));
+        self.target = Some(("user", id.to_string(), username));
+        self
+    }
+
+    pub fn target_server(mut self, id: uuid::Uuid, name: &'a str) -> Self {
+        self.target = Some(("server", id.to_string(), name));
         self
     }
 
@@ -118,7 +135,7 @@ pub async fn record(
     let actor_id = entry.actor.map(|u| u.id);
     let actor_name = entry.actor.map(|u| u.username.as_str());
     let (target_type, target_id, target_name) = match entry.target {
-        Some((id, name)) => (Some("user"), Some(id.to_string()), Some(name)),
+        Some((kind, id, name)) => (Some(kind), Some(id), Some(name)),
         None => (None, None, None),
     };
     let ip = entry.ip.map(|ip| ip.to_canonical().to_string());
