@@ -1,3 +1,4 @@
+import { Inventory } from './Inventory'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, DoorOpen, ListMinus, ListPlus, Shield, ShieldOff, Trash2, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -93,6 +94,7 @@ function Players({ id }: { id: string }) {
               method === 'rcon'
                 ? (row) => (
                     <div className="flex items-center">
+                      <Inventory id={id} name={row.name} editable={server?.permissions.includes("console") ?? false} />
                       <OpButton name={row.name} isOp={hasName(opNames, row.name)} disabled={busy} onToggle={toggleOp} />
                       <Button
                         variant="ghost"

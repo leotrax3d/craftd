@@ -529,3 +529,4 @@ pub async fn kick(
         output: Some(output),
     }))
 }
+pub mod inventory;

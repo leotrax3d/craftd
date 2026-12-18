@@ -1,405 +1,154 @@
 #!/usr/bin/env python3
-"""Draws the preset server icons (original 16x16 pixel art, scaled 4x to 64x64).
-
-Usage: python3 make-server-icons.py <output dir>
-Needs Pillow. The icons are original work released with craftd (AGPL-3.0).
-"""
+"""Original craftd badges. Usage: make-server-icons.py output_dir [preview.png]."""
 import sys
 from pathlib import Path
+from PIL import Image, ImageDraw, ImageFilter
 
-from PIL import Image
-
-N = 16
-SCALE = 4
-
-
-def rgb(h):
-    h = h.lstrip('#')
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+INK = '#10142b'
+GOLD = '#ffb737'
+LIGHT = '#fff6aa'
+ICE = '#98efff'
+BLUE = '#438bea'
+WHITE = '#faffff'
 
 
-def shade(c, f):
-    return tuple(max(0, min(255, int(v * f))) for v in c[:3]) + (255,)
+def badge(name, glow):
+    image = Image.new('RGB', (32, 32))
+    for y in range(32):
+        for x in range(32):
+            k = max(0, 1 - ((x-15)**2 + (y-13)**2)**0.5/24)**2
+            image.putpixel((x, y), tuple(round(b + k*v) for b, v in zip((14, 17, 36), glow)))
+    bg = ImageDraw.Draw(image)
+    for x, y in [(5, 9), (24, 4), (26, 22), (9, 26), (3, 18), (18, 5)]:
+        bg.point((x, y), '#a5b9df')
+    bg.line((6, 4, 6, 8), WHITE)
+    bg.line((4, 6, 8, 6), WHITE)
+    layer = Image.new('RGBA', image.size)
+    d = ImageDraw.Draw(layer)
+    p, r, e = d.polygon, d.rectangle, d.ellipse
+    if name == 'sword':
+        p([5,24, 14,15, 17,18, 8,27], '#c36847')
+        p([11,17, 23,5, 27,4, 26,10, 15,21], WHITE)
+        p([13,19, 26,6, 26,10, 15,21], ICE)
+        p([15,20, 26,9, 26,11, 16,21], BLUE)
+        p([7,14, 12,15, 18,21, 18,25, 16,24, 7,16], GOLD)
+        d.line((8,14,17,23), LIGHT)
+        r((11,17,14,20), BLUE)
+        r((4,24,7,27), GOLD)
+        r((4,24,5,25), LIGHT)
+    elif name == 'pickaxe':
+        p([4,25, 21,8, 24,11, 7,28], '#c97543')
+        d.line((4,25,21,8), GOLD)
+        p([6,10, 13,5, 19,5, 26,12, 26,19, 22,26, 22,18, 14,10], BLUE)
+        p([6,10, 13,5, 19,5, 26,12, 26,19, 23,23, 24,15, 16,8], '#32eed5')
+        d.line((7,9,13,5,19,5,26,12), WHITE)
+        r((17,8,22,13), '#17518d')
+        r((18,8,21,11), ICE)
+    elif name == 'tree':
+        p([4,23, 15,20, 27,23, 23,27, 16,29, 8,27], '#985640')
+        p([4,23, 15,20, 27,23, 16,26], '#b6f758')
+        r((13,13,18,23), '#723540')
+        r((14,15,15,22), '#ffad51')
+        for x, y in [(9,13),(21,13),(15,8)]:
+            e((x-6,y-5,x+6,y+6),'#08756b')
+            e((x-6,y-5,x+5,y+3),'#28cf76')
+            e((x-5,y-5,x+2,y-2),'#c4fc62')
+        for x,y in [(9,12),(21,14),(15,9)]:
+            r((x,y,x+1,y+1),'#ff5b50')
+    elif name in ('house','castle'):
+        r((7,14,24,25),'#b2b6e2')
+        r((7,14,16,25),'#fff2c6')
+        if name == 'house':
+            r((20,7,22,13),'#ffb35a')
+            p([3,16,15,4,16,4,28,16],'#a63257')
+            p([3,14,15,3,16,3,28,14],'#ff623e')
+            d.line((4,14,15,4,16,4,27,14),LIGHT)
+        else:
+            r((15,3,15,13), WHITE)
+            p([16,3,23,5,16,7],'#ff395c')
+            for x in [4,21]:
+                r((x,10,x+6,25),'#8492cd')
+                r((x,10,x+2,25),ICE)
+                for i in [0,3,6]:
+                    r((x+i,8,x+i,10), WHITE)
+                r((x+3,13,x+4,17),INK)
+        r((13,19,18,25),INK)
+        r((14,18,17,19),INK)
+        for x in [9,20]:
+            r((x,18,x+1,20), GOLD)
+        r((5,26,26,27),'#44d697')
+    elif name == 'monster':
+        p([5,5,12,10,19,10,26,5,25,20,20,25,11,25,6,20], '#1ca879')
+        p([5,5,12,10,19,10,26,5,23,16,8,16], '#bdf53b')
+        for x in (8,18):
+            r((x,13,x+5,17), INK)
+            r((x+2,14,x+3,15), LIGHT)
+        r((10,20,21,22),INK)
+        for x in (11,18):
+            p([x,20,x+2,20,x+1,23],WHITE)
+    elif name == 'gem':
+        p([3,13,9,6,22,6,28,13,16,27],BLUE)
+        p([3,13,9,6,22,6,28,13],ICE)
+        p([3,13,11,13,16,27],'#0ad5ed')
+        p([11,13,20,13,16,27],ICE)
+        p([11,13,16,6,20,13],WHITE)
+        p([9,6,16,6,11,13],'#48c0ef')
+        d.line((3,13,28,13), WHITE)
+    elif name == 'rocket':
+        p([4,27,7,17,14,23], '#ff6935')
+        p([5,26,10,17,14,21],LIGHT)
+        p([4,16,7,12,19,11,19,23,15,27,14,17],'#ff4656')
+        p([8,17,18,7,26,5,24,13,14,23],WHITE)
+        p([12,21,26,5,24,13,14,23],ICE)
+        p([18,7,26,5,24,13],'#ff485a')
+        e((14,11,20,17),INK)
+        e((15,12,19,16),BLUE)
+        r((16,12,17,13),WHITE)
+    elif name == 'heart':
+        for y, color in [(3,'#9b194f'),(0,'#ff3159')]:
+            p([(x,v+y) for x,v in [(4,10),(8,6),(12,6),(16,10),(20,6),(24,6),(28,10),(28,14),(16,26),(4,14)]],color)
+        p([5,11,9,7,12,7,15,10,9,16,5,14],'#ff7783')
+        r((8,9,11,10), WHITE)
+        r((7,11,8,12), WHITE)
+    elif name == 'flame':
+        p([6,21,6,16,11,9,11,15,16,8,15,3,21,8,22,15,25,12,26,20,22,26,16,28,10,26],'#ff4936')
+        p([9,22,13,14,13,19,18,11,23,21,20,26,15,28,11,26],GOLD)
+        p([13,25,17,18,20,25,16,28],LIGHT)
+    elif name == 'map':
+        for x,y,c in [(4,9,LIGHT),(12,6,'#e6a957'),(20,9,LIGHT)]:
+            p([x,y,x+7,y-3 if x!=12 else y+3,x+7,y+14 if x!=12 else y+20,x,y+17],c)
+        d.line((10,7,14,14,12,18,17,24),BLUE,2)
+        p([5,15,8,10,11,12,9,16], '#389567')
+        d.line((7,21,19,15),INK)
+        for a,b in [(11,17),(17,11)]:
+            d.line((19,a,24,b),'#ed3340',2)
+    elif name == 'potion':
+        r((12,4,19,11),'#d67b48')
+        r((13,4,18,5),GOLD)
+        r((10,8,21,10),WHITE)
+        r((13,11,18,16),ICE)
+        e((6,11,25,28),ICE)
+        e((8,13,23,26),'#7661b7')
+        d.chord((8,13,23,26),0,180,'#e737dd')
+        e((8,17,23,21),'#ff9cf5')
+        r((10,15,12,17),WHITE)
+        r((16,22,17,23),WHITE)
+    mask = layer.getchannel('A').filter(ImageFilter.MaxFilter(3))
+    image.paste(INK, (0, 0, 32, 32), mask)
+    image.paste(layer, mask=layer)
+    return image.resize((64,64), Image.Resampling.NEAREST)
 
-
-class Canvas:
-    def __init__(self, bg):
-        self.bg = rgb(bg)
-        self.px = [[None] * N for _ in range(N)]
-
-    def set(self, x, y, c):
-        if 0 <= x < N and 0 <= y < N:
-            self.px[y][x] = rgb(c) if isinstance(c, str) else c
-
-    def rect(self, x0, y0, x1, y1, c):
-        for y in range(y0, y1 + 1):
-            for x in range(x0, x1 + 1):
-                self.set(x, y, c)
-
-    def line(self, x0, y0, x1, y1, c):
-        dx, dy = abs(x1 - x0), -abs(y1 - y0)
-        sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
-        err = dx + dy
-        while True:
-            self.set(x0, y0, c)
-            if x0 == x1 and y0 == y1:
-                break
-            e2 = 2 * err
-            if e2 >= dy:
-                err += dy
-                x0 += sx
-            if e2 <= dx:
-                err += dx
-                y0 += sy
-
-    def art(self, rows, palette, ox=0, oy=0):
-        for y, row in enumerate(rows):
-            for x, ch in enumerate(row):
-                if ch != '.':
-                    self.set(x + ox, y + oy, palette[ch])
-
-    def image(self):
-        img = Image.new('RGBA', (N, N))
-        for y in range(N):
-            for x in range(N):
-                c = self.px[y][x] or self.bg
-                # Soft frame and a light top edge, like an item slot.
-                if x in (0, N - 1) or y in (0, N - 1):
-                    c = shade(self.bg, 0.6)
-                elif self.px[y][x] is None and (x in (1, N - 2) or y in (1, N - 2)):
-                    c = shade(self.bg, 1.15 if (x == 1 or y == 1) else 0.85)
-                img.putpixel((x, y), c)
-        return img.resize((N * SCALE, N * SCALE), Image.NEAREST)
-
-
-def sword():
-    c = Canvas('#35507a')
-    for i in range(8):
-        c.set(13 - i, 2 + i, '#f2f7fb')
-        c.set(12 - i, 2 + i, '#b9c9d8')
-        c.set(14 - i, 2 + i, '#7f93a8')
-    c.set(14, 2, '#7f93a8')
-    c.line(3, 8, 7, 12, '#e8b53a')
-    c.line(3, 9, 6, 12, '#b88a1c')
-    c.line(4, 11, 2, 13, '#7a4a21')
-    c.line(5, 11, 3, 13, '#5c3817')
-    c.set(1, 14, '#e8b53a')
-    c.set(2, 14, '#b88a1c')
-    return c
-
-
-def pickaxe():
-    c = Canvas('#3e5c4b')
-    c.line(3, 13, 11, 5, '#8a5a2b')
-    c.line(4, 13, 12, 5, '#5f3c1a')
-    head = '#c5ced6'
-    dark = '#7b8791'
-    for p in [(5, 4), (6, 3), (7, 3), (8, 2), (9, 2), (10, 2), (11, 3), (12, 3), (13, 4), (13, 5), (14, 6), (14, 7)]:
-        c.set(*p, head)
-    for p in [(6, 4), (7, 4), (8, 3), (9, 3), (10, 3), (11, 4), (12, 4), (12, 5), (13, 6), (13, 7)]:
-        c.set(*p, dark)
-    c.set(4, 5, head)
-    c.set(5, 5, dark)
-    return c
-
-
-def tree():
-    c = Canvas('#5b94c4')
-    g1, g2, g3 = '#2f8f3c', '#3fae4c', '#1f6e2c'
-    c.art(
-        [
-            '.....aaaa.....',
-            '...aabbbbaa...',
-            '..abbbbbbbba..',
-            '..abbbbbbbbc..',
-            '.abbbbbbbbbbc.',
-            '.abbbbbbbbbbc.',
-            '..abbbbbbbbc..',
-            '..accbbbbccc..',
-            '....cccccc....',
-        ],
-        {'a': g3, 'b': g1, 'c': g3},
-        1,
-        1,
-    )
-    # light dots in the crown
-    for p in [(5, 3), (9, 4), (7, 6), (4, 6), (10, 7)]:
-        c.set(*p, g2)
-    c.rect(7, 10, 8, 13, '#7a4a21')
-    c.rect(8, 10, 8, 13, '#5c3817')
-    c.rect(2, 14, 13, 14, '#4b7d3a')
-    return c
-
-
-def house():
-    c = Canvas('#79b0d8')
-    c.rect(1, 14, 14, 14, '#4f8f3c')
-    # roof
-    roof, roof_d = '#b5483a', '#8a3328'
-    for i in range(6):
-        c.rect(7 - i - 1, 3 + i, 8 + i + 1, 3 + i, roof if i % 2 == 0 else roof_d)
-    c.rect(2, 8, 13, 8, roof_d)
-    # walls
-    c.rect(3, 9, 12, 13, '#e9d9ae')
-    c.rect(3, 9, 3, 13, '#cdbb8c')
-    c.rect(12, 9, 12, 13, '#cdbb8c')
-    # door and window
-    c.rect(7, 10, 8, 13, '#7a4a21')
-    c.set(8, 12, '#e8b53a')
-    c.rect(4, 10, 5, 11, '#8fd3ee')
-    c.rect(10, 10, 11, 11, '#8fd3ee')
-    c.set(4, 10, '#d9f3fb')
-    c.set(10, 10, '#d9f3fb')
-    # chimney
-    c.rect(10, 2, 11, 5, '#8a8a8a')
-    return c
-
-
-def monster():
-    """A green block face: sleepy slit eyes and a zigzag mouth (not a creeper)."""
-    c = Canvas('#2f4a34')
-    g, gd, gl = '#6cc24a', '#4a9a35', '#8fdc6a'
-    c.rect(2, 2, 13, 13, g)
-    for x in range(2, 14):
-        for y in range(2, 14):
-            if (x * 7 + y * 13) % 5 == 0:
-                c.set(x, y, gd)
-            elif (x * 11 + y * 3) % 7 == 0:
-                c.set(x, y, gl)
-    # eyes: X shapes
-    for ox in (4, 9):
-        for d in range(3):
-            c.set(ox + d, 4 + d, '#10200f')
-            c.set(ox + 2 - d, 4 + d, '#10200f')
-    # zigzag mouth
-    for i, x in enumerate(range(4, 12)):
-        c.set(x, 10 + (i % 2), '#10200f')
-    c.rect(5, 12, 10, 12, '#10200f') if False else None
-    return c
-
-
-def gem():
-    c = Canvas('#2a2f4f')
-    c.art(
-        [
-            '..aabbbbcc..',
-            '.aabbbbbbcc.',
-            'aaabbbbbbccc',
-            'dddddddddddd',
-            '.deeeeffffg.',
-            '..deeeffffg.',
-            '...deeefffg.',
-            '....deeeffg.',
-            '.....deefg..',
-            '......dfg...',
-        ],
-        {
-            'a': '#c9fbff',
-            'b': '#8ff0f5',
-            'c': '#46c6d6',
-            'd': '#2a9fb5',
-            'e': '#5fe0ea',
-            'f': '#37bccb',
-            'g': '#1d7f95',
-        },
-        2,
-        3,
-    )
-    c.set(5, 4, '#ffffff')
-    c.set(4, 5, '#ffffff')
-    return c
-
-
-def castle():
-    c = Canvas('#7fb6df')
-    stone, stone_d, stone_l = '#9a9fa8', '#6f747d', '#bcc1c8'
-    c.rect(1, 14, 14, 14, '#4f8f3c')
-    # towers
-    for x0 in (2, 11):
-        c.rect(x0, 5, x0 + 2, 13, stone)
-        c.rect(x0 + 2, 5, x0 + 2, 13, stone_d)
-        for x in (x0, x0 + 2):
-            c.rect(x, 3, x, 4, stone)
-        c.set(x0 + 1, 4, stone_d)
-        c.rect(x0 + 1, 8, x0 + 1, 9, '#2b2f3a')
-    # keep
-    c.rect(6, 7, 9, 13, stone_l)
-    c.rect(9, 7, 9, 13, stone)
-    for x in (6, 8):
-        c.rect(x, 6, x, 6, stone_l)
-    # gate
-    c.rect(7, 10, 8, 13, '#4a2f17')
-    c.set(7, 9, '#4a2f17')
-    c.set(8, 9, '#4a2f17')
-    # flag
-    c.rect(7, 3, 7, 5, '#4a2f17')
-    c.rect(8, 3, 10, 4, '#d94a3a')
-    return c
-
-
-def rocket():
-    c = Canvas('#1d2142')
-    for p in [(2, 3), (13, 2), (12, 12), (3, 11), (6, 2), (14, 8)]:
-        c.set(*p, '#ffffff')
-    body, body_d = '#eef1f5', '#b4bcc8'
-    c.art(
-        [
-            '...aa...',
-            '..abba..',
-            '..abba..',
-            '..abba..',
-            '..acca..',
-            '..acca..',
-            '..abba..',
-            '.dabbad.',
-            'ddabbadd',
-            'd.a..a.d',
-        ],
-        {'a': body_d, 'b': body, 'c': '#4aa8e8', 'd': '#d94a3a'},
-        4,
-        1,
-    )
-    c.rect(7, 11, 8, 12, '#ffb52e')
-    c.rect(7, 11, 8, 11, '#ffe27a')
-    c.set(7, 13, '#e8642a')
-    c.set(8, 13, '#e8642a')
-    return c
-
-
-def heart():
-    c = Canvas('#5a2b45')
-    c.art(
-        [
-            '..aaa..aaa..',
-            '.abbbaabbba.',
-            'abwbbbbbbbba',
-            'abwbbbbbbbba',
-            'abbbbbbbbbba',
-            '.abbbbbbbba.',
-            '..abbbbbba..',
-            '...abbbba...',
-            '....abba....',
-            '.....aa.....',
-        ],
-        {'a': '#a31f34', 'b': '#e5384f', 'w': '#ff9aa8'},
-        2,
-        3,
-    )
-    return c
-
-
-def flame():
-    c = Canvas('#3a2a3d')
-    c.art(
-        [
-            '.......a....',
-            '......aa....',
-            '.....aba..a.',
-            '.....abba.aa',
-            '....aabbbaba',
-            '...aabbcbbba',
-            '..aabbccbbba',
-            '..abbccddcba',
-            '..abbcddddcb',
-            '..abbcddddcb',
-            '..aabccddcba',
-            '...aabbccbaa',
-            '....aaabbaa.',
-        ],
-        {'a': '#d9381e', 'b': '#f58a1f', 'c': '#ffc531', 'd': '#fff2a0'},
-        2,
-        1,
-    )
-    return c
-
-
-def world_map():
-    c = Canvas('#6b4f2e')
-    paper, paper_d = '#ecd9a6', '#cdb77f'
-    c.rect(2, 2, 13, 13, paper)
-    c.rect(2, 13, 13, 13, paper_d)
-    c.rect(13, 2, 13, 13, paper_d)
-    for p in [(2, 2), (13, 2), (2, 13), (13, 13)]:
-        c.set(*p, '#8a6a3c')
-    c.art(
-        [
-            '..gg....',
-            '.gggg.bb',
-            'gggggbbb',
-            'ggggbbbg',
-            '.gggbbgg',
-            '..gbbbgg',
-            '...bbggg',
-        ],
-        {'g': '#5fa24a', 'b': '#5d9ad6'},
-        4,
-        4,
-    )
-    # dotted path and a red X
-    for p in [(4, 4), (6, 5), (7, 7), (9, 8)]:
-        c.set(*p, '#8a4a2b')
-    for d in range(3):
-        c.set(10 + d, 9 + d, '#d12a2a')
-        c.set(12 - d, 9 + d, '#d12a2a')
-    return c
-
-
-def potion():
-    c = Canvas('#3b2f5e')
-    c.rect(6, 2, 9, 2, '#8a5a2b')
-    c.rect(6, 3, 9, 3, '#6a421d')
-    c.rect(7, 4, 8, 6, '#cfe9f2')
-    c.art(
-        [
-            '...aaaa...',
-            '..abbbba..',
-            '.abbbbbba.',
-            'abccccccca',
-            'abcddddcca',
-            'abcdeedcca',
-            'abcdddddca',
-            '.abcccccca',
-            '..aaaaaaa.',
-        ],
-        {
-            'a': '#9fc8d8',
-            'b': '#dff3f9',
-            'c': '#b04ad6',
-            'd': '#c777ec',
-            'e': '#ead0fa',
-        },
-        3,
-        6,
-    )
-    c.rect(4, 8, 4, 9, '#ffffff')
-    c.set(11, 3, '#ffe27a')
-    c.set(12, 2, '#ffe27a')
-    c.set(3, 4, '#ffe27a')
-    return c
-
-
-ICONS = {
-    'sword': sword,
-    'pickaxe': pickaxe,
-    'tree': tree,
-    'house': house,
-    'monster': monster,
-    'gem': gem,
-    'castle': castle,
-    'rocket': rocket,
-    'heart': heart,
-    'flame': flame,
-    'map': world_map,
-    'potion': potion,
-}
 
 if __name__ == '__main__':
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    sheet = Image.new('RGBA', (4 * 72, 3 * 72), (24, 24, 27, 255))
-    for i, (name, make) in enumerate(ICONS.items()):
-        img = make().image()
-        img.save(out / f'{name}.png', optimize=True)
-        sheet.paste(img, ((i % 4) * 72 + 4, (i // 4) * 72 + 4))
-    if len(sys.argv) > 2:
-        sheet.resize((sheet.width * 2, sheet.height * 2), Image.NEAREST).save(sys.argv[2])
+    names = 'sword pickaxe tree house monster gem castle rocket heart flame map potion'
+    colors = [(48,118,200),(14,132,142),(10,100,86),(154,80,54),(26,108,52),(50,68,212),
+              (76,89,176),(81,62,151),(178,33,81),(181,67,13),(89,104,75),(132,38,172)]
+    sheet = Image.new('RGB', (432,144), '#191919')
+    for i, (name, glow) in enumerate(zip(names.split(), colors)):
+        icon = badge(name, glow)
+        icon.save(out / f'{name}.png', optimize=True)
+        sheet.paste(icon, ((i % 6)*72+4,(i//6)*72+4))
+    if len(sys.argv)>2:
+        sheet.resize((864,288), Image.Resampling.NEAREST).save(sys.argv[2])

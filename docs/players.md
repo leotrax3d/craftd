@@ -11,3 +11,11 @@ Open a server's **Players** page (needs the `players` permission on that server)
 - Banned IP addresses are shown read-only.
 - Player heads are loaded by the browser from `https://mc-heads.net/avatar/<uuid>/32` (craftd sets no CSP; no referrer is sent).
 - Every add, remove and kick is written to the audit log.
+
+## Online inventory
+
+Use the backpack next to an online player to inspect 27 storage slots and nine hotbar slots. The symbols indicate item categories. Select a slot for its full item ID. Refresh to see changes made in game. Viewing requires the players permission. Editing also requires console permission.
+
+On Java servers supporting the vanilla `data get entity` and `item replace` commands, enter an item ID and a quantity from 1 to 64 within the item's stack limit. Replacing a stack creates a fresh item and removes enchantments, names and other custom data. Clearing or replacing occupied slots requires confirmation. No offline files, armor or ender chests are edited.
+
+craftd checks the slot revision before sending the command, logs the attempted change and reads the inventory again to check the result. These are separate RCON calls. Ask the player to pause inventory changes while editing. If the connection drops or the server rejects an edit, refresh before retrying.

@@ -156,6 +156,11 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route("/api/v1/servers/{id}/stats", get(stats::get))
         .route("/api/v1/servers/{id}/stats/players", get(stats::players))
         .route("/api/v1/servers/{id}/players", get(players::list))
+        .route("/api/v1/servers/{id}/resources", post(servers::resources))
+        .route(
+            "/api/v1/servers/{id}/inventory/{name}",
+            get(players::inventory::read).post(players::inventory::write),
+        )
         .route("/api/v1/servers/{id}/players/kick", post(players::kick))
         .route("/api/v1/servers/{id}/players/{list}", post(players::add))
         .route(

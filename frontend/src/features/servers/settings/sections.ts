@@ -1,6 +1,6 @@
-import { Gamepad2, Globe, Info, Network, SlidersHorizontal, Timer, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { MemoryStick, Gamepad2, Globe, Info, Network, SlidersHorizontal, Timer, TriangleAlert, type LucideIcon } from 'lucide-react'
 
-export type SectionId = 'general' | 'gameplay' | 'world' | 'network' | 'schedules' | 'advanced' | 'danger'
+export type SectionId = 'general' | 'resources' | 'gameplay' | 'world' | 'network' | 'schedules' | 'advanced' | 'danger'
 
 export interface Section {
   id: SectionId
@@ -11,6 +11,7 @@ export interface Section {
 
 export const SECTIONS: readonly Section[] = [
   { id: 'general', icon: Info, keys: ['motd'] },
+  { id: 'resources', icon: MemoryStick, keys: [] },
   {
     id: 'gameplay',
     icon: Gamepad2,

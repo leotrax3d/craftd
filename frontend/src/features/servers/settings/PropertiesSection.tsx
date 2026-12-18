@@ -133,7 +133,7 @@ function Form(props: {
         <ExtraEditor view={view} rows={extra} problems={extraProblems} onChange={setExtra} />
       )}
       {props.children}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t bg-background py-3">
         <Button type="submit" size="sm" disabled={props.pending || invalid || !dirty}>
           {props.pending ? t('serverSettings.saving') : t('serverSettings.save')}
         </Button>

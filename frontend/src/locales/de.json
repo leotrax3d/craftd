@@ -179,6 +179,8 @@
       "server_console_command": "Konsolenbefehl gesendet",
       "server_player_add": "Spieler zu Liste hinzugefügt",
       "server_player_remove": "Spieler von Liste entfernt",
+      "server_inventory": "Inventar bearbeitet",
+      "server_resources": "Serverressourcen bearbeitet",
       "server_player_kick": "Spieler gekickt",
       "server_properties_update": "server.properties geändert",
       "server_file_write": "Datei gespeichert",
@@ -213,6 +215,10 @@
     }
   },
   "errors": {
+    "stop_for_resources": "Stoppe den Server, um RAM, Port oder Schlafmodus zu ändern.",
+    "inventory_changed": "Platz geändert oder Befehl abgelehnt. Bitte aktualisieren.",
+    "inventory_unavailable": "Spieler offline oder Inventar nicht lesbar.",
+    "invalid_stack": "Überprüfe Platz, Gegenstand und Anzahl.",
     "invalid_credentials": "Benutzername oder Passwort ist falsch.",
     "too_many_attempts": "Zu viele Anmeldeversuche. Bitte versuche es in {{minutes}} Min. erneut.",
     "setup_completed": "Die Einrichtung ist bereits abgeschlossen. Bitte melde dich an.",
@@ -512,6 +518,29 @@
       "notConnected": "Nicht verbunden."
     }
   },
+  "inventory": {
+    "title": "Inventar von {{name}}",
+    "hint": "Wähle einen Platz zum Bearbeiten. Änderungen gelten sofort.",
+    "readOnly": "Zum Bearbeiten brauchst du Konsolenrechte.",
+    "bag": "Rucksack",
+    "refresh": "Aktualisieren",
+    "slot": "Platz {{n}}",
+    "empty": "Leer",
+    "saved": "Inventar aktualisiert.",
+    "item": "Gegenstand",
+    "count": "Anzahl",
+    "custom": "Beim Ersetzen gehen besondere Eigenschaften wie Verzauberungen verloren.",
+    "clearPrompt": "Diesen Platz wirklich leeren?",
+    "replacePrompt": "Inhalt durch {{count}} × {{item}} ersetzen?",
+    "cancel": "Abbrechen",
+    "confirm": "Bestätigen",
+    "clear": "Leeren"
+  },
+  "resourceSettings": {
+    "control": "Du brauchst zusätzlich das Recht zur Serversteuerung.",
+    "hint": "Der Container wird neu erstellt. Welt und Serverdateien bleiben erhalten. Starte den Server anschließend wieder.",
+    "saved": "Ressourcen gespeichert."
+  },
   "players": {
     "title": "Spieler: {{name}}",
     "back": "Zurück zu den Servern",
@@ -705,6 +734,7 @@
     },
     "nav": "Bereiche",
     "sections": {
+      "resources": "RAM & Port",
       "general": "Allgemein",
       "gameplay": "Spielablauf",
       "world": "Welt",

@@ -62,7 +62,7 @@ fn other(e: impl std::fmt::Display) -> DockerError {
     DockerError::Other(e.to_string())
 }
 
-async fn recreate(
+pub(crate) async fn recreate(
     state: &AppState,
     id: Uuid,
     rec: &ServerRecord,
@@ -107,13 +107,15 @@ async fn recreate(
         }
     };
     let new = guard(&*state.docker, &created, id).await?;
-    if !db::servers::set_container_id(&state.db, id, new.id(), db::now())
-        .await
-        .map_err(other)?
-    {
-        // The server was deleted meanwhile.
+    // Commit the replacement and its resources together. A concurrent port
+    // reservation or deletion must leave the previous container usable.
+    let saved = sqlx::query("UPDATE servers SET container_id=?, port=?, memory_mb=?, autopause=?, updated_at=? WHERE id=? AND container_id=?")
+        .bind(new.id()).bind(rec.port).bind(rec.memory_mb).bind(rec.autopause)
+        .bind(db::now()).bind(id.to_string()).bind(old.id()).execute(&state.db).await;
+    if !matches!(&saved, Ok(r) if r.rows_affected()==1) {
         state.docker.remove(&new).await?;
-        return Err(DockerError::NotFound);
+        state.docker.rename(old, &spec.container_name()).await?;
+        return Err(saved.err().map(other).unwrap_or(DockerError::NotFound));
     }
     if let Err(e) = state.docker.remove(old).await {
         tracing::warn!(server = %id, "cannot remove the old container: {e}");

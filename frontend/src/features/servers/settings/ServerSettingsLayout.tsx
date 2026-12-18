@@ -1,3 +1,4 @@
+import { Resources } from './Resources'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom'
@@ -66,7 +67,7 @@ function ServerSettings({ id, section }: { id: string; section?: string }) {
           </nav>
           <section className="min-w-0 flex-1 md:max-w-3xl">
             <h2 className="mb-3 text-lg font-medium">{t(`serverSettings.sections.${current.id}`)}</h2>
-            {renderSection(current.id, server)}
+            {renderSection(current.id, { ...server, status: status ?? server.status })}
           </section>
         </div>
       )}
@@ -76,6 +77,7 @@ function ServerSettings({ id, section }: { id: string; section?: string }) {
 
 function renderSection(id: SectionId, server: NonNullable<ReturnType<typeof useServers>['data']>[number]) {
   switch (id) {
+    case 'resources': return <Resources server={server} />
     case 'general':
       return <General server={server} />
     case 'gameplay':

@@ -266,3 +266,28 @@ async fn online_list_tells_not_running_from_not_answering() {
         .set_container_state(&container, ContainerState::Exited, Health::None);
     assert_eq!(online_source(&s).await, "not_running");
 }
+
+#[tokio::test]
+async fn inventory_requires_players_and_writes_also_need_console() {
+    let s = setup().await;
+    let app = &s.env.app;
+    let path = format!("/api/v1/servers/{}/inventory/Alex", s.id);
+    let uid = create_user(app, &s.admin, "helper", "moderator").await;
+    let cookie = login_cookie(app, "helper").await;
+    grant(&s.env, uid, &s.id, &[Permission::Players]).await;
+    let read = Req::get(&path).cookie(&cookie).send(app).await;
+    assert_eq!(error_code(read).await, "server_not_running");
+    let edit = || {
+        Req::post(
+            &path,
+            Some(json!({"slot":0,"count":0,"item":null,"expected":null})),
+        )
+        .cookie(&cookie)
+    };
+    assert_eq!(edit().send(app).await.status(), StatusCode::FORBIDDEN);
+    let other = create_user(app, &s.admin, "other", "moderator").await;
+    grant(&s.env, other, &s.id, &[Permission::Console]).await;
+    let other_cookie = login_cookie(app, "other").await;
+    let read = Req::get(&path).cookie(&other_cookie).send(app).await;
+    assert_eq!(read.status(), StatusCode::FORBIDDEN);
+}

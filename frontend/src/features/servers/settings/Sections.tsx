@@ -67,21 +67,7 @@ export function Properties({ server, section }: { server: Server; section: 'game
 }
 
 export function Network({ server }: { server: Server }) {
-  const { t } = useTranslation()
-  return (
-    <PropertiesSection serverId={server.id} pick={keysOf('network')}>
-      <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-        <div className="flex gap-2">
-          <dt className="text-muted-foreground">{t('servers.create.port')}</dt>
-          <dd className="tabular-nums">{server.port}</dd>
-        </div>
-        <div className="flex gap-2">
-          <dt className="text-muted-foreground">{t('servers.create.memory')}</dt>
-          <dd className="tabular-nums">{(server.memory_mb / 1024).toLocaleString(undefined, { maximumFractionDigits: 2 })}</dd>
-        </div>
-      </dl>
-    </PropertiesSection>
-  )
+  return <PropertiesSection serverId={server.id} pick={keysOf('network')} />
 }
 
 export function Schedules({ server }: { server: Server }) {

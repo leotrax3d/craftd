@@ -644,6 +644,62 @@ enum Lifecycle {
     Kill,
 }
 
+#[derive(Deserialize)]
+pub struct Resources {
+    memory_mb: u32,
+    port: u16,
+    autopause: bool,
+}
+
+pub async fn resources(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ClientIp(ip): ClientIp,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiJson(req): ApiJson<Resources>,
+) -> Result<Json<bool>, ApiError> {
+    for permission in [Permission::Settings, Permission::Control] {
+        require_server_permission(&state.db, &user, id, permission).await?;
+    }
+    let _operation = state.operation(id).await;
+    let mut rec = find(&state, id).await?;
+    let container = rec.container_id.as_deref().ok_or(DockerError::NotFound)?;
+    let managed = docker::guard(&*state.docker, container, id).await?;
+    if managed.status() != ServerStatus::Stopped || state.backups.is_restoring(id) {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "stop_for_resources",
+            "stop the server before editing resources",
+        ));
+    }
+    rec.port = validate_port(req.port)?.into();
+    rec.memory_mb = validate_memory(req.memory_mb)?.into();
+    rec.autopause = req.autopause;
+    if sqlx::query("SELECT id FROM servers WHERE port=? AND id<>?")
+        .bind(rec.port)
+        .bind(&rec.id)
+        .fetch_optional(&state.db)
+        .await?
+        .is_some()
+    {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "port_taken",
+            "port is already reserved",
+        ));
+    }
+    let entry = NewEntry::new(Action::ServerResources, ip)
+        .actor(&user)
+        .target_server(id, &rec.name)
+        .details(format!(
+            "{} MiB, port {}, autopause {}",
+            rec.memory_mb, rec.port, rec.autopause
+        ));
+    audit::record(&state.db, entry, db::now()).await?;
+    docker::refresh::recreate(&state, id, &rec, &managed).await?;
+    Ok(Json(true))
+}
+
 async fn lifecycle(
     state: SharedState,
     user: User,
@@ -652,8 +708,8 @@ async fn lifecycle(
     op: Lifecycle,
 ) -> Result<Json<Server>, ApiError> {
     let perms = require_server_permission(&state.db, &user, id, Permission::Control).await?;
-    let rec = find(&state, id).await?;
     let _operation = state.operation(id).await;
+    let rec = find(&state, id).await?;
     // The files are being replaced: the server must stay stopped.
     if matches!(op, Lifecycle::Start | Lifecycle::Restart) && state.backups.is_restoring(id) {
         return Err(ApiError::new(

@@ -23,3 +23,7 @@ The `itzg/minecraft-server` image only writes a property on start if a matching 
 | `max-tick-time` | Set to `-1` while autopause is on (so the watchdog does not kill the paused server). Editing it in "Other properties" has no lasting effect then. |
 
 If you add your own environment variables to a container (e.g. `MOTD`, `DIFFICULTY`), the image overrides the matching property on every start and the editor value is replaced.
+
+## RAM and port
+
+Stop the server, open **Settings → RAM & port** and save the desired memory (0.5–32 GB), host port (1024–65535) and automatic sleep setting. Both settings and control permissions are required. The panel replaces the stopped Docker container and keeps its mounted server directory. Start it again after saving. Check host port availability and firewall rules before sharing the new address. The port check only detects ports reserved by other craftd servers.

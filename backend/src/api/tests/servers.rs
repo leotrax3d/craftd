@@ -498,3 +498,38 @@ async fn outdated_containers_are_replaced_when_started() {
     // only containers that pass the guard are recreated.
     assert!(env.docker.exists(&newer));
 }
+
+#[tokio::test]
+async fn resources_replace_only_stopped_containers() {
+    let env = test_env().await;
+    let admin = setup_admin(&env.app).await;
+    let server = create_server(&env, &admin, "World", 25570).await;
+    let id = server["id"].as_str().expect("server id");
+    let old = container_id(&env, id).await;
+    let update = |port| {
+        Req::post(
+            format!("/api/v1/servers/{id}/resources"),
+            Some(json!({"port":port,"memory_mb":4096,"autopause":false})),
+        )
+        .cookie(&admin)
+    };
+    create_server(&env, &admin, "Other", 25571).await;
+    assert_eq!(
+        update(25571).send(&env.app).await.status(),
+        StatusCode::CONFLICT
+    );
+    assert_eq!(container_id(&env, id).await, old);
+    assert_eq!(update(25572).send(&env.app).await.status(), StatusCode::OK);
+    let new = container_id(&env, id).await;
+    assert_ne!(old, new);
+    assert!(env.docker.env(&new).contains(&"MEMORY=4096M".to_string()));
+    let res = Req::post(format!("/api/v1/servers/{id}/start"), None)
+        .cookie(&admin)
+        .send(&env.app)
+        .await;
+    assert_eq!(json_body(res).await["port"], 25572);
+    assert_eq!(
+        update(25573).send(&env.app).await.status(),
+        StatusCode::CONFLICT
+    );
+}

@@ -179,6 +179,8 @@
       "server_console_command": "Sent console command",
       "server_player_add": "Added a player to a list",
       "server_player_remove": "Removed a player from a list",
+      "server_inventory": "Edited inventory",
+      "server_resources": "Edited server resources",
       "server_player_kick": "Kicked a player",
       "server_properties_update": "Changed server.properties",
       "server_file_write": "File saved",
@@ -213,6 +215,10 @@
     }
   },
   "errors": {
+    "stop_for_resources": "Stop the server to change RAM, port or sleep mode.",
+    "inventory_changed": "Slot changed or command rejected. Please refresh.",
+    "inventory_unavailable": "Player offline or inventory unavailable.",
+    "invalid_stack": "Check slot, item and count.",
     "invalid_credentials": "Invalid username or password.",
     "too_many_attempts": "Too many login attempts. Please try again in {{minutes}} min.",
     "setup_completed": "Setup has already been completed. Please sign in.",
@@ -512,6 +518,29 @@
       "notConnected": "Not connected."
     }
   },
+  "inventory": {
+    "title": "Inventory of {{name}}",
+    "hint": "Select a slot to edit. Changes take effect immediately.",
+    "readOnly": "Editing requires console access.",
+    "bag": "Backpack",
+    "refresh": "Refresh",
+    "slot": "Slot {{n}}",
+    "empty": "Empty",
+    "saved": "Inventory updated.",
+    "item": "Item ID",
+    "count": "Count",
+    "custom": "Replacing removes custom data including enchantments.",
+    "clearPrompt": "Clear this slot?",
+    "replacePrompt": "Replace with {{count}} × {{item}}?",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "clear": "Clear"
+  },
+  "resourceSettings": {
+    "control": "Server control permission is required.",
+    "hint": "The container will be recreated. World and server files are kept. Start the server again afterwards.",
+    "saved": "Resources saved."
+  },
   "players": {
     "title": "Players: {{name}}",
     "back": "Back to servers",
@@ -705,6 +734,7 @@
     },
     "nav": "Sections",
     "sections": {
+      "resources": "RAM & port",
       "general": "General",
       "gameplay": "Gameplay",
       "world": "World",
