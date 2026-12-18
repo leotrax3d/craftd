@@ -420,7 +420,8 @@
     "backupsPage": "Backups",
     "crashedHint": "Der Server ist abgestürzt. Starte ihn erneut, sobald die Ursache behoben ist.",
     "schedulesPage": "Zeitpläne",
-    "modsPage": "Mods"
+    "modsPage": "Mods",
+    "statsPage": "Statistiken"
   },
   "console": {
     "title": "Konsole: {{name}}",
@@ -815,6 +816,32 @@
         "default": "Standardort (CRAFTD_DATA_DIR/backups). Setze CRAFTD_BACKUP_DIR oder speichere hier einen anderen Ort."
       }
     }
+  },
+  "stats": {
+    "back": "Zurück zu den Servern",
+    "title": "Statistiken: {{name}}",
+    "range": "Zeitraum",
+    "ranges": { "1h": "1 Std", "24h": "24 Std", "7d": "7 T", "30d": "30 T", "1y": "1 J" },
+    "uptime": "Laufzeit",
+    "players": "Spieler",
+    "tps": "TPS",
+    "mspt": "Tickzeit",
+    "cpu": "CPU",
+    "memory": "Speicher",
+    "network": "Netzwerk",
+    "disk": "Festplatte",
+    "avg": "Durchschnitt",
+    "peak": "Spitze",
+    "min": "Min",
+    "max": "Max",
+    "in": "Ein",
+    "out": "Aus",
+    "topPlayers": "Top-Spieler",
+    "player": "Spieler",
+    "playtime": "Spielzeit",
+    "visits": "Besuche",
+    "activity": "Aktivität",
+    "empty": "Noch keine Daten"
   },
   "schedules": {
     "back": "Zurück zu den Servern",

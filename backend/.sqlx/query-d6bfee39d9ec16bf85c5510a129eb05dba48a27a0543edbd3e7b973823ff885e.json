@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT MAX(ts) AS \"ts?: i64\" FROM server_stats WHERE res = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "ts?: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "d6bfee39d9ec16bf85c5510a129eb05dba48a27a0543edbd3e7b973823ff885e"
+}

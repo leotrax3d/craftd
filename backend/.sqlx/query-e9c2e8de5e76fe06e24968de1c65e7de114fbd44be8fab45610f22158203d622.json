@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO server_stats\n             (server_id, res, ts, players_avg, players_max, tps_avg, tps_min,\n              mspt_avg, mspt_max, cpu_avg, cpu_max, mem_avg, mem_max, mem_limit_mb,\n              rx_bps, tx_bps, disk_mb, n_run, n_sleep, n_stop, n_crash)\n         SELECT server_id, ?1, (ts / ?2) * ?2,\n                AVG(players_avg), MAX(players_max), AVG(tps_avg), MIN(tps_min),\n                AVG(mspt_avg), MAX(mspt_max), AVG(cpu_avg), MAX(cpu_max),\n                AVG(mem_avg), MAX(mem_max), MAX(mem_limit_mb),\n                AVG(rx_bps), AVG(tx_bps), AVG(disk_mb),\n                SUM(n_run), SUM(n_sleep), SUM(n_stop), SUM(n_crash)\n         FROM server_stats\n         WHERE res = ?3 AND ts >= ?4 AND ts < ?5\n         GROUP BY server_id, ts / ?2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "e9c2e8de5e76fe06e24968de1c65e7de114fbd44be8fab45610f22158203d622"
+}

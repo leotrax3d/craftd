@@ -1,0 +1,42 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT CAST(strftime('%w', ts + ?3, 'unixepoch') AS INTEGER) AS \"dow!: i64\",\n                  CAST(strftime('%H', ts + ?3, 'unixepoch') AS INTEGER) AS \"hour!: i64\",\n                  AVG(players_avg) AS \"avg: f64\", MAX(players_max) AS \"peak: f64\"\n           FROM server_stats\n           WHERE server_id = ?1 AND res = ?4 AND ts >= ?2 AND players_avg IS NOT NULL\n           GROUP BY 1, 2",
+  "describe": {
+    "columns": [
+      {
+        "name": "dow!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "hour!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "avg: f64",
+        "ordinal": 2,
+        "type_info": "Float",
+        "origin": "Expression"
+      },
+      {
+        "name": "peak: f64",
+        "ordinal": 3,
+        "type_info": "Float",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "082b6821f9723272f308c3cc3db7e1fbca59017fca2af23654f23015ee33ebbe"
+}

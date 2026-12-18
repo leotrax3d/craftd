@@ -1,0 +1,47 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT name AS \"name!\",\n                  SUM(COALESCE(left_at, ?3) - MAX(joined_at, ?2)) AS \"seconds!: i64\",\n                  COUNT(*) AS \"sessions!: i64\",\n                  MAX(COALESCE(left_at, ?3)) AS \"last_seen!: i64\"\n           FROM player_sessions\n           WHERE server_id = ?1 AND COALESCE(left_at, ?3) > ?2\n           GROUP BY name\n           ORDER BY 2 DESC, name\n           LIMIT ?4",
+  "describe": {
+    "columns": [
+      {
+        "name": "name!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "player_sessions",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "seconds!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "sessions!: i64",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "last_seen!: i64",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      true,
+      null,
+      false,
+      true
+    ]
+  },
+  "hash": "c1b7cddf1a36ea6071790e11df4b7095b01d9d2338832bdd63642a258cae1ea3"
+}

@@ -30,6 +30,8 @@ const FilesPage = lazy(() => import('@/features/files/FilesPage'))
 /** The per-server backup page is loaded on first use. */
 const ServerBackupsPage = lazy(() => import('@/features/backups/ServerBackupsPage'))
 const SchedulesPage = lazy(() => import('@/features/schedules/SchedulesPage'))
+/** Statistics charts (uPlot), loaded on first use. */
+const StatsPage = lazy(() => import('@/features/stats/StatsPage'))
 /** Modrinth search and install, loaded on first use. */
 const ModsPage = lazy(() => import('@/features/mods/ModsPage'))
 
@@ -99,6 +101,14 @@ function App() {
                 element={
                   <Suspense fallback={<PageLoading />}>
                     <ModsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="servers/:id/stats"
+                element={
+                  <Suspense fallback={<PageLoading />}>
+                    <StatsPage />
                   </Suspense>
                 }
               />

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM player_sessions WHERE left_at < ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "6b3b896c4f5062d4aef55dfca264d82ecea2e377c64c887b62eb089813c5f603"
+}

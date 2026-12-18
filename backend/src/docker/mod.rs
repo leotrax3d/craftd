@@ -145,7 +145,7 @@ impl ContainerInfo {
 }
 
 /// Resource usage of a running container at one point in time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ContainerStats {
     /// Cumulative CPU time used by the container in nanoseconds.
     pub cpu_total_ns: u64,
@@ -153,6 +153,10 @@ pub struct ContainerStats {
     pub memory_used_bytes: u64,
     /// Memory limit (the host's memory if unlimited).
     pub memory_limit_bytes: u64,
+    /// Bytes received and sent over all networks since the container
+    /// started.
+    pub net_rx_bytes: u64,
+    pub net_tx_bytes: u64,
 }
 
 /// Combines the container state with the autopause marker: a running

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO player_sessions (server_id, name, joined_at) VALUES (?1, ?2, ?3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "18a3b2eb3640deec877f15806dc9b8f615d4a551081f428a8ec688049ed0161d"
+}

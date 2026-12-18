@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE player_sessions SET left_at = MAX(?2, joined_at)\n         WHERE server_id = ?1 AND left_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "716277aca7d1666bea3fcba98284e04a36c1c3129634995c3174552edd9459cf"
+}

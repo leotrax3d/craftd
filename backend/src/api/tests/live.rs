@@ -122,6 +122,7 @@ async fn live_status_covers_states_players_and_resources() {
             cpu_total_ns: 5_000_000_000,
             memory_used_bytes: 1500 * 1024 * 1024,
             memory_limit_bytes: 2560 * 1024 * 1024,
+            ..Default::default()
         },
     );
 

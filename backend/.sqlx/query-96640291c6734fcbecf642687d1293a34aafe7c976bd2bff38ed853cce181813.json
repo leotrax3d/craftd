@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE player_sessions\n         SET left_at = MAX(joined_at, COALESCE(\n             (SELECT MAX(ts) FROM server_stats\n              WHERE server_id = player_sessions.server_id AND res = 0), joined_at))\n         WHERE left_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "96640291c6734fcbecf642687d1293a34aafe7c976bd2bff38ed853cce181813"
+}

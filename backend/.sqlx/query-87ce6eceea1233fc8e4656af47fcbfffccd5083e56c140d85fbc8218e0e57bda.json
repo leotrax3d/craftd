@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM server_stats WHERE res = ?1 AND ts < ?2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "87ce6eceea1233fc8e4656af47fcbfffccd5083e56c140d85fbc8218e0e57bda"
+}

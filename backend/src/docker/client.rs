@@ -276,6 +276,7 @@ impl DockerApi for BollardDocker {
             Some(Err(e)) => return Err(map_err(e)),
             None => return Err(DockerError::Other("empty stats response".to_string())),
         };
+        let networks: Vec<_> = sample.networks.iter().flat_map(|n| n.values()).collect();
         let memory = sample.memory_stats.unwrap_or_default();
         let usage = memory.usage.unwrap_or_default();
         // Like `docker stats`: page cache that can be reclaimed does not
@@ -297,6 +298,8 @@ impl DockerApi for BollardDocker {
                 .unwrap_or_default(),
             memory_used_bytes: usage.saturating_sub(cache),
             memory_limit_bytes: memory.limit.unwrap_or_default(),
+            net_rx_bytes: networks.iter().filter_map(|n| n.rx_bytes).sum(),
+            net_tx_bytes: networks.iter().filter_map(|n| n.tx_bytes).sum(),
         })
     }
 

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   Archive,
   CalendarClock,
+  ChartLine,
   Cpu,
   FolderOpen,
   Loader2,
@@ -233,6 +234,12 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
             <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/mods`} />}>
               <Package />
               {t('servers.modsPage')}
+            </Button>
+          )}
+          {showConsole && (
+            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/stats`} />}>
+              <ChartLine />
+              {t('servers.statsPage')}
             </Button>
           )}
           {showSettings && (

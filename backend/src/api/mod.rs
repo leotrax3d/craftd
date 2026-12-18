@@ -14,6 +14,7 @@ mod schedules;
 mod server_permissions;
 mod servers;
 mod setup;
+mod stats;
 #[cfg(test)]
 mod tests;
 mod users;
@@ -125,6 +126,8 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
             "/api/v1/servers/{id}/permissions/{user_id}",
             put(server_permissions::set).delete(server_permissions::revoke),
         )
+        .route("/api/v1/servers/{id}/stats", get(stats::get))
+        .route("/api/v1/servers/{id}/stats/players", get(stats::players))
         .route("/api/v1/servers/{id}/players", get(players::list))
         .route("/api/v1/servers/{id}/players/kick", post(players::kick))
         .route("/api/v1/servers/{id}/players/{list}", post(players::add))

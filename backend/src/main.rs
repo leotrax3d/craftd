@@ -19,6 +19,7 @@ mod rcon;
 mod safefile;
 mod scheduler;
 mod state;
+mod stats;
 
 use std::net::SocketAddr;
 
@@ -106,6 +107,7 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("failed to clean up interrupted backups")?;
     scheduler::spawn(state.clone());
+    stats::spawn(state.clone());
 
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await

@@ -23,6 +23,7 @@ mod players;
 mod properties;
 mod schedules;
 mod servers;
+mod stats;
 mod totp;
 
 use crate::{

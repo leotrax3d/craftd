@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO server_stats\n                 (server_id, res, ts, players_avg, players_max, tps_avg, tps_min,\n                  mspt_avg, mspt_max, cpu_avg, cpu_max, mem_avg, mem_max, mem_limit_mb,\n                  rx_bps, tx_bps, disk_mb, n_run, n_sleep, n_stop, n_crash)\n             VALUES (?1, 0, ?2, ?3, ?3, ?4, ?4, ?5, ?5, ?6, ?6, ?7, ?7, ?8, ?9, ?10, ?11,\n                     ?12, ?13, ?14, ?15)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 15
+    },
+    "nullable": []
+  },
+  "hash": "80b0355d142250bc3ed2c3fdaea29b9f7e7e80827e3a256ff68ea64937110116"
+}

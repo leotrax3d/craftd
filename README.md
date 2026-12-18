@@ -41,6 +41,9 @@ stay out of the way on anything from a Raspberry Pi to a small hosting box.
 - Manual and scheduled `.tar.zst` backups with retention and one-click restore ([docs](docs/backups.md))
 - Per-server schedules for restarts, backups and RCON commands, with in-game announcements before restarts and automatic restarts after crashes ([docs](docs/scheduling.md))
 
+**Statistics**
+- Per-server charts for players, TPS, CPU, memory, network and disk, with uptime, playtime per player and an activity heatmap ([docs](docs/statistics.md))
+
 **Modrinth**
 - Search and install mods, plugins and modpacks filtered by loader and version, with one-click updates ([docs](docs/mods.md))
 

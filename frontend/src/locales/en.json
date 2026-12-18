@@ -420,7 +420,8 @@
     "backupsPage": "Backups",
     "crashedHint": "The server crashed. Start it again once the cause is fixed.",
     "schedulesPage": "Schedules",
-    "modsPage": "Mods"
+    "modsPage": "Mods",
+    "statsPage": "Statistics"
   },
   "console": {
     "title": "Console: {{name}}",
@@ -815,6 +816,32 @@
         "default": "Default location (CRAFTD_DATA_DIR/backups). Set CRAFTD_BACKUP_DIR or save another location here."
       }
     }
+  },
+  "stats": {
+    "back": "Back to servers",
+    "title": "Statistics: {{name}}",
+    "range": "Time range",
+    "ranges": { "1h": "1 h", "24h": "24 h", "7d": "7 d", "30d": "30 d", "1y": "1 y" },
+    "uptime": "Uptime",
+    "players": "Players",
+    "tps": "TPS",
+    "mspt": "Tick time",
+    "cpu": "CPU",
+    "memory": "Memory",
+    "network": "Network",
+    "disk": "Disk",
+    "avg": "Average",
+    "peak": "Peak",
+    "min": "Min",
+    "max": "Max",
+    "in": "In",
+    "out": "Out",
+    "topPlayers": "Top players",
+    "player": "Player",
+    "playtime": "Playtime",
+    "visits": "Visits",
+    "activity": "Activity",
+    "empty": "No data yet"
   },
   "schedules": {
     "back": "Back to servers",
