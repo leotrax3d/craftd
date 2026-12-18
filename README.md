@@ -7,6 +7,8 @@
 
 <p align="center"><strong>A lightweight, self-hosted Minecraft server panel, written in Rust.</strong></p>
 
+**NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
+
 <p align="center">
   <a href="https://github.com/leotrax3d/craftd/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/leotrax3d/craftd/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-dea584?logo=rust&logoColor=white">
@@ -49,7 +51,7 @@ stay out of the way on anything from a Raspberry Pi to a small hosting box.
 
 **Users and security**
 - First-run setup wizard, roles (Administrator, Moderator, Viewer) and per-server permissions
-- Optional TOTP two-factor authentication with backup codes
+- Passkey login, individual session revocation and optional TOTP with backup codes
 - Audit log, login rate limiting and account lockout, CSRF protection
 - English and German UI, dark mode by default, usable on mobile
 
@@ -245,6 +247,10 @@ documentation for current details, and corrections are welcome.
 
 ## Documentation
 
+- [Legal and privacy checklist for German and EU operators](docs/recht.md)
+
+- [Passkeys, active sessions, crash and disk alerts](docs/account-and-alerts.md)
+
 - [Installation and updates](docs/updates.md)
 - [Release security review](docs/security-review.md)
 - [Performance measurements](docs/performance.md)
@@ -351,11 +357,10 @@ server):
 - **Minecraft versions** for the create dialog come from Mojang's version
   manifest (`GET /api/v1/minecraft/versions`, releases only unless
   `?snapshots=true`), cached in memory for one hour; if Mojang cannot be
-  reached the last list is served. This is the only outgoing connection craftd
-  makes by itself (Modrinth is contacted only when you use it).
+  reached the last list is served. Admin browsers check GitHub for releases. Player avatars and project icons can contact third parties.
 - **Modrinth** (mods, plugins, modpacks): see [docs/mods.md](docs/mods.md). craftd
   also connects to `api.modrinth.com` and `cdn.modrinth.com` when you use the
-  Mods page or pick a modpack.
+  Mods page, pick a modpack or enable automatic mod updates.
 
 ### Login, cookies and `CRAFTD_PUBLIC_URL`
 

@@ -210,6 +210,7 @@ pub async fn connect(
     ClientIp(ip): ClientIp,
     ApiPath(id): ApiPath<Uuid>,
     headers: HeaderMap,
+    login: tower_sessions::Session,
     ws: WebSocketUpgrade,
 ) -> Result<Response, ApiError> {
     if !origin_allowed(&state, &headers) {
@@ -224,6 +225,8 @@ pub async fn connect(
         .await?
         .ok_or_else(|| ApiError::not_found("server_not_found", "server not found"))?;
     let session = Session {
+        session_key: crate::auth::store::hashed(&login.id().ok_or_else(ApiError::unauthorized)?)
+            .to_string(),
         state,
         user_id: user.id,
         ip,
@@ -245,6 +248,7 @@ type InFlight =
     Pin<Box<dyn Future<Output = (Option<RconClient<TcpStream>>, ConsoleServerMessage)> + Send>>;
 
 struct Session {
+    session_key: String,
     state: SharedState,
     user_id: i64,
     ip: Option<IpAddr>,
@@ -414,6 +418,12 @@ impl Session {
     /// The current user and their permissions, or `None` if they lost
     /// access to the server (or their account).
     async fn recheck(&self) -> Option<(User, crate::auth::permissions::Permissions)> {
+        let valid: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM session_index WHERE session_key=? AND user_id=? AND expires>?)"
+        ).bind(&self.session_key).bind(self.user_id).bind(db::now()).fetch_one(&self.state.db).await.ok()?;
+        if !valid {
+            return None;
+        }
         let user = db::users::find_by_id(&self.state.db, self.user_id)
             .await
             .ok()??

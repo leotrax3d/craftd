@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { ApiError } from '@/api/client'
+import { useMutation } from '@tanstack/react-query'
+import type { LoginResponse } from '@/api/types/LoginResponse'
+import { apiFetch, ApiError } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { useLogin, useMe, useSetupStatus, useTotpLogin } from './api'
 import { AuthCard, Field, FullScreenMessage } from './AuthCard'
@@ -25,6 +27,19 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [step, setStep] = useState<'password' | 'totp'>('password')
   const [code, setCode] = useState('')
+  const passkey = useMutation({
+    mutationFn:async()=>{
+      const options=await apiFetch<{publicKey:PublicKeyCredentialRequestOptionsJSON}>('/api/v1/auth/passkey/start',{method:'POST',body:{username}})
+      const credential=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey)})
+      if(!credential) throw new Error()
+      return apiFetch<LoginResponse>('/api/v1/auth/passkey/finish',{method:'POST',body:credential})
+    },
+    onSuccess:res=>{
+      setPassword('')
+      if(res.status==='ok') window.location.reload()
+      else setStep('totp')
+    }
+  })
   const target = redirectTarget(location.state)
 
   if (status.isError) return <FullScreenMessage>{errorMessage(t, status.error)}</FullScreenMessage>
@@ -42,6 +57,7 @@ export default function LoginPage() {
 
   const submit = () => {
     if (!username.trim() || !password) return
+    passkey.reset()
     login.mutate(
       { username: username.trim(), password },
       {
@@ -100,9 +116,9 @@ export default function LoginPage() {
     <AuthCard
       title={t('auth.login.title')}
       submitLabel={t('auth.login.submit')}
-      pending={login.isPending}
+      pending={login.isPending || passkey.isPending}
       error={
-        login.isError
+        passkey.isError ? t('access.failed') : login.isError
           ? errorMessage(t, login.error)
           : totpLogin.isError
             ? errorMessage(t, totpLogin.error)
@@ -126,6 +142,9 @@ export default function LoginPage() {
         onChange={setPassword}
         autoComplete="current-password"
       />
+      {typeof PublicKeyCredential !== 'undefined' && typeof PublicKeyCredential.parseRequestOptionsFromJSON === 'function' && (
+        <Button type="button" variant="outline" disabled={!username.trim() || passkey.isPending || login.isPending} onClick={()=>passkey.mutate()}>{t('access.login')}</Button>
+      )}
     </AuthCard>
   )
 }

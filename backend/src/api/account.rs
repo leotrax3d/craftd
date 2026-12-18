@@ -98,7 +98,11 @@ fn not_enabled() -> ApiError {
 
 /// Throttles password and code guesses on these endpoints exactly like
 /// login attempts: per IP and per account.
-fn throttle(state: &SharedState, ip: Option<std::net::IpAddr>, key: &str) -> Result<(), ApiError> {
+pub(super) fn throttle(
+    state: &SharedState,
+    ip: Option<std::net::IpAddr>,
+    key: &str,
+) -> Result<(), ApiError> {
     let too_many = |retry_after| ApiError::TooManyAttempts { retry_after };
     if let Some(ip) = ip {
         state.limiter.hit_ip(ip).map_err(too_many)?;
@@ -106,7 +110,7 @@ fn throttle(state: &SharedState, ip: Option<std::net::IpAddr>, key: &str) -> Res
     state.limiter.check_account(key).map_err(too_many)
 }
 
-async fn check_password(
+pub(super) async fn check_password(
     state: &SharedState,
     user: &User,
     password: String,

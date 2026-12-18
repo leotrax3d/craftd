@@ -8,6 +8,8 @@ mod console;
 mod files;
 mod minecraft;
 pub(crate) mod mods;
+mod operations;
+mod passkeys;
 mod players;
 mod properties;
 mod schedules;
@@ -93,6 +95,17 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         usize::try_from(state.max_upload_bytes.saturating_add(1024 * 1024)).unwrap_or(usize::MAX);
     // Everything except health, setup and the login steps requires a session.
     let protected = Router::new()
+        .route(
+            "/api/v1/servers/{id}/mods/{project_id}/rollback",
+            post(mods::rollback),
+        )
+        .route("/api/v1/alerts", get(operations::alerts))
+        .route("/api/v1/account/sessions", get(operations::sessions))
+        .route("/api/v1/account/sessions/{id}", delete(operations::revoke))
+        .route("/api/v1/account/passkeys", get(passkeys::list))
+        .route("/api/v1/account/passkeys/{id}", delete(passkeys::remove))
+        .route("/api/v1/account/passkeys/start", post(passkeys::register))
+        .route("/api/v1/account/passkeys/finish", post(passkeys::save))
         .route("/api/v1/auth/me", get(auth::me))
         .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/v1/account/totp", get(account::status))
@@ -222,6 +235,8 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route_layer(from_fn(require_auth));
 
     let public = Router::new()
+        .route("/api/v1/auth/passkey/start", post(passkeys::start))
+        .route("/api/v1/auth/passkey/finish", post(passkeys::finish))
         .route("/api/v1/health", get(health))
         .route(
             "/api/v1/setup",

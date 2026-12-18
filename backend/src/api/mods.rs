@@ -100,6 +100,7 @@ pub struct ModsOverview {
     /// `false` for Vanilla servers: they cannot load mods or plugins.
     pub supported: bool,
     pub automatic: bool,
+    pub rollback: Vec<String>,
     /// `fabric`, `forge`, `neoforge` or `paper`.
     #[ts(optional)]
     pub loader: Option<String>,
@@ -426,6 +427,10 @@ pub async fn list(
     let loader = Loader::for_server(rec.server_type);
     Ok(Json(ModsOverview {
         supported: loader.is_some(),
+        rollback: sqlx::query_scalar("SELECT project_id FROM mod_snapshots WHERE server_id=?")
+            .bind(id.to_string())
+            .fetch_all(&state.db)
+            .await?,
         automatic: sqlx::query_scalar::<_, bool>(
             "SELECT EXISTS(SELECT 1 FROM automatic_mod_updates WHERE server_id=?)",
         )
@@ -602,6 +607,7 @@ async fn apply_update(
         .map(|f| f.filename.as_str())
         .unwrap_or_default();
     let same_name = new_name == old.filename;
+    snapshot(&state, id, &old).await?;
     let sha512 = install_blocking(&state, id, folder, &version, same_name).await?;
     let row = installed_row(&project, &version, folder, sha512);
     db::mods::set_version(&state.db, id, &row).await?;
@@ -878,4 +884,149 @@ pub async fn worker(state: SharedState) {
             Err(e) => tracing::warn!(error=?e,"cannot load automatic updates"),
         }
     }
+}
+
+// Keep the previous verified JAR outside the game container's writable mount.
+fn verified_copy(
+    mut input: std::fs::File,
+    mut output: std::fs::File,
+    expected: &str,
+) -> anyhow::Result<()> {
+    use sha2::{Digest, Sha512};
+    use std::io::{Read, Write};
+    let mut hash = Sha512::new();
+    let mut buf = [0u8; 32768];
+    let mut size = 0;
+    loop {
+        let n = input.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        size += n as u64;
+        anyhow::ensure!(size <= crate::modrinth::MAX_JAR_BYTES, "oversized mod");
+        hash.update(&buf[..n]);
+        output.write_all(&buf[..n])?;
+    }
+    anyhow::ensure!(
+        crate::modrinth::hex(&hash.finalize()) == expected,
+        "mod checksum mismatch"
+    );
+    output.sync_all()?;
+    Ok(())
+}
+
+async fn snapshot(state: &SharedState, id: Uuid, old: &InstalledMod) -> Result<(), ApiError> {
+    use crate::files::{fs, RelPath, Root};
+    let dir = state.paths.server_dir(id);
+    let vault = state
+        .paths
+        .data_dir
+        .join("mod-history")
+        .join(id.to_string());
+    let saved = old.clone();
+    tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
+        std::fs::create_dir_all(&vault)?;
+        let root = Root::open(&dir)?;
+        let path = RelPath::parse(&format!("{}/{}", saved.folder, saved.filename))?;
+        let (input, _) = fs::open_file(&root, &path)?;
+        let partial = vault.join("pending");
+        let out = std::fs::File::create(&partial)?;
+        verified_copy(input, out, &saved.sha512)?;
+        std::fs::rename(partial, vault.join(saved.sha512))?;
+        Ok(())
+    })
+    .await
+    .map_err(anyhow::Error::from)??;
+    sqlx::query("INSERT INTO mod_snapshots VALUES(?,?,?) ON CONFLICT(server_id,project_id) DO UPDATE SET payload=excluded.payload")
+      .bind(id.to_string()).bind(&old.project_id).bind(serde_json::json!(old).to_string()).execute(&state.db).await?;
+    Ok(())
+}
+
+pub async fn rollback(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ClientIp(ip): ClientIp,
+    ApiPath((id, project)): ApiPath<(Uuid, String)>,
+) -> Result<StatusCode, ApiError> {
+    use crate::files::{fs, RelPath, Root};
+    let _operation = state.operation(id).await;
+    require_server_permission(&state.db, &user, id, Permission::Settings).await?;
+    let rec = find(&state, id).await?;
+    if state.backups.job(id).is_some()
+        || crate::live::resolve_status(&state, id, &rec).await.0
+            != crate::docker::ServerStatus::Stopped
+    {
+        return Err(ApiError::bad_request(
+            "server_not_stopped",
+            "stop the server first",
+        ));
+    }
+    let payload = sqlx::query_scalar::<_, String>(
+        "SELECT payload FROM mod_snapshots WHERE server_id=? AND project_id=?",
+    )
+    .bind(id.to_string())
+    .bind(&project)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| ApiError::not_found("missing_snapshot", "no previous version"))?;
+    let old: InstalledMod = serde_json::from_str(&payload).map_err(anyhow::Error::from)?;
+    let current = db::mods::find(&state.db, id, &project)
+        .await?
+        .ok_or_else(|| ApiError::not_found("mod_not_installed", "no installed mod"))?;
+    if old.sha512.len() != 128
+        || !old.sha512.bytes().all(|c| c.is_ascii_hexdigit())
+        || old.project_id != project
+        || old.folder != current.folder
+    {
+        return Err(ApiError::bad_request(
+            "invalid_snapshot",
+            "invalid snapshot",
+        ));
+    }
+    let path = state
+        .paths
+        .data_dir
+        .join("mod-history")
+        .join(id.to_string())
+        .join(&old.sha512);
+    let dir = state.paths.server_dir(id);
+    let saved = old.clone();
+    tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
+        let same = current.filename == saved.filename;
+        let root = Root::open(&dir)?;
+        let (tmp, out) = fs::prepare_upload(
+            &root,
+            &RelPath::parse(&saved.folder)?,
+            &saved.filename,
+            same,
+        )?;
+        verified_copy(std::fs::File::open(path)?, out, &saved.sha512)?;
+        tmp.commit(same)?;
+        if !same {
+            install::remove_file(&dir, &current.folder, &current.filename)?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(anyhow::Error::from)??;
+    db::mods::set_version(&state.db, id, &old).await?;
+    sqlx::query("DELETE FROM automatic_mod_updates WHERE server_id=?")
+        .bind(id.to_string())
+        .execute(&state.db)
+        .await?;
+    sqlx::query("DELETE FROM mod_snapshots WHERE server_id=? AND project_id=?")
+        .bind(id.to_string())
+        .bind(&project)
+        .execute(&state.db)
+        .await?;
+    audit::record(
+        &state.db,
+        NewEntry::new(Action::ServerModUpdate, ip)
+            .actor(&user)
+            .target_server(id, &rec.name)
+            .details(format!("rollback {project} {}", old.version_number)),
+        db::now(),
+    )
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
 }

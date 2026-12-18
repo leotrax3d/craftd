@@ -710,4 +710,18 @@ async fn automatic_installs_a_newer_release_once() {
             .count(),
         1
     );
+
+    let response = Req::post(format!("{}/essx1234/rollback", s.base), None)
+        .cookie(&s.admin)
+        .send(&s.env.app)
+        .await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        std::fs::read(s.dir().join("plugins/old.jar")).unwrap(),
+        b"old"
+    );
+    assert!(!s.dir().join("plugins/new.jar").exists());
+    let list = json_body(Req::get(&s.base).cookie(&s.admin).send(&s.env.app).await).await;
+    assert_eq!(list["automatic"], false);
+    assert_eq!(list["mods"][0]["version_id"], "verA0001");
 }

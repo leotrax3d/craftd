@@ -1,4 +1,23 @@
 {
+  "access": {
+    "removeKey": "Remove passkey?",
+    "remove": "Remove",
+    "register": "Add passkey",
+    "requirements": "Requires a recent browser and CRAFTD_PUBLIC_URL with HTTPS or localhost.",
+    "sessions": "Active sessions",
+    "current": "This device",
+    "seen": "Last active",
+    "expires": "Expires",
+    "failed": "Action failed or cancelled.",
+    "disk": "Disk {{percent}}% full · {{free}} GiB free",
+    "backup_failed": "Backup failed",
+    "crashed": "Server crashed",
+    "crash_restart": "Restarted after crash",
+    "read": "Mark as read",
+    "login": "Sign in with passkey",
+    "stop": "Stop server before rollback",
+    "confirm": "Restore the previous version and disable automatic updates for this server?"
+  },
   "release": {
     "available": "Update available · {{version}}",
     "latest": "Latest stable release · {{version}}",

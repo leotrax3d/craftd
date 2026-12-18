@@ -1,4 +1,23 @@
 {
+  "access": {
+    "removeKey": "Passkey entfernen?",
+    "remove": "Entfernen",
+    "register": "Passkey hinzufügen",
+    "requirements": "Benötigt einen aktuellen Browser und CRAFTD_PUBLIC_URL mit HTTPS oder localhost.",
+    "sessions": "Aktive Sitzungen",
+    "current": "Dieses Gerät",
+    "seen": "Zuletzt aktiv",
+    "expires": "Läuft ab",
+    "failed": "Aktion fehlgeschlagen oder abgebrochen.",
+    "disk": "Datenträger zu {{percent}} % belegt · {{free}} GiB frei",
+    "backup_failed": "Backup fehlgeschlagen",
+    "crashed": "Server abgestürzt",
+    "crash_restart": "Nach Absturz neu gestartet",
+    "read": "Als gelesen markieren",
+    "login": "Mit Passkey anmelden",
+    "stop": "Server vor Rollback stoppen",
+    "confirm": "Vorherige Version wiederherstellen und automatische Updates für diesen Server deaktivieren?"
+  },
   "release": {
     "available": "Update verfügbar · {{version}}",
     "latest": "Neueste stabile Version · {{version}}",

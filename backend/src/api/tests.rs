@@ -877,6 +877,14 @@ async fn last_admin_guard_in_database() {
 async fn protected_routes_reject_anonymous_requests_before_parsing_input() {
     let app = test_app().await;
     for (method, path) in [
+        ("GET", "/api/v1/alerts"),
+        ("GET", "/api/v1/account/sessions"),
+        ("DELETE", "/api/v1/account/sessions/1"),
+        ("GET", "/api/v1/account/passkeys"),
+        ("DELETE", "/api/v1/account/passkeys/1"),
+        ("POST", "/api/v1/account/passkeys/start"),
+        ("POST", "/api/v1/account/passkeys/finish"),
+        ("POST", "/api/v1/servers/1/mods/1/rollback"),
         ("GET", "/api/v1/auth/me"),
         ("POST", "/api/v1/auth/logout"),
         ("GET", "/api/v1/account/totp"),
@@ -957,4 +965,86 @@ async fn protected_routes_reject_anonymous_requests_before_parsing_input() {
             "{method} {path}"
         );
     }
+}
+
+#[tokio::test]
+async fn individual_sessions_and_alerts_are_scoped() {
+    let env = test_env().await;
+    std::fs::create_dir_all(&env.paths.data_dir).unwrap();
+    let app = &env.app;
+    let admin = setup_admin(app).await;
+    let second = login_cookie(app, ADMIN).await;
+    create_user(app, &admin, "reader", "viewer").await;
+    let viewer = login_cookie(app, "reader").await;
+    let sessions = json_body(
+        Req::get("/api/v1/account/sessions")
+            .cookie(&admin)
+            .send(app)
+            .await,
+    )
+    .await;
+    let rows = sessions.as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    let other = rows.iter().find(|r| r["current"] == false).unwrap();
+    let path = format!("/api/v1/account/sessions/{}", other["id"]);
+    assert_eq!(
+        Req::delete(&path).cookie(&viewer).send(app).await.status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        Req::delete(&path).cookie(&admin).send(app).await.status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        Req::get("/api/v1/auth/me")
+            .cookie(&second)
+            .send(app)
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        Req::get("/api/v1/alerts")
+            .cookie(&viewer)
+            .send(app)
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    for action in [
+        "server.crashed",
+        "server.backup_failed",
+        "server.crash_restart",
+    ] {
+        sqlx::query("INSERT INTO audit_log(created_at,action,target_name) VALUES(?,?,'Survival')")
+            .bind(crate::db::now())
+            .bind(action)
+            .execute(&env.db)
+            .await
+            .unwrap();
+    }
+    let feed = json_body(Req::get("/api/v1/alerts").cookie(&admin).send(app).await).await;
+    assert_eq!(feed["events"].as_array().unwrap().len(), 3);
+    assert!(feed["used"].as_u64().unwrap() <= 100);
+}
+
+#[tokio::test]
+async fn passkeys_require_password_and_valid_challenge() {
+    let app = test_app().await;
+    let admin = setup_admin(&app).await;
+    let response = Req::post(
+        "/api/v1/account/passkeys/start",
+        Some(json!({"password":"wrong"})),
+    )
+    .cookie(&admin)
+    .send(&app)
+    .await;
+    assert!(!response.status().is_success());
+    let response = Req::post(
+        "/api/v1/auth/passkey/start",
+        Some(json!({"username":ADMIN})),
+    )
+    .send(&app)
+    .await;
+    assert!(!response.status().is_success());
 }

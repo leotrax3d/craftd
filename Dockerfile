@@ -7,11 +7,13 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
 ARG VITE_CRAFTD_VERSION=dev
+ARG VITE_SOURCE_URL
+ARG VITE_LEGAL_URL
 RUN npm run build
 
 # --- Stage 2: Rust build (musl, static; native per target platform) ---
 FROM rust:alpine AS backend
-RUN apk add --no-cache musl-dev gcc
+RUN apk add --no-cache musl-dev gcc openssl-dev openssl-libs-static pkgconf
 # sqlx checks queries against the committed .sqlx metadata.
 ENV SQLX_OFFLINE=true
 WORKDIR /src/backend

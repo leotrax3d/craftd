@@ -1,3 +1,5 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { apiFetch } from '@/api/client'
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, Download, Package, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -36,6 +38,11 @@ function Mods({ id }: { id: string }) {
   const servers = useServers()
   const live = useServersLive()
   const overview = useMods(id)
+  const client=useQueryClient()
+  const rollback=useMutation({
+    mutationFn:(project:string)=>apiFetch('/api/v1/servers/'+id+'/mods/'+encodeURIComponent(project)+'/rollback',{method:'POST'}),
+    onSuccess:()=>client.invalidateQueries({queryKey:['servers','mods',id]})
+  })
   const automatic = useAutomaticUpdates(id)
   const install = useInstallMod(id)
   const update = useUpdateMod(id)
@@ -52,8 +59,8 @@ function Mods({ id }: { id: string }) {
   const canManage = server?.permissions.includes('settings') ?? false
   const updates = useModUpdates(id, canManage && !!data?.supported && data.mods.length > 0)
   const search = useModSearch(id, submitted, page, canManage && data?.supported === true)
-  const busy = install.isPending || update.isPending || remove.isPending
-  const error = overview.error ?? automatic.error ?? install.error ?? update.error ?? remove.error ?? search.error ?? updates.error
+  const busy = rollback.isPending || install.isPending || update.isPending || remove.isPending
+  const error = overview.error ?? rollback.error ?? automatic.error ?? install.error ?? update.error ?? remove.error ?? search.error ?? updates.error
   const updateFor = (projectId: string) => updates.data?.find((u) => u.project_id === projectId)
 
   const doSearch = (e: FormEvent) => {
@@ -178,7 +185,8 @@ function Mods({ id }: { id: string }) {
                           </div>
                         </div>
                         {canManage && (
-                          <div className="flex gap-1">
+                          <div className="flex flex-wrap gap-1">
+                            {data.rollback?.includes(m.project_id) && <Button size="sm" variant="outline" disabled={busy || status!=='stopped'} title={t('access.stop')} onClick={()=>{if(confirm(t('access.confirm')))rollback.mutate(m.project_id)}}>Rollback</Button>}
                             {available && (
                               <Button size="sm" disabled={busy} onClick={() => doUpdate(m.project_id)}>
                                 <RefreshCw />

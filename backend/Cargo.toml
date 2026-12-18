@@ -6,6 +6,7 @@ license = "AGPL-3.0-only"
 description = "Lightweight self-hosted web panel for Minecraft servers"
 
 [dependencies]
+webauthn-rs = { version = "0.5", features = ["danger-allow-state-serialisation"] }
 axum = { version = "0.8", features = ["macros", "multipart", "ws"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "fs", "sync", "time", "io-util"] }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }

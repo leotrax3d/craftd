@@ -147,6 +147,18 @@ pub async fn login(
         return Err(invalid_credentials());
     };
 
+    complete(state, peer, auth_session, session, user).await
+}
+
+pub(super) async fn complete(
+    state: SharedState,
+    peer: Option<IpAddr>,
+    auth_session: AuthSession,
+    session: Session,
+    user: SessionUser,
+) -> Result<Json<LoginResponse>, ApiError> {
+    let key = user.user.username.to_ascii_lowercase();
+    let ip = client_ip(peer);
     if db::totp::is_enabled(&state.db, user.user.id).await? {
         // The failure counter is deliberately not reset here: it only resets
         // after the second factor, so knowing the password does not buy

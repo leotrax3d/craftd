@@ -7,6 +7,9 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sqlite3
+import time
+import tempfile
 import subprocess
 from urllib.request import urlopen
 
@@ -45,6 +48,79 @@ def verified_ref(tag):
     return refs[0]
 
 
+DATA = Path('/srv/craftd')
+
+
+def compose(*args, ref=None):
+    command = ['docker', 'compose', '-f', str(ROOT / 'compose.yaml'), *args, 'craftd']
+    env = dict(os.environ)
+    env.pop('CRAFTD_IMAGE', None)
+    if ref:
+        env['CRAFTD_IMAGE'] = ref
+    subprocess.run(command, cwd=ROOT, check=True, env=env)
+
+
+def healthy():
+    for _ in range(30):
+        try:
+            with urlopen('http://127.0.0.1:8080/api/v1/health', timeout=2) as response:
+                if json.load(response).get('status') == 'ok':
+                    return
+        except (OSError, ValueError):
+            pass
+        time.sleep(1)
+    raise RuntimeError('Panel health check failed')
+
+
+def backup_panel():
+    directory = Path(tempfile.mkdtemp(prefix='snapshot-', dir=ROOT))
+    compose('stop')
+    try:
+        for name in ('craftd.db', 'craftd.db-wal', 'totp.key'):
+            path = DATA / name
+            if path.is_symlink():
+                raise RuntimeError('Unexpected symlink in panel state')
+            if name != 'craftd.db-wal' or path.exists():
+                shutil.copyfile(path, directory / name)
+        shutil.copyfile(ROOT / '.env', directory / '.env')
+        pointer = ROOT / 'previous.new'
+        pointer.write_text(directory.name)
+        pointer.replace(ROOT / 'previous')
+        return directory
+    except Exception:
+        compose('start')
+        raise
+
+
+def restore_panel():
+    name = (ROOT / 'previous').read_text()
+    if not re.fullmatch('snapshot-[a-z0-9_]+', name):
+        raise ValueError('Invalid snapshot pointer')
+    directory = ROOT / name
+    for filename in ('craftd.db', 'totp.key', '.env'):
+        if not (directory / filename).is_file():
+            raise ValueError('Incomplete snapshot')
+    compose('stop')
+    for filename in ('craftd.db-wal', 'craftd.db-shm', 'craftd.db-journal'):
+        (DATA / filename).unlink(missing_ok=True)
+    for filename in ('craftd.db', 'craftd.db-wal', 'totp.key', '.env'):
+        source = directory / filename
+        if source.exists():
+            dest = (ROOT if filename == '.env' else DATA) / filename
+            with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as out:
+                with source.open('rb') as src:
+                    shutil.copyfileobj(src, out)
+            os.replace(out.name, dest)
+    # Never reactivate sessions or unfinished authentication challenges.
+    with sqlite3.connect(DATA / 'craftd.db') as conn:
+        conn.execute('PRAGMA foreign_keys=ON')
+        conn.execute('DELETE FROM sessions')
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name='ceremonies'").fetchone():
+            conn.execute('DELETE FROM ceremonies')
+    compose('up', '-d', '--no-build', '--wait')
+    healthy()
+
+
 def deploy(target, local=False):
     env = ROOT / '.env'
     if env.exists() and target <= version(env.read_text().splitlines()[0].removeprefix('CRAFTD_TAG=')):
@@ -56,12 +132,17 @@ def deploy(target, local=False):
         ref = IMAGE + ':' + tag
     else:
         ref = verified_ref(tag)
-    subprocess.run(['docker', 'compose', '-f', str(ROOT / 'compose.yaml'), 'up',
-                    '-d', '--no-build', '--wait', 'craftd'], cwd=ROOT, check=True,
-                   env={**os.environ, 'CRAFTD_TAG': tag, 'CRAFTD_IMAGE': ref})
-    temp = ROOT / '.env.new'
-    temp.write_text(f'CRAFTD_TAG={tag}\nCRAFTD_IMAGE={ref}\n')
-    temp.replace(env)
+    previous = backup_panel() if env.exists() else None
+    try:
+        compose('up', '-d', '--no-build', '--wait', ref=ref)
+        healthy()
+        temp = ROOT / '.env.new'
+        temp.write_text(f'CRAFTD_TAG={tag}\nCRAFTD_IMAGE={ref}\n')
+        temp.replace(env)
+    except Exception:
+        if previous:
+            restore_panel()
+        raise
 
 
 def install():
@@ -103,6 +184,7 @@ def main():
     parser.add_argument('--auto', action='store_true', help='enable daily systemd updates')
     parser.add_argument('--update', action='store_true', help='update a YOLO installation')
     parser.add_argument('--local', action='store_true', help='build the checkout before the first release')
+    parser.add_argument('--rollback', action='store_true', help='restore the previous panel snapshot')
     args = parser.parse_args()
     if args.local and args.update:
         parser.error('--local is for first installation only')
@@ -110,6 +192,13 @@ def main():
         parser.error('Run as root on the Docker host')
     os.umask(0o077)
     subprocess.run(['docker', 'compose', 'version'], check=True)
+    if args.rollback:
+        if args.auto or args.update or args.local:
+            parser.error('Use --rollback alone')
+        with (ROOT / 'update.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            restore_panel()
+        return
     if not args.update and (ROOT.exists() or Path('/srv/craftd').exists()):
         parser.error('Fresh installs only. For an existing YOLO installation use --update')
     if (args.auto or not args.local) and not shutil.which('cosign'):

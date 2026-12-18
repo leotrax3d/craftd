@@ -1,3 +1,5 @@
+import { Legal } from '@/app/Legal'
+import Alerts from './Alerts'
 import { current as installedVersion, newer, useRelease } from '@/features/settings/releases'
 import {
   Archive,
@@ -135,8 +137,10 @@ export default function AppLayout() {
           </div>
         </header>
         <main className="p-4 md:p-6">
+          {me?.role === 'admin' && <Alerts key={me.id} user={me.id} />}
           <Outlet />
         </main>
+        <Legal />
       </SidebarInset>
     </SidebarProvider>
   )

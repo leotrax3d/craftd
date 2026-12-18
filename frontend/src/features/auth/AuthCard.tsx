@@ -1,3 +1,4 @@
+import { Legal } from '@/app/Legal'
 import type { FormEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -27,7 +28,7 @@ export function AuthCard(props: {
     props.onSubmit()
   }
   return (
-    <div className="flex min-h-svh items-center justify-center p-4">
+    <div className="flex min-h-svh flex-col items-center justify-center p-4">
       <Card className="w-full max-w-sm">
         <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
           <CardHeader>
@@ -51,6 +52,7 @@ export function AuthCard(props: {
           </CardFooter>
         </form>
       </Card>
+      <Legal />
     </div>
   )
 }

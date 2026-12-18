@@ -1,3 +1,4 @@
+import Access from './Access'
 import { useState, type FormEvent } from 'react'
 import { Copy, Download, KeyRound, ShieldCheck, ShieldOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -101,6 +102,7 @@ export default function AccountPage() {
           </CardFooter>
         )}
       </Card>
+      <Access />
 
       {dialog?.kind === 'start' && (
         <StartDialog

@@ -21,18 +21,32 @@ pub const SESSION_TTL_DAYS: i64 = 7;
 #[derive(Debug, Clone)]
 pub struct HashedStore {
     inner: SqliteStore,
+    db: SqlitePool,
 }
 
 impl HashedStore {
+    async fn index(&self, record: &Record) -> session_store::Result<()> {
+        if let Some(uid) = record
+            .data
+            .get("axum-login.data")
+            .and_then(|v| v.get("user_id"))
+            .and_then(|v| v.as_i64())
+        {
+            sqlx::query("INSERT INTO session_index(session_key,user_id,seen,expires) SELECT id,?,?,? FROM sessions WHERE id=? AND EXISTS(SELECT 1 FROM users WHERE id=?) ON CONFLICT(session_key) DO UPDATE SET seen=excluded.seen,expires=excluded.expires,user_id=excluded.user_id WHERE session_index.seen < excluded.seen-60 OR session_index.user_id != excluded.user_id")
+            .bind(uid).bind(crate::db::now()).bind(record.expiry_date.unix_timestamp()).bind(hashed(&record.id).to_string()).bind(uid).execute(&self.db).await.map_err(|e|session_store::Error::Backend(e.to_string()))?;
+        }
+        Ok(())
+    }
+
     pub fn new(db: SqlitePool) -> anyhow::Result<Self> {
-        let inner = SqliteStore::new(db)
+        let inner = SqliteStore::new(db.clone())
             .with_table_name("sessions")
             .map_err(anyhow::Error::msg)?;
-        Ok(Self { inner })
+        Ok(Self { inner, db })
     }
 }
 
-fn hashed(id: &Id) -> Id {
+pub(crate) fn hashed(id: &Id) -> Id {
     let digest = Sha256::digest(id.0.to_le_bytes());
     let mut bytes = [0u8; 16];
     bytes.copy_from_slice(&digest[..16]);
@@ -54,16 +68,34 @@ impl SessionStore for HashedStore {
         while self.inner.load(&hashed(&record.id)).await?.is_some() {
             record.id = Id::default();
         }
-        self.inner.save(&with_hashed_id(record)).await
+        self.inner.save(&with_hashed_id(record)).await?;
+        self.index(record).await
     }
 
     async fn save(&self, record: &Record) -> session_store::Result<()> {
-        self.inner.save(&with_hashed_id(record)).await
+        self.inner.save(&with_hashed_id(record)).await?;
+        self.index(record).await
     }
 
     async fn load(&self, id: &Id) -> session_store::Result<Option<Record>> {
         let record = self.inner.load(&hashed(id)).await?;
-        Ok(record.map(|r| Record { id: *id, ..r }))
+        let record = record.map(|r| Record { id: *id, ..r });
+        if let Some(r) = &record {
+            if r.data.contains_key("axum-login.data") {
+                let fresh: bool = sqlx::query_scalar(
+                    "SELECT EXISTS(SELECT 1 FROM session_index WHERE session_key=? AND seen>=?)",
+                )
+                .bind(hashed(id).to_string())
+                .bind(crate::db::now() - 60)
+                .fetch_one(&self.db)
+                .await
+                .map_err(|e| session_store::Error::Backend(e.to_string()))?;
+                if !fresh {
+                    self.index(r).await?;
+                }
+            }
+        }
+        Ok(record)
     }
 
     async fn delete(&self, id: &Id) -> session_store::Result<()> {

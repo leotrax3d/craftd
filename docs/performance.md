@@ -1,5 +1,6 @@
 # Release performance check
 
+These figures are the baseline before the later passkey, alert, session and bundled license additions. Repeat the measurement for a new release before quoting its size.
 Local x86-64 Linux, Rust 1.100.1 Alpine musl, locked dependencies, Vite 8.4.4. These measurements describe the panel alone. Game servers, a populated database, concurrent sessions and backup jobs require separate capacity.
 
 | Metric | Measurement |

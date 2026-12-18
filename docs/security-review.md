@@ -15,11 +15,14 @@ Scope covers the HTTP router, permission boundaries, selected data paths, the Do
 
 ## Coverage
 
-The regression test in backend/src/api/tests.rs exercises all 68 protected method/path pairs without a session. The router applies the origin layer outside authentication. Public routes are health, setup status and initial creation, password login and second-factor login. Tests cover concurrent setup, repeated login failures, rate limits, origin mismatches, session invalidation and TOTP.
+The regression test in backend/src/api/tests.rs exercises all 76 protected method/path pairs without a session. The router applies the origin layer outside authentication. Public routes are health, setup status and initial creation, password login, passkey login start and finish, and second-factor login. Tests cover concurrent setup, repeated login failures, rate limits, origin mismatches, session invalidation and TOTP.
 
 | Area | Expected boundary |
 | --- | --- |
 | Minecraft version catalog | Authenticated session |
+| Alerts | Administrator, recent audit events and data filesystem capacity |
+| Sessions and passkeys | Current user only, password for registration, expiring single-use challenges |
+| Mod rollback | Settings, stopped server, verified saved JAR |
 | Account | Current session and account-specific verification for sensitive changes |
 | Users, grants, audit, server creation, modpack catalog | Administrator |
 | Listing, status, statistics and installed mods | Visible servers only |

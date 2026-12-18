@@ -6,7 +6,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 /// A project installed on a server.
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, serde::Deserialize, Serialize, TS)]
 #[ts(export)]
 pub struct InstalledMod {
     pub project_id: String,
