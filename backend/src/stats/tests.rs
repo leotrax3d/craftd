@@ -438,23 +438,27 @@ fn serve_dial(commands: Vec<(&'static str, &'static str)>) -> Arc<ServeDial> {
 const ADDR: SocketAddr =
     SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 25575);
 
-async fn probe_on(pool: &rcon::RconPool, kind: ServerType, ask_tick: bool) -> (Probe, bool) {
+async fn probe_on(
+    pool: &rcon::RconPool,
+    kind: ServerType,
+    skip: &[&'static str],
+) -> (Probe, Vec<&'static str>) {
     let target = Target {
         pool,
         id: Uuid::from_u128(1),
         addr: ADDR,
         password: "pw",
     };
-    probe_client(&target, kind, ask_tick).await
+    probe_client(&target, kind, skip).await
 }
 
 async fn probe_with(
     kind: ServerType,
-    ask_tick: bool,
+    skip: &[&'static str],
     commands: Vec<(&'static str, &'static str)>,
-) -> (Probe, bool) {
+) -> (Probe, Vec<&'static str>) {
     let pool = rcon::RconPool::with_dial(serve_dial(commands));
-    probe_on(&pool, kind, ask_tick).await
+    probe_on(&pool, kind, skip).await
 }
 
 #[tokio::test]
@@ -462,13 +466,13 @@ async fn consecutive_samples_share_one_connection() {
     let dial = serve_dial(vec![LIST]);
     let pool = rcon::RconPool::with_dial(dial.clone());
     for _ in 0..3 {
-        let (probe, _) = probe_on(&pool, ServerType::Vanilla, false).await;
+        let (probe, _) = probe_on(&pool, ServerType::Vanilla, &["tick query"]).await;
         assert_eq!(probe.players, Some(2));
     }
     assert_eq!(dial.connects.load(std::sync::atomic::Ordering::SeqCst), 1);
     // The server stopped: the next sample opens a new connection.
     pool.close(Uuid::from_u128(1));
-    probe_on(&pool, ServerType::Vanilla, false).await;
+    probe_on(&pool, ServerType::Vanilla, &["tick query"]).await;
     assert_eq!(dial.connects.load(std::sync::atomic::Ordering::SeqCst), 2);
 }
 
@@ -479,9 +483,9 @@ const LIST: (&str, &str) = (
 
 #[tokio::test]
 async fn paper_probe_reads_tps_and_mspt() {
-    let (probe, asked) = probe_with(
+    let (probe, unsupported) = probe_with(
         ServerType::Paper,
-        true,
+        &[],
         vec![
             LIST,
             ("tps", "TPS from last 5s, 1m, 5m, 15m: 19.5, 20.0, 20.0, 20.0"),
@@ -492,7 +496,7 @@ async fn paper_probe_reads_tps_and_mspt() {
         ],
     )
     .await;
-    assert!(asked);
+    assert!(unsupported.is_empty());
     assert_eq!(
         probe,
         Probe {
@@ -504,34 +508,62 @@ async fn paper_probe_reads_tps_and_mspt() {
     );
 }
 
+const QUERY: &str = "The game is running normally\nTarget tick rate: 20.0 per second.\nAverage time per tick: 25.0ms (Target: 50.0ms)";
+
 #[tokio::test]
 async fn vanilla_probe_uses_tick_query() {
-    let query = "The game is running normally\nTarget tick rate: 20.0 per second.\nAverage time per tick: 25.0ms (Target: 50.0ms)";
-    let (probe, asked) =
-        probe_with(ServerType::Fabric, true, vec![LIST, ("tick query", query)]).await;
-    assert!(asked);
+    let (probe, unsupported) =
+        probe_with(ServerType::Fabric, &[], vec![LIST, ("tick query", QUERY)]).await;
+    assert!(unsupported.is_empty());
     assert_eq!(probe.tps, Some(20.0));
     assert_eq!(probe.mspt, Some(25.0));
 
-    // Paper without `tps` (not Paper-based after all) falls back to it too.
-    let (probe, _) = probe_with(ServerType::Paper, true, vec![LIST, ("tick query", query)]).await;
+    // Paper without `tps` (not Paper-based after all) falls back to it too,
+    // and remembers that `tps` and `mspt` are unknown.
+    let (probe, unsupported) =
+        probe_with(ServerType::Paper, &[], vec![LIST, ("tick query", QUERY)]).await;
     assert_eq!(probe.mspt, Some(25.0));
+    assert_eq!(unsupported, vec!["tps", "mspt"]);
 }
 
 #[tokio::test]
 async fn unsupported_or_skipped_tick_commands_give_nothing() {
-    let (probe, asked) = probe_with(ServerType::Forge, true, vec![LIST]).await;
-    assert!(asked, "asked, but nothing understood");
+    let (probe, unsupported) = probe_with(ServerType::Forge, &[], vec![LIST]).await;
+    assert_eq!(unsupported, vec!["tick query"]);
     assert_eq!((probe.tps, probe.mspt), (None, None));
     assert_eq!(probe.players, Some(2));
 
-    let (probe, asked) = probe_with(ServerType::Forge, false, vec![LIST]).await;
-    assert!(!asked);
+    let (probe, unsupported) = probe_with(ServerType::Forge, &["tick query"], vec![LIST]).await;
+    assert!(unsupported.is_empty());
     assert_eq!(probe.names, Some(names(&["Alex", "Zoe"])));
 
     // An unreadable `list` reply leaves the players unknown.
-    let (probe, _) = probe_with(ServerType::Vanilla, false, vec![("list", "Players: Alex")]).await;
+    let (probe, _) = probe_with(
+        ServerType::Vanilla,
+        &["tick query"],
+        vec![("list", "Players: Alex")],
+    )
+    .await;
     assert_eq!((probe.players, probe.names), (None, None));
+}
+
+#[tokio::test]
+async fn unknown_commands_neither_close_the_connection_nor_get_resent() {
+    // A Paper-typed server that knows `tick query` only (like Fabric).
+    let dial = serve_dial(vec![LIST, ("tick query", QUERY)]);
+    let pool = rcon::RconPool::with_dial(dial.clone());
+    let id = Uuid::from_u128(1);
+    let (_, unsupported) = probe_on(&pool, ServerType::Paper, &[]).await;
+    assert_eq!(unsupported, vec!["tps", "mspt"]);
+    assert!(
+        pool.is_open(id),
+        "an unknown command is an answer, not an error"
+    );
+    // The next sample leaves them out and still uses the same connection.
+    let (probe, unsupported) = probe_on(&pool, ServerType::Paper, &["tps", "mspt"]).await;
+    assert!(unsupported.is_empty());
+    assert_eq!(probe.tps, Some(20.0));
+    assert_eq!(dial.connects.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
 #[test]

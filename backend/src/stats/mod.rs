@@ -8,8 +8,10 @@
 //!   stats request; online players and their names from RCON `list` (the
 //!   server list ping if RCON does not answer); tick rate and tick time
 //!   from RCON (Paper `tps` and `mspt`, otherwise vanilla `tick query`,
-//!   see [`parse`]). A server without any of these commands is not asked
-//!   again for [`NO_TICK_RETRY_SECS`]. RCON goes over the shared,
+//!   see [`parse`]). A command a server answers with "Unknown or incomplete
+//!   command" (or something unreadable) is remembered per server and not
+//!   sent again for [`UNSUPPORTED_RETRY_SECS`]; that is not an error and
+//!   never costs the connection. RCON goes over the shared,
 //!   long-lived connection of [`crate::rcon::pool`]: a new connection per
 //!   sample would show up in the server log every 30 seconds.
 //! - **Sleeping (autopause), stopped, crashed:** only the state, for the
@@ -72,9 +74,8 @@ const STARTUP_DELAY: Duration = Duration::from_secs(15);
 const PHASE_SECS: i64 = 5;
 /// The disk use of a server directory is measured this often.
 const DISK_EVERY_SECS: i64 = 15 * 60;
-/// A server that answered none of the tick commands is not asked again for
-/// this long.
-const NO_TICK_RETRY_SECS: i64 = 10 * 60;
+/// A command a server does not know is not sent again for this long.
+const UNSUPPORTED_RETRY_SECS: i64 = 10 * 60;
 /// Upper bound for everything one server's probe may take.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
 /// RCON commands answer in milliseconds; a slow one is not worth waiting for.
@@ -143,8 +144,9 @@ pub struct Sampler {
     net: Mutex<HashMap<Uuid, NetSample>>,
     /// Last disk measurement per server: time and megabytes.
     disk: Mutex<HashMap<Uuid, (i64, f64)>>,
-    /// Servers without tick commands, until the given time.
-    no_tick: Mutex<HashMap<Uuid, i64>>,
+    /// Commands a server does not know, with the time until which they are
+    /// not asked again.
+    unsupported: Mutex<HashMap<Uuid, HashMap<&'static str, i64>>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -192,7 +194,7 @@ impl Sampler {
         let keep = |id: &Uuid| servers.iter().any(|s| s.id == id.to_string());
         lock(&self.net).retain(|id, _| keep(id));
         lock(&self.disk).retain(|id, _| keep(id));
-        lock(&self.no_tick).retain(|id, _| keep(id));
+        lock(&self.unsupported).retain(|id, _| keep(id));
     }
 
     async fn sample(&self, state: &SharedState, rec: &ServerRecord, ts: i64) -> Option<Sample> {
@@ -344,12 +346,23 @@ impl Sampler {
             addr: SocketAddr::new(ip, rcon::PORT),
             password: &password,
         };
-        let ask_tick = lock(&self.no_tick)
+        let skip: Vec<&'static str> = lock(&self.unsupported)
             .get(&id)
-            .is_none_or(|until| ts >= *until);
-        let (probe, asked) = probe_client(&target, rec.server_type, ask_tick).await;
-        if asked && probe.tps.is_none() && probe.mspt.is_none() {
-            lock(&self.no_tick).insert(id, ts + NO_TICK_RETRY_SECS);
+            .map(|cmds| {
+                cmds.iter()
+                    .filter(|(_, until)| ts < **until)
+                    .map(|(cmd, _)| *cmd)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let (probe, unsupported) = probe_client(&target, rec.server_type, &skip).await;
+        if !unsupported.is_empty() {
+            let mut all = lock(&self.unsupported);
+            let cmds = all.entry(id).or_default();
+            cmds.retain(|_, until| ts < *until);
+            for cmd in unsupported {
+                cmds.insert(cmd, ts + UNSUPPORTED_RETRY_SECS);
+            }
         }
         Some(probe)
     }
@@ -373,22 +386,25 @@ impl Sampler {
     }
 }
 
-/// Runs `list` and the tick commands over the server's RCON connection. The
-/// flag tells whether tick commands were tried.
-async fn probe_client(target: &Target<'_>, kind: ServerType, ask_tick: bool) -> (Probe, bool) {
+/// Runs `list` and the tick commands over the server's RCON connection,
+/// except those in `skip`. Also returns the tick commands the server did
+/// not understand, so the caller can stop asking.
+async fn probe_client(
+    target: &Target<'_>,
+    kind: ServerType,
+    skip: &[&'static str],
+) -> (Probe, Vec<&'static str>) {
     let mut probe = Probe::default();
     let Some(list) = run(target, "list").await else {
-        return (probe, false);
+        return (probe, Vec::new());
     };
     if let Some((count, names)) = parse::parse_list(&list) {
         probe.players = Some(count);
         probe.names = Some(names);
     }
-    if !ask_tick {
-        return (probe, false);
-    }
-    (probe.tps, probe.mspt) = tick_rates(target, kind).await;
-    (probe, true)
+    let mut unsupported = Vec::new();
+    (probe.tps, probe.mspt) = tick_rates(target, kind, skip, &mut unsupported).await;
+    (probe, unsupported)
 }
 
 /// One command with a short timeout; `None` if the connection failed.
@@ -400,21 +416,51 @@ async fn run(target: &Target<'_>, command: &str) -> Option<String> {
         .map(|out| out.text)
 }
 
+/// Runs a tick command unless it is in `skip` and parses its answer. An
+/// answer that is not understood (usually "Unknown or incomplete command")
+/// puts the command on `unsupported`. The connection stays open either way:
+/// the server answered, nothing is wrong with the transport.
+async fn ask<T>(
+    target: &Target<'_>,
+    command: &'static str,
+    skip: &[&'static str],
+    unsupported: &mut Vec<&'static str>,
+    parse: impl Fn(&str) -> Option<T>,
+) -> Option<T> {
+    if skip.contains(&command) {
+        return None;
+    }
+    let text = run(target, command).await?;
+    let parsed = parse(&text);
+    if parsed.is_none() {
+        unsupported.push(command);
+    }
+    parsed
+}
+
 /// Tick rate and tick time (milliseconds): Paper's `tps` and `mspt`, then
 /// vanilla's `tick query` (also on Fabric, Forge and NeoForge).
-async fn tick_rates(target: &Target<'_>, kind: ServerType) -> (Option<f64>, Option<f64>) {
+async fn tick_rates(
+    target: &Target<'_>,
+    kind: ServerType,
+    skip: &[&'static str],
+    unsupported: &mut Vec<&'static str>,
+) -> (Option<f64>, Option<f64>) {
     if kind == ServerType::Paper {
-        let tps = run(target, "tps").await.and_then(|t| parse::parse_tps(&t));
-        let mspt = run(target, "mspt")
-            .await
-            .and_then(|t| parse::parse_mspt(&t));
+        let tps = ask(target, "tps", skip, unsupported, parse::parse_tps).await;
+        let mspt = ask(target, "mspt", skip, unsupported, parse::parse_mspt).await;
         if tps.is_some() || mspt.is_some() {
             return (tps, mspt);
         }
     }
-    match run(target, "tick query")
-        .await
-        .and_then(|t| parse::parse_tick_query(&t))
+    match ask(
+        target,
+        "tick query",
+        skip,
+        unsupported,
+        parse::parse_tick_query,
+    )
+    .await
     {
         Some((tps, mspt)) => (Some(tps), Some(mspt)),
         None => (None, None),
