@@ -17,29 +17,22 @@
   },
   "pages": {
     "servers": {
-      "title": "Server",
-      "description": "Verwalte deine Minecraft-Server."
+      "title": "Server"
     },
     "backups": {
-      "title": "Backups",
-      "description": "Backups deiner Server erstellen, planen und wiederherstellen."
+      "title": "Backups"
     },
     "users": {
-      "title": "Benutzer",
-      "description": "Benutzer und Rollen verwalten."
+      "title": "Benutzer"
     },
     "audit": {
-      "title": "Audit-Log",
-      "description": "Wer hat wann was gemacht."
+      "title": "Audit-Log"
     },
     "settings": {
-      "title": "Einstellungen",
-      "description": "craftd konfigurieren."
+      "title": "Einstellungen"
     },
-    "placeholder": "Hier ist noch nichts.",
     "account": {
-      "title": "Kontosicherheit",
-      "description": "Sicherheitseinstellungen für {{username}}."
+      "title": "Kontosicherheit"
     }
   },
   "roles": {
@@ -53,16 +46,12 @@
     "username": "Benutzername",
     "password": "Passwort",
     "confirmPassword": "Passwort bestätigen",
-    "usernameHint": "3–32 Zeichen: Buchstaben, Ziffern, _ . -",
-    "passwordHint": "Mindestens {{min}} Zeichen.",
     "setup": {
       "title": "Willkommen bei craftd",
-      "description": "Lege das erste Administratorkonto an. Es hat volle Kontrolle über dieses Panel und die verwalteten Server.",
       "submit": "Admin-Konto anlegen"
     },
     "login": {
       "title": "Anmelden",
-      "description": "Melde dich an, um deine Minecraft-Server zu verwalten.",
       "submit": "Anmelden"
     },
     "validation": {
@@ -72,10 +61,8 @@
     },
     "totp": {
       "title": "Zwei-Faktor-Authentifizierung",
-      "description": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
       "submit": "Bestätigen",
       "code": "Bestätigungscode",
-      "hint": "Gerät verloren? Gib stattdessen einen deiner Backup-Codes ein.",
       "back": "Zurück zur Anmeldung"
     }
   },
@@ -86,7 +73,6 @@
   "users": {
     "create": "Benutzer anlegen",
     "createTitle": "Benutzer anlegen",
-    "createDescription": "Der neue Benutzer kann sich sofort mit diesem Passwort anmelden.",
     "role": "Rolle",
     "roleOf": "Rolle von {{username}}",
     "created": "Angelegt",
@@ -94,17 +80,16 @@
     "you": "du",
     "resetPassword": "Passwort zurücksetzen",
     "resetPasswordTitle": "Passwort für {{username}} zurücksetzen",
-    "resetPasswordDescription": "Alle Sitzungen dieses Benutzers werden abgemeldet. Teile ihm das neue Passwort auf sicherem Weg mit.",
+    "resetPasswordDescription": "Alle Sitzungen dieses Benutzers werden abgemeldet.",
     "delete": "Benutzer löschen",
     "deleteTitle": "{{username}} löschen?",
-    "deleteDescription": "Der Benutzer wird abgemeldet und verliert jeden Zugriff. Das kann nicht rückgängig gemacht werden.",
-    "rolesHelp": "Administratoren verwalten alles, auch Benutzer. Moderatoren und Betrachter sehen nur Server, die ihnen gehören oder für die sie freigeschaltet wurden; Betrachter haben immer nur Lesezugriff.",
+    "deleteDescription": "Der Benutzer verliert jeden Zugriff. Das kann nicht rückgängig gemacht werden.",
     "twoFactor": "2FA",
     "totpOn": "An",
     "totpOff": "Aus",
     "resetTotp": "Zwei-Faktor-Authentifizierung zurücksetzen",
     "resetTotpTitle": "Zwei-Faktor-Authentifizierung für {{username}} zurücksetzen?",
-    "resetTotpDescription": "Nutze dies, wenn der Benutzer sein Gerät verloren hat. Authenticator und Backup-Codes werden ungültig; bis zur erneuten Einrichtung genügt das Passwort zur Anmeldung."
+    "resetTotpDescription": "Authenticator und Backup-Codes funktionieren nicht mehr."
   },
   "audit": {
     "time": "Zeit",
@@ -292,27 +277,22 @@
     "currentPassword": "Aktuelles Passwort",
     "totp": {
       "title": "Zwei-Faktor-Authentifizierung",
-      "description": "Schütze dein Konto zusätzlich zum Passwort mit einem Einmalcode aus einer Authenticator-App (z. B. Aegis, 2FAS, Google Authenticator).",
       "enable": "Zwei-Faktor-Authentifizierung aktivieren",
       "enableTitle": "Zwei-Faktor-Authentifizierung aktivieren",
-      "passwordPrompt": "Bestätige dein aktuelles Passwort, um fortzufahren.",
       "continue": "Weiter",
-      "step1": "Scanne den QR-Code mit deiner Authenticator-App oder gib den Schlüssel manuell ein.",
-      "step2": "Gib zur Bestätigung den 6-stelligen Code aus der App ein.",
       "qrAlt": "QR-Code für deine Authenticator-App",
       "manualKey": "Schlüssel zur manuellen Eingabe",
-      "confirmHint": "Die Zwei-Faktor-Authentifizierung wird erst nach Bestätigung des Codes aktiviert.",
       "confirm": "Bestätigen und aktivieren",
       "backupLeft_one": "{{count}} unbenutzter Backup-Code übrig.",
       "backupLeft_other": "{{count}} unbenutzte Backup-Codes übrig.",
       "regenerate": "Neue Backup-Codes",
       "regenerateTitle": "Neue Backup-Codes erzeugen",
-      "regenerateDescription": "Alle bisherigen Backup-Codes werden ungültig. Bestätige mit deinem Passwort und einem aktuellen Code.",
+      "regenerateDescription": "Bestehende Backup-Codes werden ungültig.",
       "disable": "Deaktivieren",
       "disableTitle": "Zwei-Faktor-Authentifizierung deaktivieren",
-      "disableDescription": "Dein Konto ist dann nur noch durch dein Passwort geschützt. Bestätige mit deinem Passwort und einem aktuellen Code oder einem Backup-Code.",
+      "disableDescription": "Dein Konto ist dann nur noch per Passwort geschützt.",
       "codesTitle": "Deine Backup-Codes",
-      "codesDescription": "Mit jedem Code kannst du dich einmal anmelden, falls du dein Gerät verlierst. Bewahre sie sicher auf – sie werden nur jetzt angezeigt.",
+      "codesDescription": "Jeder Code gilt einmal. Wird nur jetzt angezeigt.",
       "copy": "Kopieren",
       "copied": "Kopiert",
       "download": "Herunterladen"
@@ -329,8 +309,8 @@
     "restart": "Neustarten",
     "empty": "Du hast noch auf keinen Server Zugriff. Frag einen Administrator.",
     "emptyAdmin": "Noch keine Server. Erstelle deinen ersten.",
-    "failedHint": "Das Einrichten des Servers ist fehlgeschlagen. Prüfe die craftd-Logs, lösche ihn und versuche es erneut.",
-    "missingHint": "Der Container des Servers existiert nicht mehr. Du kannst den Server löschen.",
+    "failedHint": "Einrichtung fehlgeschlagen. Server löschen und erneut versuchen.",
+    "missingHint": "Container fehlt.",
     "status": {
       "running": "Läuft",
       "sleeping": "Schläft",
@@ -355,37 +335,30 @@
     "kill": {
       "action": "Beenden erzwingen",
       "title": "{{name}} hart beenden?",
-      "description": "Der Serverprozess wird sofort ohne Speichern beendet. Der letzte Fortschritt kann verloren gehen und die Welt beschädigt werden. Nutze „Stoppen“, solange der Server nicht hängt."
+      "description": "Beendet den Prozess ohne Speichern. Die Welt kann beschädigt werden."
     },
     "delete": {
       "action": "Server löschen",
       "title": "{{name}} löschen?",
-      "description": "Der Server wird gestoppt und sein Container entfernt. Das kann nicht rückgängig gemacht werden.",
+      "description": "Der Container wird entfernt. Das kann nicht rückgängig gemacht werden.",
       "keepData": "Welt und Dateien auf der Festplatte behalten",
-      "keepHint": "Nur der Servereintrag und sein Container werden entfernt.",
-      "wipeHint": "Die Welt und alle Dateien dieses Servers werden endgültig gelöscht."
+      "wipeHint": "Welt und alle Dateien werden endgültig gelöscht."
     },
     "create": {
       "open": "Server erstellen",
       "title": "Server erstellen",
-      "description": "Das Server-Image wird beim ersten Mal im Hintergrund heruntergeladen. Das kann einige Minuten dauern.",
       "submit": "Server erstellen",
       "name": "Name",
-      "nameHint": "Bis zu {{max}} Zeichen: Buchstaben, Ziffern, Leerzeichen, _ . -",
       "type": "Server-Software",
       "version": "Minecraft-Version",
       "latest": "Neueste Version {{version}}",
       "snapshots": "Snapshots und Vorabversionen anzeigen",
       "memory": "Arbeitsspeicher (MiB)",
-      "memoryHint": "{{min}}–{{max}} MiB",
       "port": "Port",
-      "portHint": "{{min}}–{{max}}, pro Server eindeutig",
       "autopause": "Schlafen, wenn niemand online ist",
-      "autopauseHint": "Hält den Server an, solange er leer ist, und spart so Strom. Der nächste Spieler weckt ihn auf.",
       "eula": "Ich akzeptiere die Minecraft-EULA.",
       "eulaLink": "EULA lesen",
-      "modpack": "Modrinth-Modpack verwenden",
-      "modpackHint": "Das Modpack bestimmt Server-Software und Minecraft-Version. Es wird beim ersten Start des Servers installiert."
+      "modpack": "Modrinth-Modpack verwenden"
     },
     "validation": {
       "name": "Der Name muss 1–{{max}} Zeichen lang sein: Buchstaben, Ziffern, Leerzeichen, _ . - (beginnend mit Buchstabe oder Ziffer).",
@@ -398,11 +371,9 @@
     "access": {
       "menu": "Zugriff verwalten",
       "title": "Zugriff auf {{name}}",
-      "description": "Lege fest, was jeder Benutzer auf diesem Server darf. Administratoren dürfen immer alles.",
-      "noUsers": "Es gibt noch keine Moderatoren oder Betrachter. Lege zuerst auf der Seite „Benutzer“ welche an.",
+      "noUsers": "Keine weiteren Benutzer.",
       "owner": "Besitzer",
-      "ownerHint": "Der Besitzer hat alle Berechtigungen auf diesem Server.",
-      "viewerHint": "Betrachter haben immer nur Lesezugriff.",
+      "ownerHint": "Alle Berechtigungen",
       "permissions": {
         "view": "Ansehen",
         "console": "Konsole",
@@ -418,7 +389,7 @@
     "settingsPage": "Einstellungen",
     "filesPage": "Dateien",
     "backupsPage": "Backups",
-    "crashedHint": "Der Server ist abgestürzt. Starte ihn erneut, sobald die Ursache behoben ist.",
+    "crashedHint": "Abgestürzt.",
     "schedulesPage": "Zeitpläne",
     "modsPage": "Mods",
     "statsPage": "Statistiken"
@@ -433,14 +404,13 @@
       "reconnecting": "Verbindung wird neu aufgebaut…",
       "ended": "Getrennt"
     },
-    "readOnly": "Du kannst die Konsole lesen, aber keine Befehle senden. Frag einen Administrator nach Konsolenzugriff.",
+    "readOnly": "Nur Lesezugriff.",
     "placeholder": "Befehl eingeben und Enter drücken",
     "inputLabel": "Serverbefehl",
     "send": "Senden",
     "scrollToBottom": "Zu den neuesten Zeilen",
     "reconnect": "Neu verbinden",
     "truncated": "[Ausgabe gekürzt]",
-    "sleepingHint": "Der Server schläft. Ein Befehl weckt ihn auf, das kann einige Sekunden dauern.",
     "notices": {
       "waking": "Der schlafende Server wird geweckt…"
     },
@@ -477,35 +447,29 @@
     "remove": "{{name}} entfernen",
     "level": "Stufe {{level}}",
     "method": {
-      "rcon": "Der Server läuft: Änderungen gelten sofort.",
-      "files": "Der Server ist gestoppt: Änderungen werden in die Listendateien geschrieben und gelten beim Start.",
-      "sleeping": "Der Server schläft und bleibt im Schlaf. Änderungen werden in die Listendateien geschrieben und gelten nach einem Reload (/whitelist reload) oder Neustart.",
-      "busy": "Der Server startet oder stoppt gerade. Änderungen sind aktuell nicht möglich."
+      "files": "Server gestoppt: Änderungen gelten ab dem Start.",
+      "sleeping": "Server schläft: Änderungen gelten nach Reload oder Neustart.",
+      "busy": "Server startet oder stoppt."
     },
     "online": {
       "title": "Online",
-      "description": "Spieler, die gerade auf dem Server sind.",
       "empty": "Niemand ist online.",
       "unavailable": "Nur verfügbar, solange der Server läuft."
     },
     "whitelist": {
       "title": "Whitelist",
-      "description": "Spieler, die beitreten dürfen, wenn die Whitelist aktiv ist.",
       "empty": "Die Whitelist ist leer."
     },
     "ops": {
       "title": "Operatoren",
-      "description": "Spieler mit Operator-Rechten.",
       "empty": "Es gibt keine Operatoren."
     },
     "bans": {
       "title": "Gebannte Spieler",
-      "description": "Spieler, die nicht beitreten können.",
       "empty": "Niemand ist gebannt."
     },
     "ipBans": {
-      "title": "Gebannte IP-Adressen",
-      "description": "Nur lesbar. Verwalte sie über die Konsole."
+      "title": "Gebannte IP-Adressen"
     }
   },
   "serverSettings": {
@@ -514,18 +478,15 @@
     "save": "Änderungen speichern",
     "saving": "Speichern…",
     "fixErrors": "Bitte zuerst die markierten Felder korrigieren.",
-    "noFile": "server.properties existiert noch nicht. Sie wird beim ersten Start des Servers angelegt; Speichern legt sie jetzt nur mit deinen Änderungen an.",
     "restartRequired_zero": "Keine Änderungen zu speichern.",
     "restartRequired_one": "{{count}} Änderung gespeichert. Starte den Server neu, damit sie wirksam wird.",
     "restartRequired_other": "{{count}} Änderungen gespeichert. Starte den Server neu, damit sie wirksam werden.",
     "range": "Erlaubt: {{min}} bis {{max}}",
     "known": {
-      "title": "Spieleinstellungen",
-      "description": "Häufige Optionen der server.properties. Änderungen gelten nach dem nächsten Neustart."
+      "title": "Spieleinstellungen"
     },
     "extra": {
       "title": "Weitere Eigenschaften",
-      "description": "Einträge, für die craftd kein Formular hat. Schlüssel: Buchstaben, Ziffern, . _ - ; Werte: eine Zeile.",
       "empty": "Keine weiteren Eigenschaften.",
       "key": "Schlüssel",
       "value": "Wert",
@@ -540,8 +501,7 @@
       }
     },
     "managed": {
-      "title": "Von craftd verwaltet",
-      "description": "Diese Schlüssel setzt craftd (Ports und RCON). Sie sind gesperrt und ihre Werte werden nicht angezeigt, damit das Panel den Server weiter erreicht."
+      "title": "Von craftd verwaltet"
     },
     "problem": {
       "number": "Bitte eine ganze Zahl eingeben.",
@@ -665,7 +625,7 @@
     "breadcrumbs": "Aktueller Ordner",
     "root": "Server",
     "refresh": "Aktualisieren",
-    "empty": "Dieser Ordner ist leer. Ziehe Dateien hierher, um sie hochzuladen.",
+    "empty": "Leerer Ordner.",
     "name": "Name",
     "size": "Größe",
     "modified": "Geändert",
@@ -676,7 +636,7 @@
     "symlink": "Link",
     "symlinkHint": "Symbolische Links werden angezeigt, aber nie verfolgt.",
     "truncated": "Dieser Ordner hat zu viele Einträge; nicht alle werden angezeigt.",
-    "dropHint": "Dateien hierher ziehen, um sie hochzuladen (max. {{size}} pro Datei).",
+    "dropHint": "Dateien zum Hochladen ablegen (max. {{size}} je Datei).",
     "invalidName": "Ungültiger Name. Vermeide / \\ : * ? \" < > | sowie Leerzeichen am Anfang oder Ende.",
     "upload": {
       "action": "Hochladen",
@@ -688,31 +648,27 @@
     "mkdir": {
       "action": "Neuer Ordner",
       "title": "Neuer Ordner",
-      "description": "Erstellt einen Ordner im aktuellen Ordner.",
       "submit": "Erstellen"
     },
     "newFile": {
       "action": "Neue Datei",
       "title": "Neue Datei",
-      "description": "Erstellt eine leere Textdatei im aktuellen Ordner und öffnet sie.",
       "submit": "Erstellen"
     },
     "rename": {
       "action": "Umbenennen",
       "title": "{{name}} umbenennen",
-      "description": "Gib den neuen Namen ein.",
       "submit": "Umbenennen"
     },
     "delete": {
       "action": "Löschen",
       "title": "{{name}} löschen?",
       "description": "Die Datei wird endgültig gelöscht.",
-      "dirDescription": "Der Ordner und alles darin wird endgültig gelöscht."
+      "dirDescription": "Der Ordner und sein Inhalt werden endgültig gelöscht."
     },
     "unzip": {
       "action": "Entpacken",
       "title": "{{name}} entpacken?",
-      "description": "Das Archiv wird in den aktuellen Ordner entpackt. Vorhandene Dateien werden nie überschrieben.",
       "done_one": "{{count}} Datei entpackt.",
       "done_other": "{{count}} Dateien entpackt."
     },
@@ -721,7 +677,7 @@
       "saved": "Gespeichert.",
       "label": "Inhalt von {{name}}",
       "discard": "Ungespeicherte Änderungen verwerfen?",
-      "managedHint": "craftd verwaltet einige Schlüssel in dieser Datei (Ports, RCON) und setzt sie beim Serverstart zurück. Änderungen wirken beim nächsten Start.",
+      "managedHint": "craftd setzt einige Schlüssel (Ports, RCON) beim Start zurück.",
       "settingsLink": "Einstellungs-Editor öffnen"
     }
   },
@@ -785,11 +741,11 @@
     "restore": {
       "action": "Wiederherstellen",
       "title": "{{name}} wiederherstellen?",
-      "description": "Die Dateien des Servers werden durch das Backup vom {{date}} ersetzt. Alles, was sich seitdem geändert hat, geht verloren.",
+      "description": "Ersetzt die Serverdateien durch das Backup vom {{date}}.",
       "willStop": "Der Server läuft und wird zuerst gestoppt.",
-      "understood": "Mir ist klar, dass die aktuellen Dateien dieses Servers ersetzt werden.",
+      "understood": "Mir ist klar, dass die aktuellen Dateien ersetzt werden.",
       "startAfter": "Server nach der Wiederherstellung starten",
-      "safetyCopy": "Die aktuellen Dateien bleiben erhalten, bis die Wiederherstellung geklappt hat. Es muss also Platz für beide da sein. Geht etwas schief, bleiben sie unverändert.",
+      "safetyCopy": "Braucht Speicherplatz für eine temporäre Kopie.",
       "confirmRequired": "Bitte bestätige, dass die aktuellen Dateien ersetzt werden.",
       "submit": "Wiederherstellen",
       "done": "Das Backup wurde wiederhergestellt.",
@@ -798,23 +754,16 @@
     "delete": {
       "action": "Löschen",
       "title": "Backup löschen?",
-      "description": "Das Backup von {{name}} vom {{date}} wird endgültig gelöscht."
+      "description": "Löscht das Backup von {{name}} vom {{date}} endgültig."
     },
     "schedule": {
       "title": "Automatische Backups"
     },
     "dir": {
       "title": "Speicherort der Backups",
-      "description": "Wo craftd Backups ablegt. Jeder Server bekommt einen eigenen Ordner. Backups sind nie im Dateimanager sichtbar.",
       "label": "Verzeichnis",
-      "hint": "Ein absoluter Pfad im craftd-Container, außerhalb der Serverdaten. Binde bei Bedarf eine größere Platte dort ein. Bestehende Backups bleiben, wo sie sind.",
       "save": "Speicherort speichern",
-      "reset": "Standard verwenden",
-      "source": {
-        "setting": "Hier festgelegt. Ohne diese Einstellung würde {{dir}} verwendet.",
-        "env": "Mit CRAFTD_BACKUP_DIR festgelegt. Ein hier gespeicherter Ort hat Vorrang.",
-        "default": "Standardort (CRAFTD_DATA_DIR/backups). Setze CRAFTD_BACKUP_DIR oder speichere hier einen anderen Ort."
-      }
+      "reset": "Standard verwenden"
     }
   },
   "stats": {
@@ -847,7 +796,6 @@
     "back": "Zurück zu den Servern",
     "title": "Zeitpläne",
     "pageTitle": "Zeitpläne von {{name}}",
-    "description": "Zeitpläne laufen, solange craftd läuft. Läufe, die verpasst wurden, während craftd gestoppt war, werden nicht nachgeholt.",
     "empty": "Noch keine Zeitpläne.",
     "paused": "Pausiert",
     "pause": "Zeitplan pausieren",
@@ -855,9 +803,6 @@
     "edit": "Zeitplan bearbeiten",
     "next": "Nächster Lauf: {{date}}",
     "last": "Letzter Lauf: {{date}}",
-    "timezoneIs": "Zeitzone: {{zone}}",
-    "announcing": "Kündigt den Neustart im Chat an (10 Min., 1 Min., 10 s vorher).",
-    "notAnnouncing": "Keine Ankündigung im Chat.",
     "kinds": {
       "backup": "Backup",
       "restart": "Neustart",
@@ -890,11 +835,6 @@
       "interval_other": "Alle {{count}} Stunden",
       "cron": "Cron: {{expr}}"
     },
-    "minSpacing": {
-      "backup": "10 Minuten",
-      "restart": "30 Minuten",
-      "command": "1 Minute"
-    },
     "defaults": {
       "tenMin": "Server startet in 10 Minuten neu",
       "oneMin": "Server startet in 1 Minute neu",
@@ -903,27 +843,18 @@
     "dialog": {
       "createTitle": "Neuer Zeitplan: {{kind}}",
       "editTitle": "Zeitplan bearbeiten: {{kind}}",
-      "description": {
-        "backup": "Sichert diesen Server regelmäßig. Schlafende Server werden gesichert, ohne sie aufzuwecken.",
-        "restart": "Startet diesen Server regelmäßig neu. Schlafende oder gestoppte Server werden nicht neu gestartet.",
-        "command": "Sendet regelmäßig einen Konsolenbefehl an den laufenden Server."
-      },
       "save": "Speichern",
       "command": "Befehl",
-      "commandHint": "Ohne führenden Schrägstrich, zum Beispiel: say Hallo! Schlafende oder gestoppte Server werden übersprungen.",
       "frequency": "Häufigkeit",
       "weekday": "Tag",
       "time": "Uhrzeit",
       "everyHours": "Alle … Stunden",
       "keep": "Die letzten behalten",
-      "keepHint": "Ältere automatische Backups werden nach jedem neuen gelöscht. Manuelle Backups werden nie automatisch gelöscht.",
       "cron": "Cron-Ausdruck",
-      "cronHint": "Fünf Felder: Minute Stunde Tag-des-Monats Monat Wochentag, zum Beispiel 0 4 * * 1. Die Läufe müssen mindestens {{kind}} auseinanderliegen.",
+      "cronHint": "Minute Stunde Tag Monat Wochentag",
       "timezone": "Zeitzone",
-      "timezoneHint": "IANA-Name wie Europe/Berlin. Die Sommerzeit wird automatisch berücksichtigt.",
       "announcements": "Ankündigungen",
       "announce": "Neustart im Chat ankündigen",
-      "announceHint": "Wird 10 Minuten, 1 Minute und 10 Sekunden vor dem Neustart an alle Spieler gesendet. Ein leeres Textfeld verwendet den Standardtext.",
       "msgTenMin": "10 Minuten vorher",
       "msgOneMin": "1 Minute vorher",
       "msgTenSec": "10 Sekunden vorher",
@@ -940,7 +871,7 @@
     },
     "delete": {
       "title": "Zeitplan löschen?",
-      "description": "Der Zeitplan und sein Verlauf werden entfernt. Das kann nicht rückgängig gemacht werden.",
+      "description": "Zeitplan und Verlauf werden entfernt.",
       "action": "Zeitplan löschen"
     },
     "history": {
@@ -967,11 +898,9 @@
     },
     "crash": {
       "title": "Absturzbehandlung",
-      "description": "Startet den Server automatisch neu, wenn er unerwartet stoppt. Server, die du selbst stoppst, bleiben gestoppt.",
       "enabled": "Nach einem Absturz automatisch neu starten",
       "attempts": "Neustartversuche",
       "window": "Innerhalb von (Minuten)",
-      "hint": "Stürzt der Server häufiger ab, gibt craftd auf und zeigt ihn als abgestürzt an, bis du ihn wieder startest.",
       "crashed": "Dieser Server ist abgestürzt und wird nicht mehr automatisch neu gestartet. Starte ihn manuell.",
       "save": "Speichern",
       "saved": "Absturzbehandlung gespeichert.",
@@ -981,22 +910,21 @@
   "mods": {
     "back": "Zurück zu den Servern",
     "title": "Mods und Plugins: {{name}}",
-    "unsupported": "Vanilla-Server können keine Mods oder Plugins laden. Erstelle einen Paper-Server für Plugins oder einen Fabric-, Forge- oder NeoForge-Server für Mods.",
+    "unsupported": "Vanilla-Server können keine Mods oder Plugins laden.",
     "modpack": {
       "placeholder": "Modpacks suchen",
       "search": "Suchtext für Modpacks",
       "version": "Version von {{title}}",
       "noVersions": "Dieses Modpack hat keine Version, die craftd ausführen kann."
     },
-    "done": "{{title}} {{version}} ist bereit. Starte den Server neu, um es zu laden.",
-    "dependencies": "Benötigte Abhängigkeiten (separat installieren):",
+    "done": "{{title}} {{version}} installiert. Zum Laden neu starten.",
+    "dependencies": "Benötigte Abhängigkeiten:",
     "dependencyInstalled": "{{title}} (installiert)",
     "installed": {
       "title": {
         "mods": "Installierte Mods",
         "plugins": "Installierte Plugins"
       },
-      "description": "Dateien im Ordner {{folder}}, die über craftd installiert wurden.",
       "empty": "Über craftd ist noch nichts installiert."
     },
     "checkUpdates": "Nach Updates suchen",
@@ -1007,16 +935,14 @@
     "update": "Aktualisieren",
     "install": "Installieren",
     "installedBadge": "Installiert",
-    "restartHint": "Starte den Server neu, damit die Änderungen wirksam werden.",
     "remove": {
       "label": "{{title}} entfernen",
       "title": "{{title}} entfernen?",
-      "description": "Die Datei {{file}} wird vom Server gelöscht. Daten dieser Mod auf dem Server bleiben erhalten.",
+      "description": "{{file}} wird vom Server gelöscht.",
       "action": "Entfernen"
     },
     "search": {
       "title": "Auf Modrinth suchen",
-      "description": "Es werden nur Projekte für {{loader}} und Minecraft {{version}} angezeigt.",
       "placeholder": "Mods und Plugins suchen",
       "label": "Suchtext",
       "submit": "Suchen",
@@ -1026,7 +952,6 @@
       "previous": "Zurück",
       "next": "Weiter",
       "page": "Seite {{page}} von {{pages}}"
-    },
-    "attribution": "Mods und Plugins stammen von Modrinth. Jeder Download wird mit seiner SHA-512-Prüfsumme geprüft."
+    }
   }
 }

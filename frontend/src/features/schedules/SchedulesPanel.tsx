@@ -9,7 +9,7 @@ import { FormDialog } from '@/components/FormDialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { errorMessage } from '@/features/auth/errors'
 import { cn } from '@/lib/utils'
 import { useCreateSchedule, useDeleteSchedule, useServerSchedules, useUpdateSchedule } from './api'
@@ -69,9 +69,8 @@ export function SchedulesPanel(props: { serverId: string; kinds: readonly Schedu
     <Card>
       <CardHeader>
         <CardTitle>{props.title}</CardTitle>
-        <CardDescription>{t('schedules.description')}</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4 pt-4">
+      <CardContent className="flex flex-col gap-4">
         {query.isError && (
           <Alert variant="destructive" role="alert">
             <AlertDescription>{errorMessage(t, query.error)}</AlertDescription>
@@ -100,30 +99,22 @@ export function SchedulesPanel(props: { serverId: string; kinds: readonly Schedu
                   {schedule.command && (
                     <code className="truncate text-sm text-muted-foreground">/{schedule.command}</code>
                   )}
-                  {schedule.kind === 'restart' && (
-                    <p className="text-xs text-muted-foreground">
-                      {schedule.announce ? t('schedules.announcing') : t('schedules.notAnnouncing')}
-                    </p>
-                  )}
-                  {schedule.frequency !== 'interval' && (
-                    <p className="text-xs text-muted-foreground">
-                      {t('schedules.timezoneIs', { zone: schedule.timezone })}
-                    </p>
-                  )}
-                  {schedule.enabled && schedule.next_run_at != null && (
-                    <p className="text-sm">
-                      {t('schedules.next', {
-                        date: dateFormat.format(new Date(schedule.next_run_at * 1000)),
-                      })}
-                    </p>
-                  )}
-                  {schedule.last_run_at != null && (
-                    <p className="text-sm text-muted-foreground">
-                      {t('schedules.last', {
-                        date: dateFormat.format(new Date(schedule.last_run_at * 1000)),
-                      })}
-                    </p>
-                  )}
+                  <div className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
+                    {schedule.enabled && schedule.next_run_at != null && (
+                      <p className="text-foreground">
+                        {t('schedules.next', {
+                          date: dateFormat.format(new Date(schedule.next_run_at * 1000)),
+                        })}
+                      </p>
+                    )}
+                    {schedule.last_run_at != null && (
+                      <p>
+                        {t('schedules.last', {
+                          date: dateFormat.format(new Date(schedule.last_run_at * 1000)),
+                        })}
+                      </p>
+                    )}
+                  </div>
                 </div>
                 {canManage(schedule.kind) && (
                   <div className="flex gap-1">

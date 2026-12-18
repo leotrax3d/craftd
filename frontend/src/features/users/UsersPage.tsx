@@ -51,7 +51,6 @@ export default function UsersPage() {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t('pages.users.title')}</h1>
-          <p className="text-muted-foreground">{t('pages.users.description')}</p>
         </div>
         <Button onClick={() => setDialog({ kind: 'create' })}>
           <UserPlus />
@@ -153,7 +152,6 @@ export default function UsersPage() {
         </div>
       )}
 
-      <p className="text-sm text-muted-foreground">{t('users.rolesHelp')}</p>
 
       {dialog?.kind === 'create' && <CreateUserDialog onClose={close} />}
       {dialog?.kind === 'password' && <ResetPasswordDialog user={dialog.user} onClose={close} />}
@@ -228,7 +226,6 @@ function CreateUserDialog({ onClose }: { onClose: () => void }) {
   return (
     <FormDialog
       title={t('users.createTitle')}
-      description={t('users.createDescription')}
       submitLabel={t('users.create')}
       pending={create.isPending}
       error={invalid ?? (create.isError ? errorMessage(t, create.error) : undefined)}
@@ -241,7 +238,6 @@ function CreateUserDialog({ onClose }: { onClose: () => void }) {
         value={username}
         onChange={setUsername}
         autoComplete="off"
-        hint={t('auth.usernameHint')}
         autoFocus
       />
       <div className="flex flex-col gap-2">
@@ -255,7 +251,6 @@ function CreateUserDialog({ onClose }: { onClose: () => void }) {
         value={password}
         onChange={setPassword}
         autoComplete="new-password"
-        hint={t('auth.passwordHint', { min: PASSWORD_MIN })}
       />
       <Field
         id="new-password-confirm"
@@ -301,7 +296,6 @@ function ResetPasswordDialog({ user, onClose }: { user: UserSummary; onClose: ()
         value={password}
         onChange={setPassword}
         autoComplete="new-password"
-        hint={t('auth.passwordHint', { min: PASSWORD_MIN })}
         autoFocus
       />
       <Field

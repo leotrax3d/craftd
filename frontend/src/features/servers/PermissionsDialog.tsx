@@ -42,7 +42,6 @@ export function PermissionsDialog({ server, onClose }: { server: Server; onClose
   return (
     <FormDialog
       title={t('servers.access.title', { name: server.name })}
-      description={t('servers.access.description')}
       error={error ? errorMessage(t, error) : undefined}
       onSubmit={onClose}
       onClose={onClose}
@@ -51,7 +50,7 @@ export function PermissionsDialog({ server, onClose }: { server: Server; onClose
         <p className="text-muted-foreground">{t('auth.loading')}</p>
       )}
       {users.data && grants.data && candidates.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t('servers.access.noUsers')}</p>
+        <p className="text-muted-foreground">{t('servers.access.noUsers')}</p>
       )}
       <div className="flex max-h-[50vh] flex-col gap-4 overflow-y-auto">
         {users.data &&
@@ -84,9 +83,6 @@ export function PermissionsDialog({ server, onClose }: { server: Server; onClose
                       </label>
                     ))}
                   </div>
-                )}
-                {user.role === 'viewer' && !isOwner && (
-                  <p className="text-xs text-muted-foreground">{t('servers.access.viewerHint')}</p>
                 )}
               </fieldset>
             )

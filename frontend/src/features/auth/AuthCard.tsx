@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -16,7 +15,6 @@ import { Label } from '@/components/ui/label'
 /** Centered card layout shared by the login page and the setup wizard. */
 export function AuthCard(props: {
   title: string
-  description: string
   submitLabel: string
   pending: boolean
   error?: string
@@ -37,9 +35,8 @@ export function AuthCard(props: {
               {t('app.name')}
             </p>
             <CardTitle className="text-xl">{props.title}</CardTitle>
-            <CardDescription>{props.description}</CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4 pt-4">
+          <CardContent className="flex flex-col gap-4">
             {props.error && (
               <Alert variant="destructive" role="alert">
                 <AlertDescription>{props.error}</AlertDescription>

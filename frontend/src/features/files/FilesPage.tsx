@@ -477,7 +477,6 @@ function ActionDialog(props: {
       return (
         <FormDialog
           title={t('files.mkdir.title')}
-          description={t('files.mkdir.description')}
           submitLabel={t('files.mkdir.submit')}
           pending={mkdir.isPending}
           error={mkdir.isError ? errorMessage(t, mkdir.error) : undefined}
@@ -491,7 +490,6 @@ function ActionDialog(props: {
       return (
         <FormDialog
           title={t('files.newFile.title')}
-          description={t('files.newFile.description')}
           submitLabel={t('files.newFile.submit')}
           pending={write.isPending}
           error={write.isError ? errorMessage(t, write.error) : undefined}
@@ -515,7 +513,6 @@ function ActionDialog(props: {
       return (
         <FormDialog
           title={t('files.rename.title', { name: dialog.entry.name })}
-          description={t('files.rename.description')}
           submitLabel={t('files.rename.submit')}
           pending={rename.isPending}
           error={rename.isError ? errorMessage(t, rename.error) : undefined}
@@ -546,7 +543,6 @@ function ActionDialog(props: {
       return (
         <FormDialog
           title={t('files.unzip.title', { name: dialog.entry.name })}
-          description={t('files.unzip.description')}
           submitLabel={t('files.unzip.action')}
           pending={unzip.isPending}
           error={unzip.isError ? errorMessage(t, unzip.error) : undefined}

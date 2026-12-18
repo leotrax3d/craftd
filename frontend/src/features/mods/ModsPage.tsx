@@ -8,7 +8,7 @@ import { FormDialog } from '@/components/FormDialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { errorMessage } from '@/features/auth/errors'
 import { useServers, useServersLive } from '@/features/servers/api'
@@ -122,7 +122,6 @@ function Mods({ id }: { id: string }) {
           <Card>
             <CardHeader>
               <CardTitle>{t(`mods.installed.title.${data.folder === 'plugins' ? 'plugins' : 'mods'}`)}</CardTitle>
-              <CardDescription>{t('mods.installed.description', { folder: data.folder })}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               {canManage && data.mods.length > 0 && (
@@ -190,9 +189,6 @@ function Mods({ id }: { id: string }) {
                   })}
                 </ul>
               )}
-              {status && status !== 'stopped' && data.mods.length > 0 && (
-                <p className="text-xs text-muted-foreground">{t('mods.restartHint')}</p>
-              )}
             </CardContent>
           </Card>
 
@@ -200,9 +196,6 @@ function Mods({ id }: { id: string }) {
             <Card>
               <CardHeader>
                 <CardTitle>{t('mods.search.title')}</CardTitle>
-                <CardDescription>
-                  {t('mods.search.description', { loader: data.loader, version: data.game_version })}
-                </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
                 <form onSubmit={doSearch} className="flex gap-2">
@@ -288,7 +281,6 @@ function Mods({ id }: { id: string }) {
                     </Button>
                   </div>
                 )}
-                <p className="text-xs text-muted-foreground">{t('mods.attribution')}</p>
               </CardContent>
             </Card>
           )}

@@ -14,7 +14,7 @@ import {
 /** Dialog with a form; submitting runs `onSubmit`. */
 export function FormDialog(props: {
   title: string
-  description: string
+  description?: string
   /** Without a submit label the dialog only has a close button. */
   submitLabel?: string
   destructive?: boolean
@@ -35,7 +35,7 @@ export function FormDialog(props: {
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{props.title}</DialogTitle>
-            <DialogDescription>{props.description}</DialogDescription>
+            {props.description && <DialogDescription>{props.description}</DialogDescription>}
           </DialogHeader>
           {props.error && (
             <Alert variant="destructive" role="alert">

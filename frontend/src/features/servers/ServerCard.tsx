@@ -128,7 +128,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
         )}
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-3">
+      <CardContent className="flex flex-1 flex-col gap-3">
         <dl className="grid grid-cols-3 gap-2 text-sm">
           <Metric icon={Users} label={t('servers.players')}>
             {live?.players_online != null && live.players_max != null

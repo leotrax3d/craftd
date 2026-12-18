@@ -76,7 +76,6 @@ export default function LoginPage() {
     return (
       <AuthCard
         title={t('auth.totp.title')}
-        description={t('auth.totp.description')}
         submitLabel={t('auth.totp.submit')}
         pending={totpLogin.isPending}
         error={totpLogin.isError ? errorMessage(t, totpLogin.error) : undefined}
@@ -88,7 +87,6 @@ export default function LoginPage() {
           value={code}
           onChange={setCode}
           autoComplete="one-time-code"
-          hint={t('auth.totp.hint')}
           autoFocus
         />
         <Button type="button" variant="link" className="self-start px-0" onClick={restart}>
@@ -101,7 +99,6 @@ export default function LoginPage() {
   return (
     <AuthCard
       title={t('auth.login.title')}
-      description={t('auth.login.description')}
       submitLabel={t('auth.login.submit')}
       pending={login.isPending}
       error={

@@ -38,7 +38,6 @@ export default function SetupPage() {
   return (
     <AuthCard
       title={t('auth.setup.title')}
-      description={t('auth.setup.description')}
       submitLabel={t('auth.setup.submit')}
       pending={setup.isPending}
       error={localError ?? (setup.isError ? errorMessage(t, setup.error) : undefined)}
@@ -50,7 +49,6 @@ export default function SetupPage() {
         value={username}
         onChange={setUsername}
         autoComplete="username"
-        hint={t('auth.usernameHint')}
         autoFocus
       />
       <Field
@@ -60,7 +58,6 @@ export default function SetupPage() {
         value={password}
         onChange={setPassword}
         autoComplete="new-password"
-        hint={t('auth.passwordHint', { min: PASSWORD_MIN })}
       />
       <Field
         id="confirm"

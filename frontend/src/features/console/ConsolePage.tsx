@@ -247,9 +247,6 @@ function Console({ id }: { id: string }) {
           </Button>
         </form>
       )}
-      {canSend && status === 'sleeping' && (
-        <p className="text-sm text-muted-foreground">{t('console.sleepingHint')}</p>
-      )}
     </div>
   )
 }

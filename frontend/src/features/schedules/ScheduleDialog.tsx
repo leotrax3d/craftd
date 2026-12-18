@@ -62,7 +62,6 @@ export function ScheduleDialog(props: {
       title={t(props.editing ? 'schedules.dialog.editTitle' : 'schedules.dialog.createTitle', {
         kind: t(`schedules.kinds.${kind}`),
       })}
-      description={t(`schedules.dialog.description.${kind}`)}
       submitLabel={t('schedules.dialog.save')}
       pending={props.pending}
       error={problem ?? props.error}
@@ -82,7 +81,6 @@ export function ScheduleDialog(props: {
               spellCheck={false}
               onChange={(e) => change({ command: e.target.value })}
             />
-            <p className="text-xs text-muted-foreground">{t('schedules.dialog.commandHint')}</p>
           </div>
         )}
 
@@ -175,9 +173,7 @@ export function ScheduleDialog(props: {
               onChange={(e) => change({ cron: e.target.value })}
             />
             <p className="text-xs text-muted-foreground">
-              {t('schedules.dialog.cronHint', {
-                kind: t(`schedules.minSpacing.${kind}`),
-              })}
+              {t('schedules.dialog.cronHint')}
             </p>
           </div>
         )}
@@ -198,12 +194,7 @@ export function ScheduleDialog(props: {
                 <option key={zone} value={zone} />
               ))}
             </datalist>
-            <p className="text-xs text-muted-foreground">{t('schedules.dialog.timezoneHint')}</p>
           </div>
-        )}
-
-        {kind === 'backup' && (
-          <p className="text-xs text-muted-foreground">{t('schedules.dialog.keepHint')}</p>
         )}
 
         {kind === 'restart' && (
@@ -219,7 +210,6 @@ export function ScheduleDialog(props: {
             </div>
             {form.announce && (
               <>
-                <p className="text-xs text-muted-foreground">{t('schedules.dialog.announceHint')}</p>
                 <TextField
                   id="schedule-msg-10m"
                   label={t('schedules.dialog.msgTenMin')}
