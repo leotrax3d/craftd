@@ -63,3 +63,9 @@ export function useDeleteUser() {
     apiFetch<void>(`/api/v1/users/${id}`, { method: 'DELETE' }),
   )
 }
+
+export function useResetTotp() {
+  return useUserMutation((id: number) =>
+    apiFetch<void>(`/api/v1/users/${id}/totp`, { method: 'DELETE' }),
+  )
+}

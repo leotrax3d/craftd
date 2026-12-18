@@ -154,6 +154,42 @@ pub async fn reset_password(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Removes a user's 2FA (enabled or pending) and backup codes, e.g. after
+/// they lost their device. Admins disable their own 2FA in their account
+/// settings, which requires the password and a code.
+pub async fn reset_totp(
+    State(state): State<SharedState>,
+    AdminUser(actor): AdminUser,
+    ClientIp(ip): ClientIp,
+    ApiPath(id): ApiPath<i64>,
+) -> Result<StatusCode, ApiError> {
+    if id == actor.id {
+        return Err(ApiError::bad_request(
+            "cannot_reset_own_totp",
+            "disable your own two-factor authentication in your account settings",
+        ));
+    }
+    let mut tx = db::begin_write(&state.db).await?;
+    let user = db::users::find_by_id(&mut *tx, id)
+        .await?
+        .ok_or(ChangeError::NotFound)?
+        .user;
+    if !db::totp::disable(&mut tx, id).await? {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "totp_not_enabled",
+            "two-factor authentication is not enabled",
+        ));
+    }
+    let entry = NewEntry::new(Action::TotpReset, ip)
+        .actor(&actor)
+        .target_user(user.id, &user.username);
+    audit::record(&mut *tx, entry, db::now()).await?;
+    tx.commit().await?;
+    tracing::info!(actor = %actor.username, user = %user.username, "2FA reset");
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn remove(
     State(state): State<SharedState>,
     AdminUser(actor): AdminUser,

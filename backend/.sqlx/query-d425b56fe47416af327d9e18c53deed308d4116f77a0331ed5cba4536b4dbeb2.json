@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "UPDATE users SET role = ?2, updated_at = ?3\n           WHERE id = ?1\n             AND (?2 = 'admin' OR role != 'admin'\n                  OR (SELECT COUNT(*) FROM users WHERE role = 'admin') > 1)\n           RETURNING id AS \"id!\", username AS \"username!\", role AS \"role!: Role\",\n                     created_at AS \"created_at!\"",
+  "query": "DELETE FROM users\n           WHERE id = ?1\n             AND (role != 'admin' OR (SELECT COUNT(*) FROM users WHERE role = 'admin') > 1)\n           RETURNING id AS \"id!\", username AS \"username!\", role AS \"role!: Role\",\n                     created_at AS \"created_at!\",\n                     EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS \"totp_enabled!: bool\"",
   "describe": {
     "columns": [
       {
@@ -46,17 +46,24 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "name": "totp_enabled!: bool",
+        "ordinal": 4,
+        "type_info": "Null",
+        "origin": "Expression"
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 1
     },
     "nullable": [
+      null,
       false,
       false,
       false,
-      false
+      null
     ]
   },
-  "hash": "6cac915a0902de13d83aedfdb027159585218dba29ec8599ae535387cfe0d9f3"
+  "hash": "d425b56fe47416af327d9e18c53deed308d4116f77a0331ed5cba4536b4dbeb2"
 }

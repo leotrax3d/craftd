@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE user_totp SET enabled_at = ?2 WHERE user_id = ?1 AND enabled_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "e9bf3d868d3349a1527f7676ac1c4aae58fa6cba74bf50367f3509ed122d0ab7"
+}

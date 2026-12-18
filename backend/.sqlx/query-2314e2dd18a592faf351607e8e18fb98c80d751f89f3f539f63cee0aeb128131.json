@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE user_backup_codes SET used_at = ?3\n           WHERE user_id = ?1 AND code_hash = ?2 AND used_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "2314e2dd18a592faf351607e8e18fb98c80d751f89f3f539f63cee0aeb128131"
+}

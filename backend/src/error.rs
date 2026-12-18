@@ -77,6 +77,12 @@ impl From<sqlx::Error> for ApiError {
     }
 }
 
+impl From<tower_sessions::session::Error> for ApiError {
+    fn from(e: tower_sessions::session::Error) -> Self {
+        Self::Internal(e.into())
+    }
+}
+
 impl From<PathRejection> for ApiError {
     fn from(e: PathRejection) -> Self {
         Self::new(StatusCode::BAD_REQUEST, "invalid_path", e.body_text())

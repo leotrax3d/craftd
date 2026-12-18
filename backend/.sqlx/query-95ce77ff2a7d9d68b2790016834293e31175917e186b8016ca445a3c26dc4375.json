@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE user_totp SET last_step = ?2\n           WHERE user_id = ?1 AND (last_step IS NULL OR last_step < ?2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "95ce77ff2a7d9d68b2790016834293e31175917e186b8016ca445a3c26dc4375"
+}

@@ -11,6 +11,7 @@ pub mod middleware;
 pub mod password;
 pub mod permissions;
 pub mod store;
+pub mod totp;
 
 use anyhow::anyhow;
 
@@ -28,7 +29,7 @@ pub fn random_hex(n: usize) -> anyhow::Result<String> {
     Ok(hex(&buf))
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write;
     bytes
         .iter()

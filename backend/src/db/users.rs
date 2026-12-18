@@ -44,6 +44,8 @@ pub struct UserSummary {
     pub role: Role,
     /// Unix seconds.
     pub created_at: i64,
+    /// Whether two-factor authentication is enabled.
+    pub totp_enabled: bool,
 }
 
 impl UserSummary {
@@ -163,7 +165,8 @@ pub async fn find_public_by_username(
 pub async fn list(db: &SqlitePool) -> sqlx::Result<Vec<UserSummary>> {
     sqlx::query_as!(
         UserSummary,
-        r#"SELECT id AS "id!", username, role AS "role: Role", created_at
+        r#"SELECT id AS "id!", username, role AS "role: Role", created_at,
+                  EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS "totp_enabled!: bool"
            FROM users ORDER BY username"#,
     )
     .fetch_all(db)
@@ -183,7 +186,8 @@ pub async fn create(
         r#"INSERT INTO users (username, password_hash, role, created_at, updated_at)
            VALUES (?1, ?2, ?3, ?4, ?4)
            RETURNING id AS "id!", username AS "username!", role AS "role!: Role",
-                     created_at AS "created_at!""#,
+                     created_at AS "created_at!",
+                     EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS "totp_enabled!: bool""#,
         username,
         password_hash,
         role,
@@ -230,7 +234,8 @@ pub async fn set_role(
              AND (?2 = 'admin' OR role != 'admin'
                   OR (SELECT COUNT(*) FROM users WHERE role = 'admin') > 1)
            RETURNING id AS "id!", username AS "username!", role AS "role!: Role",
-                     created_at AS "created_at!""#,
+                     created_at AS "created_at!",
+                     EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS "totp_enabled!: bool""#,
         id,
         role,
         now,
@@ -253,7 +258,8 @@ pub async fn delete(conn: &mut SqliteConnection, id: i64) -> Result<UserSummary,
            WHERE id = ?1
              AND (role != 'admin' OR (SELECT COUNT(*) FROM users WHERE role = 'admin') > 1)
            RETURNING id AS "id!", username AS "username!", role AS "role!: Role",
-                     created_at AS "created_at!""#,
+                     created_at AS "created_at!",
+                     EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS "totp_enabled!: bool""#,
         id,
     )
     .fetch_optional(&mut *conn)
@@ -277,7 +283,8 @@ pub async fn set_password(
         UserSummary,
         r#"UPDATE users SET password_hash = ?2, updated_at = ?3 WHERE id = ?1
            RETURNING id AS "id!", username AS "username!", role AS "role!: Role",
-                     created_at AS "created_at!""#,
+                     created_at AS "created_at!",
+                     EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS "totp_enabled!: bool""#,
         id,
         password_hash,
         now,

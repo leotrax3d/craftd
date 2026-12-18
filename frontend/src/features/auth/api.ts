@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiFetch } from '@/api/client'
 import type { LoginRequest } from '@/api/types/LoginRequest'
+import type { LoginResponse } from '@/api/types/LoginResponse'
 import type { SetupRequest } from '@/api/types/SetupRequest'
 import type { SetupStatus } from '@/api/types/SetupStatus'
+import type { TotpLoginRequest } from '@/api/types/TotpLoginRequest'
 import type { User } from '@/api/types/User'
 
 export const meKey = ['auth', 'me'] as const
@@ -41,11 +43,24 @@ function useSignedIn() {
   }
 }
 
+/** Password step. Resolves to `totp_required` when a second step is needed. */
 export function useLogin() {
-  const onSuccess = useSignedIn()
+  const signedIn = useSignedIn()
   return useMutation({
     mutationFn: (body: LoginRequest) =>
-      apiFetch<User>('/api/v1/auth/login', { method: 'POST', body }),
+      apiFetch<LoginResponse>('/api/v1/auth/login', { method: 'POST', body }),
+    onSuccess: (res) => {
+      if (res.status === 'ok') signedIn(res.user)
+    },
+  })
+}
+
+/** Second login step with a TOTP or backup code. */
+export function useTotpLogin() {
+  const onSuccess = useSignedIn()
+  return useMutation({
+    mutationFn: (body: TotpLoginRequest) =>
+      apiFetch<User>('/api/v1/auth/login/totp', { method: 'POST', body }),
     onSuccess,
   })
 }

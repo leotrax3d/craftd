@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT secret_enc, enabled_at IS NOT NULL AS \"enabled!: bool\"\n           FROM user_totp WHERE user_id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "secret_enc",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "user_totp",
+            "name": "secret_enc"
+          }
+        }
+      },
+      {
+        "name": "enabled!: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "b6a7d64dad4aa41c2e403a7afc570c77b219e93953fcdeee5aa92f668e8c19e5"
+}

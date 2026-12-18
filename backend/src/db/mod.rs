@@ -2,6 +2,7 @@
 
 pub mod audit;
 pub mod servers;
+pub mod totp;
 pub mod users;
 
 use std::{path::Path, time::Duration};

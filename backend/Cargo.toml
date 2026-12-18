@@ -27,6 +27,9 @@ axum-login = "0.19"
 async-trait = "0.1"
 governor = { version = "0.10", default-features = false, features = ["std"] }
 uuid = { version = "1", default-features = false, features = ["std", "serde"] }
+totp-rs = { version = "6", default-features = false, features = ["std", "otpauth", "zeroize"] }
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

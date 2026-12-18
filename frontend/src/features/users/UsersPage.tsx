@@ -1,19 +1,12 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { KeyRound, Trash2, UserPlus } from 'lucide-react'
+import { useState } from 'react'
+import { KeyRound, ShieldOff, Trash2, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '@/api/types/Role'
 import type { UserSummary } from '@/api/types/UserSummary'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import { FormDialog } from '@/components/FormDialog'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
@@ -32,6 +25,7 @@ import {
   useCreateUser,
   useDeleteUser,
   useResetPassword,
+  useResetTotp,
   useUpdateRole,
   useUsers,
 } from './api'
@@ -40,6 +34,7 @@ type DialogState =
   | { kind: 'create' }
   | { kind: 'password'; user: UserSummary }
   | { kind: 'delete'; user: UserSummary }
+  | { kind: 'totp'; user: UserSummary }
   | null
 
 export default function UsersPage() {
@@ -83,6 +78,7 @@ export default function UsersPage() {
               <TableRow>
                 <TableHead>{t('auth.username')}</TableHead>
                 <TableHead>{t('users.role')}</TableHead>
+                <TableHead className="hidden md:table-cell">{t('users.twoFactor')}</TableHead>
                 <TableHead className="hidden sm:table-cell">{t('users.created')}</TableHead>
                 <TableHead className="text-right">{t('users.actions')}</TableHead>
               </TableRow>
@@ -109,6 +105,11 @@ export default function UsersPage() {
                         onChange={(role) => updateRole.mutate({ id: user.id, role })}
                       />
                     </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      <Badge variant={user.totp_enabled ? 'default' : 'outline'}>
+                        {user.totp_enabled ? t('users.totpOn') : t('users.totpOff')}
+                      </Badge>
+                    </TableCell>
                     <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {dateFormat.format(new Date(user.created_at * 1000))}
                     </TableCell>
@@ -122,6 +123,17 @@ export default function UsersPage() {
                       >
                         <KeyRound />
                       </Button>
+                      {user.totp_enabled && !self && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t('users.resetTotp')}
+                          title={t('users.resetTotp')}
+                          onClick={() => setDialog({ kind: 'totp', user })}
+                        >
+                          <ShieldOff />
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="icon"
@@ -146,6 +158,7 @@ export default function UsersPage() {
       {dialog?.kind === 'create' && <CreateUserDialog onClose={close} />}
       {dialog?.kind === 'password' && <ResetPasswordDialog user={dialog.user} onClose={close} />}
       {dialog?.kind === 'delete' && <DeleteUserDialog user={dialog.user} onClose={close} />}
+      {dialog?.kind === 'totp' && <ResetTotpDialog user={dialog.user} onClose={close} />}
     </div>
   )
 }
@@ -179,55 +192,6 @@ function RoleSelect(props: {
         ))}
       </SelectContent>
     </Select>
-  )
-}
-
-/** Dialog with a form; submitting runs `onSubmit`. */
-function FormDialog(props: {
-  title: string
-  description: string
-  submitLabel: string
-  destructive?: boolean
-  pending: boolean
-  error?: string
-  onSubmit: () => void
-  onClose: () => void
-  children?: ReactNode
-}) {
-  const { t } = useTranslation()
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    props.onSubmit()
-  }
-  return (
-    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
-      <DialogContent>
-        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{props.title}</DialogTitle>
-            <DialogDescription>{props.description}</DialogDescription>
-          </DialogHeader>
-          {props.error && (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{props.error}</AlertDescription>
-            </Alert>
-          )}
-          {props.children}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={props.onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              type="submit"
-              variant={props.destructive ? 'destructive' : 'default'}
-              disabled={props.pending}
-            >
-              {props.pending ? t('auth.pending') : props.submitLabel}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   )
 }
 
@@ -364,6 +328,23 @@ function DeleteUserDialog({ user, onClose }: { user: UserSummary; onClose: () =>
       pending={remove.isPending}
       error={remove.isError ? errorMessage(t, remove.error) : undefined}
       onSubmit={() => remove.mutate(user.id, { onSuccess: onClose })}
+      onClose={onClose}
+    />
+  )
+}
+
+function ResetTotpDialog({ user, onClose }: { user: UserSummary; onClose: () => void }) {
+  const { t } = useTranslation()
+  const reset = useResetTotp()
+  return (
+    <FormDialog
+      title={t('users.resetTotpTitle', { username: user.username })}
+      description={t('users.resetTotpDescription')}
+      submitLabel={t('users.resetTotp')}
+      destructive
+      pending={reset.isPending}
+      error={reset.isError ? errorMessage(t, reset.error) : undefined}
+      onSubmit={() => reset.mutate(user.id, { onSuccess: onClose })}
       onClose={onClose}
     />
   )

@@ -6,6 +6,7 @@ import {
   LogOut,
   ScrollText,
   Settings,
+  ShieldCheck,
   Users,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -116,6 +117,10 @@ export default function AppLayout() {
                   </DropdownMenuGroup>
                 )}
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => void navigate('/account')}>
+                  <ShieldCheck />
+                  {t('topbar.account')}
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={onLogout} disabled={logout.isPending}>
                   <LogOut />
                   {t('topbar.logout')}

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", username, role AS \"role: Role\", created_at\n           FROM users ORDER BY username",
+  "query": "UPDATE users SET password_hash = ?2, updated_at = ?3 WHERE id = ?1\n           RETURNING id AS \"id!\", username AS \"username!\", role AS \"role!: Role\",\n                     created_at AS \"created_at!\",\n                     EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS \"totp_enabled!: bool\"",
   "describe": {
     "columns": [
       {
@@ -15,7 +15,7 @@
         }
       },
       {
-        "name": "username",
+        "name": "username!",
         "ordinal": 1,
         "type_info": "Text",
         "origin": {
@@ -26,7 +26,7 @@
         }
       },
       {
-        "name": "role: Role",
+        "name": "role!: Role",
         "ordinal": 2,
         "type_info": "Text",
         "origin": {
@@ -37,7 +37,7 @@
         }
       },
       {
-        "name": "created_at",
+        "name": "created_at!",
         "ordinal": 3,
         "type_info": "Integer",
         "origin": {
@@ -46,17 +46,24 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "name": "totp_enabled!: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
       }
     ],
     "parameters": {
-      "Right": 0
+      "Right": 3
     },
     "nullable": [
+      false,
       false,
       false,
       false,
       false
     ]
   },
-  "hash": "56fa4f46c18dbdc8034725ed77903c8e633a83789fb8e32036b3797faa59bc3c"
+  "hash": "39d018d5493798143387ba6a97550a9bc97421e9e0e6c992a7e63aeab8bb56c5"
 }

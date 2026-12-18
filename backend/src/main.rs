@@ -60,7 +60,8 @@ async fn main() -> anyhow::Result<()> {
             }
         }
     });
-    let state = state::AppState::new(db, config.public_url.as_ref())?;
+    let secrets = auth::totp::SecretBox::load_or_create(&config.data_dir)?;
+    let state = state::AppState::new(db, config.public_url.as_ref(), secrets)?;
 
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await

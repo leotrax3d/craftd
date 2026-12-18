@@ -16,7 +16,7 @@ create the first administrator account; afterwards the wizard is disabled.
 | Variable | Default | Purpose |
 |---|---|---|
 | `CRAFTD_BIND` | `0.0.0.0:8080` | listen address |
-| `CRAFTD_DATA_DIR` | `/data` | SQLite DB (`craftd.db`), server data, backups |
+| `CRAFTD_DATA_DIR` | `/data` | SQLite DB (`craftd.db`), 2FA key (`totp.key`), server data, backups |
 | `CRAFTD_PUBLIC_URL` | – | the URL you open craftd at, e.g. `https://craftd.example.com` |
 | `CRAFTD_LOG` | `info` | log level |
 
@@ -33,6 +33,24 @@ create the first administrator account; afterwards the wizard is disabled.
   locked for 15 minutes; each client IP may try 10 logins, then one every 30 s.
   Behind a reverse proxy all clients share the proxy's IP for this limit.
 
+### Two-factor authentication (TOTP)
+
+- Every user can enable 2FA under **Account security** (user menu): enter the
+  current password, scan the QR code (rendered by craftd itself, no external
+  service) or type the key into an authenticator app, and confirm with a code.
+  Ten single-use backup codes are shown once; they can be regenerated later.
+  Disabling 2FA or regenerating backup codes requires the password and a
+  current code (or a backup code).
+- With 2FA enabled, sign-in has two steps. The code must be entered within
+  5 minutes of the password. Wrong codes count toward the same IP limit and
+  account lockout as wrong passwords, and a code cannot be used twice.
+- TOTP secrets are stored encrypted (XChaCha20-Poly1305) with a key that
+  craftd generates on first start in `CRAFTD_DATA_DIR/totp.key` (mode 0600).
+  **Back up this file together with `craftd.db`**: without it, nobody with 2FA
+  can sign in until an administrator resets their 2FA.
+- Administrators can reset another user's 2FA on the Users page (e.g. after a
+  lost phone); this is recorded in the audit log.
+
 ### Users, roles and audit log
 
 - **Administrator:** full access to everything, including user management
@@ -44,8 +62,8 @@ create the first administrator account; afterwards the wizard is disabled.
 - **Viewer:** like a moderator, but always read-only (view only).
 - Resetting a user's password signs out all of that user's sessions; deleting
   a user signs them out immediately.
-- The audit log records sign-ins (including failed ones), sign-outs and user
-  management actions with user, time and client IP (never passwords). Entries
+- The audit log records sign-ins (including failed ones), sign-outs, 2FA
+  changes, backup code use and user management actions with user, time and client IP (never passwords). Entries
   are kept for 365 days.
 
 ## Development

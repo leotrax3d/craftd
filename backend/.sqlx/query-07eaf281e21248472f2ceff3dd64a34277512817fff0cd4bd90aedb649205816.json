@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO user_totp (user_id, secret_enc, enabled_at, last_step, created_at)\n           VALUES (?1, ?2, NULL, NULL, ?3)\n           ON CONFLICT (user_id) DO UPDATE\n             SET secret_enc = excluded.secret_enc, last_step = NULL,\n                 created_at = excluded.created_at\n             WHERE user_totp.enabled_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "07eaf281e21248472f2ceff3dd64a34277512817fff0cd4bd90aedb649205816"
+}

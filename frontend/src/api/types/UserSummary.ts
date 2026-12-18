@@ -8,4 +8,8 @@ export type UserSummary = { id: number, username: string, role: Role,
 /**
  * Unix seconds.
  */
-created_at: number, };
+created_at: number, 
+/**
+ * Whether two-factor authentication is enabled.
+ */
+totp_enabled: boolean, };

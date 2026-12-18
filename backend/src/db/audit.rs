@@ -25,6 +25,11 @@ pub enum Action {
     UserRoleChange,
     UserPasswordReset,
     UserDelete,
+    TotpEnable,
+    TotpDisable,
+    TotpReset,
+    BackupCodesRegenerate,
+    BackupCodeUsed,
 }
 
 impl Action {
@@ -38,6 +43,11 @@ impl Action {
             Self::UserRoleChange => "user.role_change",
             Self::UserPasswordReset => "user.password_reset",
             Self::UserDelete => "user.delete",
+            Self::TotpEnable => "user.totp_enable",
+            Self::TotpDisable => "user.totp_disable",
+            Self::TotpReset => "user.totp_reset",
+            Self::BackupCodesRegenerate => "user.backup_codes_regenerate",
+            Self::BackupCodeUsed => "auth.backup_code_used",
         }
     }
 }

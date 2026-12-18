@@ -13,10 +13,13 @@ use axum::{
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
+mod totp;
+
 use crate::{
     auth::{
         limiter::{ACCOUNT_MAX_FAILURES, IP_MAX_ATTEMPTS},
         store::HashedStore,
+        totp::SecretBox,
     },
     db,
     state::AppState,
@@ -30,7 +33,7 @@ const PASSWORD: &str = "correct horse battery";
 async fn test_app() -> Router {
     let db = db::connect_memory().await.expect("db");
     let store = HashedStore::new(db.clone()).expect("store");
-    let state = AppState::new(db, None).expect("state");
+    let state = AppState::new(db, None, SecretBox::random()).expect("state");
     crate::app(state, store)
 }
 
@@ -249,7 +252,9 @@ async fn login_ok_and_logout() {
     let res = login(&app, "ADMIN", PASSWORD, [10, 0, 0, 1]).await;
     assert_eq!(res.status(), StatusCode::OK);
     let cookie = session_cookie(&res);
-    assert_eq!(json_body(res).await["role"], "admin");
+    let body = json_body(res).await;
+    assert_eq!(body["status"], "ok");
+    assert_eq!(body["user"]["role"], "admin");
 
     let res = Req::get("/api/v1/auth/me").cookie(&cookie).send(&app).await;
     assert_eq!(res.status(), StatusCode::OK);

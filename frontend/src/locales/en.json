@@ -12,7 +12,8 @@
   "topbar": {
     "language": "Language",
     "userMenu": "User menu",
-    "logout": "Log out"
+    "logout": "Log out",
+    "account": "Account security"
   },
   "pages": {
     "servers": {
@@ -35,7 +36,11 @@
       "title": "Settings",
       "description": "Configure craftd."
     },
-    "placeholder": "Nothing here yet."
+    "placeholder": "Nothing here yet.",
+    "account": {
+      "title": "Account security",
+      "description": "Security settings for {{username}}."
+    }
   },
   "roles": {
     "admin": "Administrator",
@@ -64,10 +69,19 @@
       "username": "Username must be 3–32 characters: letters, digits, _ . -",
       "passwordLength": "Password must be at least {{min}} characters long.",
       "passwordMismatch": "Passwords do not match."
+    },
+    "totp": {
+      "title": "Two-factor authentication",
+      "description": "Enter the 6-digit code from your authenticator app.",
+      "submit": "Verify",
+      "code": "Authentication code",
+      "hint": "Lost your device? Enter one of your backup codes instead.",
+      "back": "Back to sign-in"
     }
   },
   "common": {
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "close": "Close"
   },
   "users": {
     "create": "Create user",
@@ -84,7 +98,13 @@
     "delete": "Delete user",
     "deleteTitle": "Delete {{username}}?",
     "deleteDescription": "The user is signed out and loses all access. This cannot be undone.",
-    "rolesHelp": "Administrators manage everything, including users. Moderators and viewers only see servers they own or were given access to; viewers are always read-only."
+    "rolesHelp": "Administrators manage everything, including users. Moderators and viewers only see servers they own or were given access to; viewers are always read-only.",
+    "twoFactor": "2FA",
+    "totpOn": "On",
+    "totpOff": "Off",
+    "resetTotp": "Reset two-factor authentication",
+    "resetTotpTitle": "Reset two-factor authentication for {{username}}?",
+    "resetTotpDescription": "Use this if the user lost their device. Their authenticator and backup codes stop working and they can sign in with their password alone until they set it up again."
   },
   "audit": {
     "time": "Time",
@@ -106,7 +126,12 @@
       "user_create": "Created user",
       "user_role_change": "Changed role",
       "user_password_reset": "Reset password",
-      "user_delete": "Deleted user"
+      "user_delete": "Deleted user",
+      "auth_backup_code_used": "Used a backup code",
+      "user_totp_enable": "Enabled 2FA",
+      "user_totp_disable": "Disabled 2FA",
+      "user_totp_reset": "Reset 2FA",
+      "user_backup_codes_regenerate": "New backup codes"
     }
   },
   "errors": {
@@ -129,6 +154,43 @@
     "cannot_change_own_role": "You cannot change your own role.",
     "server_not_found": "Server not found.",
     "invalid_path": "The request was invalid.",
-    "invalid_query": "The request was invalid."
+    "invalid_query": "The request was invalid.",
+    "login_expired": "The sign-in has expired. Please enter your password again.",
+    "invalid_totp_code": "Invalid or already used code.",
+    "invalid_current_password": "Your current password is wrong.",
+    "totp_already_enabled": "Two-factor authentication is already enabled.",
+    "totp_not_enabled": "Two-factor authentication is not enabled.",
+    "totp_setup_missing": "The setup has expired. Please start again.",
+    "cannot_reset_own_totp": "Disable your own two-factor authentication in your account security settings."
+  },
+  "account": {
+    "currentPassword": "Current password",
+    "totp": {
+      "title": "Two-factor authentication",
+      "description": "Protect your account with a one-time code from an authenticator app (e.g. Aegis, 2FAS, Google Authenticator) in addition to your password.",
+      "enable": "Enable two-factor authentication",
+      "enableTitle": "Enable two-factor authentication",
+      "passwordPrompt": "Confirm your current password to continue.",
+      "continue": "Continue",
+      "step1": "Scan the QR code with your authenticator app, or enter the key manually.",
+      "step2": "Enter the 6-digit code the app shows to confirm.",
+      "qrAlt": "QR code for your authenticator app",
+      "manualKey": "Key for manual entry",
+      "confirmHint": "Two-factor authentication is only enabled once the code is confirmed.",
+      "confirm": "Confirm and enable",
+      "backupLeft_one": "{{count}} unused backup code left.",
+      "backupLeft_other": "{{count}} unused backup codes left.",
+      "regenerate": "New backup codes",
+      "regenerateTitle": "Generate new backup codes",
+      "regenerateDescription": "All existing backup codes stop working. Confirm with your password and a current code.",
+      "disable": "Disable",
+      "disableTitle": "Disable two-factor authentication",
+      "disableDescription": "Your account will be protected by your password only. Confirm with your password and a current code or a backup code.",
+      "codesTitle": "Your backup codes",
+      "codesDescription": "Each code can be used once to sign in if you lose your device. Store them somewhere safe — they are shown only now.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "download": "Download"
+    }
   }
 }

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { useLogin, useMe, useSetupStatus } from './api'
+import { ApiError } from '@/api/client'
+import { Button } from '@/components/ui/button'
+import { useLogin, useMe, useSetupStatus, useTotpLogin } from './api'
 import { AuthCard, Field, FullScreenMessage } from './AuthCard'
 import { errorMessage } from './errors'
 
@@ -18,8 +20,11 @@ export default function LoginPage() {
   const status = useSetupStatus()
   const me = useMe(status.data?.needs_setup === false)
   const login = useLogin()
+  const totpLogin = useTotpLogin()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [step, setStep] = useState<'password' | 'totp'>('password')
+  const [code, setCode] = useState('')
   const target = redirectTarget(location.state)
 
   if (status.isError) return <FullScreenMessage>{errorMessage(t, status.error)}</FullScreenMessage>
@@ -28,14 +33,68 @@ export default function LoginPage() {
   if (me.isPending) return <FullScreenMessage>{t('auth.loading')}</FullScreenMessage>
   if (me.data) return <Navigate to={target} replace />
 
+  const restart = () => {
+    totpLogin.reset()
+    login.reset()
+    setCode('')
+    setStep('password')
+  }
+
   const submit = () => {
     if (!username.trim() || !password) return
     login.mutate(
       { username: username.trim(), password },
       {
-        onSuccess: () => void navigate(target, { replace: true }),
+        onSuccess: (res) => {
+          setPassword('')
+          if (res.status === 'ok') void navigate(target, { replace: true })
+          else setStep('totp')
+        },
         onError: () => setPassword(''),
       },
+    )
+  }
+
+  const submitCode = () => {
+    if (!code.trim()) return
+    totpLogin.mutate(
+      { code: code.trim() },
+      {
+        onSuccess: () => void navigate(target, { replace: true }),
+        onError: (error) => {
+          setCode('')
+          // The pending sign-in timed out: start over with the password.
+          if (error instanceof ApiError && error.code === 'login_expired') {
+            setStep('password')
+          }
+        },
+      },
+    )
+  }
+
+  if (step === 'totp') {
+    return (
+      <AuthCard
+        title={t('auth.totp.title')}
+        description={t('auth.totp.description')}
+        submitLabel={t('auth.totp.submit')}
+        pending={totpLogin.isPending}
+        error={totpLogin.isError ? errorMessage(t, totpLogin.error) : undefined}
+        onSubmit={submitCode}
+      >
+        <Field
+          id="totp-code"
+          label={t('auth.totp.code')}
+          value={code}
+          onChange={setCode}
+          autoComplete="one-time-code"
+          hint={t('auth.totp.hint')}
+          autoFocus
+        />
+        <Button type="button" variant="link" className="self-start px-0" onClick={restart}>
+          {t('auth.totp.back')}
+        </Button>
+      </AuthCard>
     )
   }
 
@@ -45,7 +104,13 @@ export default function LoginPage() {
       description={t('auth.login.description')}
       submitLabel={t('auth.login.submit')}
       pending={login.isPending}
-      error={login.isError ? errorMessage(t, login.error) : undefined}
+      error={
+        login.isError
+          ? errorMessage(t, login.error)
+          : totpLogin.isError
+            ? errorMessage(t, totpLogin.error)
+            : undefined
+      }
       onSubmit={submit}
     >
       <Field

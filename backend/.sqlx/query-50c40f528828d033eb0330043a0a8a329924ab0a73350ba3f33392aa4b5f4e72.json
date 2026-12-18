@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO user_backup_codes (user_id, code_hash) VALUES (?1, ?2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "50c40f528828d033eb0330043a0a8a329924ab0a73350ba3f33392aa4b5f4e72"
+}

@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ApiError } from '@/api/client'
+import AccountPage from '@/features/account/AccountPage'
 import AppLayout from '@/app/AppLayout'
 import AuditPage from '@/features/audit/AuditPage'
 import { meKey } from '@/features/auth/api'
@@ -48,6 +49,7 @@ function App() {
                 <Route path="audit" element={<AuditPage />} />
               </Route>
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="account" element={<AccountPage />} />
             </Route>
           </Route>
         </Routes>

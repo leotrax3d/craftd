@@ -12,7 +12,8 @@
   "topbar": {
     "language": "Sprache",
     "userMenu": "Benutzermenü",
-    "logout": "Abmelden"
+    "logout": "Abmelden",
+    "account": "Kontosicherheit"
   },
   "pages": {
     "servers": {
@@ -35,7 +36,11 @@
       "title": "Einstellungen",
       "description": "craftd konfigurieren."
     },
-    "placeholder": "Hier ist noch nichts."
+    "placeholder": "Hier ist noch nichts.",
+    "account": {
+      "title": "Kontosicherheit",
+      "description": "Sicherheitseinstellungen für {{username}}."
+    }
   },
   "roles": {
     "admin": "Administrator",
@@ -64,10 +69,19 @@
       "username": "Der Benutzername muss 3–32 Zeichen lang sein: Buchstaben, Ziffern, _ . -",
       "passwordLength": "Das Passwort muss mindestens {{min}} Zeichen lang sein.",
       "passwordMismatch": "Die Passwörter stimmen nicht überein."
+    },
+    "totp": {
+      "title": "Zwei-Faktor-Authentifizierung",
+      "description": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
+      "submit": "Bestätigen",
+      "code": "Bestätigungscode",
+      "hint": "Gerät verloren? Gib stattdessen einen deiner Backup-Codes ein.",
+      "back": "Zurück zur Anmeldung"
     }
   },
   "common": {
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "close": "Schließen"
   },
   "users": {
     "create": "Benutzer anlegen",
@@ -84,7 +98,13 @@
     "delete": "Benutzer löschen",
     "deleteTitle": "{{username}} löschen?",
     "deleteDescription": "Der Benutzer wird abgemeldet und verliert jeden Zugriff. Das kann nicht rückgängig gemacht werden.",
-    "rolesHelp": "Administratoren verwalten alles, auch Benutzer. Moderatoren und Betrachter sehen nur Server, die ihnen gehören oder für die sie freigeschaltet wurden; Betrachter haben immer nur Lesezugriff."
+    "rolesHelp": "Administratoren verwalten alles, auch Benutzer. Moderatoren und Betrachter sehen nur Server, die ihnen gehören oder für die sie freigeschaltet wurden; Betrachter haben immer nur Lesezugriff.",
+    "twoFactor": "2FA",
+    "totpOn": "An",
+    "totpOff": "Aus",
+    "resetTotp": "Zwei-Faktor-Authentifizierung zurücksetzen",
+    "resetTotpTitle": "Zwei-Faktor-Authentifizierung für {{username}} zurücksetzen?",
+    "resetTotpDescription": "Nutze dies, wenn der Benutzer sein Gerät verloren hat. Authenticator und Backup-Codes werden ungültig; bis zur erneuten Einrichtung genügt das Passwort zur Anmeldung."
   },
   "audit": {
     "time": "Zeit",
@@ -106,7 +126,12 @@
       "user_create": "Benutzer angelegt",
       "user_role_change": "Rolle geändert",
       "user_password_reset": "Passwort zurückgesetzt",
-      "user_delete": "Benutzer gelöscht"
+      "user_delete": "Benutzer gelöscht",
+      "auth_backup_code_used": "Backup-Code verwendet",
+      "user_totp_enable": "2FA aktiviert",
+      "user_totp_disable": "2FA deaktiviert",
+      "user_totp_reset": "2FA zurückgesetzt",
+      "user_backup_codes_regenerate": "Neue Backup-Codes"
     }
   },
   "errors": {
@@ -129,6 +154,43 @@
     "cannot_change_own_role": "Du kannst deine eigene Rolle nicht ändern.",
     "server_not_found": "Server nicht gefunden.",
     "invalid_path": "Die Anfrage war ungültig.",
-    "invalid_query": "Die Anfrage war ungültig."
+    "invalid_query": "Die Anfrage war ungültig.",
+    "login_expired": "Die Anmeldung ist abgelaufen. Bitte gib dein Passwort erneut ein.",
+    "invalid_totp_code": "Ungültiger oder bereits verwendeter Code.",
+    "invalid_current_password": "Dein aktuelles Passwort ist falsch.",
+    "totp_already_enabled": "Die Zwei-Faktor-Authentifizierung ist bereits aktiviert.",
+    "totp_not_enabled": "Die Zwei-Faktor-Authentifizierung ist nicht aktiviert.",
+    "totp_setup_missing": "Die Einrichtung ist abgelaufen. Bitte starte sie erneut.",
+    "cannot_reset_own_totp": "Deaktiviere deine eigene Zwei-Faktor-Authentifizierung in deiner Kontosicherheit."
+  },
+  "account": {
+    "currentPassword": "Aktuelles Passwort",
+    "totp": {
+      "title": "Zwei-Faktor-Authentifizierung",
+      "description": "Schütze dein Konto zusätzlich zum Passwort mit einem Einmalcode aus einer Authenticator-App (z. B. Aegis, 2FAS, Google Authenticator).",
+      "enable": "Zwei-Faktor-Authentifizierung aktivieren",
+      "enableTitle": "Zwei-Faktor-Authentifizierung aktivieren",
+      "passwordPrompt": "Bestätige dein aktuelles Passwort, um fortzufahren.",
+      "continue": "Weiter",
+      "step1": "Scanne den QR-Code mit deiner Authenticator-App oder gib den Schlüssel manuell ein.",
+      "step2": "Gib zur Bestätigung den 6-stelligen Code aus der App ein.",
+      "qrAlt": "QR-Code für deine Authenticator-App",
+      "manualKey": "Schlüssel zur manuellen Eingabe",
+      "confirmHint": "Die Zwei-Faktor-Authentifizierung wird erst nach Bestätigung des Codes aktiviert.",
+      "confirm": "Bestätigen und aktivieren",
+      "backupLeft_one": "{{count}} unbenutzter Backup-Code übrig.",
+      "backupLeft_other": "{{count}} unbenutzte Backup-Codes übrig.",
+      "regenerate": "Neue Backup-Codes",
+      "regenerateTitle": "Neue Backup-Codes erzeugen",
+      "regenerateDescription": "Alle bisherigen Backup-Codes werden ungültig. Bestätige mit deinem Passwort und einem aktuellen Code.",
+      "disable": "Deaktivieren",
+      "disableTitle": "Zwei-Faktor-Authentifizierung deaktivieren",
+      "disableDescription": "Dein Konto ist dann nur noch durch dein Passwort geschützt. Bestätige mit deinem Passwort und einem aktuellen Code oder einem Backup-Code.",
+      "codesTitle": "Deine Backup-Codes",
+      "codesDescription": "Mit jedem Code kannst du dich einmal anmelden, falls du dein Gerät verlierst. Bewahre sie sicher auf – sie werden nur jetzt angezeigt.",
+      "copy": "Kopieren",
+      "copied": "Kopiert",
+      "download": "Herunterladen"
+    }
   }
 }

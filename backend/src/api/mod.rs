@@ -1,5 +1,6 @@
 //! REST API routes under `/api/v1`.
 
+mod account;
 mod audit;
 mod auth;
 mod setup;
@@ -64,15 +65,24 @@ impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
 }
 
 pub fn router(state: SharedState, store: HashedStore) -> Router {
-    // Everything except health, setup and login requires a session.
+    // Everything except health, setup and the login steps requires a session.
     let protected = Router::new()
         .route("/api/v1/auth/me", get(auth::me))
         .route("/api/v1/auth/logout", post(auth::logout))
+        .route("/api/v1/account/totp", get(account::status))
+        .route("/api/v1/account/totp/setup", post(account::setup))
+        .route("/api/v1/account/totp/enable", post(account::enable))
+        .route("/api/v1/account/totp/disable", post(account::disable))
+        .route(
+            "/api/v1/account/totp/backup-codes",
+            post(account::regenerate_backup_codes),
+        )
         // Admin only (enforced by the `AdminUser` extractor in each handler).
         .route("/api/v1/users", get(users::list).post(users::create))
         .route("/api/v1/users/{id}", delete(users::remove))
         .route("/api/v1/users/{id}/role", put(users::set_role))
         .route("/api/v1/users/{id}/password", put(users::reset_password))
+        .route("/api/v1/users/{id}/totp", delete(users::reset_totp))
         .route("/api/v1/audit", get(audit::list))
         .route_layer(from_fn(require_auth));
 
@@ -82,7 +92,8 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
             "/api/v1/setup",
             get(setup::status).post(setup::create_admin),
         )
-        .route("/api/v1/auth/login", post(auth::login));
+        .route("/api/v1/auth/login", post(auth::login))
+        .route("/api/v1/auth/login/totp", post(auth::login_totp));
 
     let backend = Backend::new(state.db.clone(), state.passwords.clone());
     let auth_layer =

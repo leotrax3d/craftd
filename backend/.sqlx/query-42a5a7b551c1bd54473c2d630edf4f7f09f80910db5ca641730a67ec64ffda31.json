@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "DELETE FROM users\n           WHERE id = ?1\n             AND (role != 'admin' OR (SELECT COUNT(*) FROM users WHERE role = 'admin') > 1)\n           RETURNING id AS \"id!\", username AS \"username!\", role AS \"role!: Role\",\n                     created_at AS \"created_at!\"",
+  "query": "INSERT INTO users (username, password_hash, role, created_at, updated_at)\n           VALUES (?1, ?2, ?3, ?4, ?4)\n           RETURNING id AS \"id!\", username AS \"username!\", role AS \"role!: Role\",\n                     created_at AS \"created_at!\",\n                     EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS \"totp_enabled!: bool\"",
   "describe": {
     "columns": [
       {
@@ -46,17 +46,24 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "name": "totp_enabled!: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 4
     },
     "nullable": [
-      null,
+      false,
+      false,
       false,
       false,
       false
     ]
   },
-  "hash": "5ddde49b723ee0a1999047be2781aa160e097cb4133140d68a99d65f46f83dc6"
+  "hash": "42a5a7b551c1bd54473c2d630edf4f7f09f80910db5ca641730a67ec64ffda31"
 }
