@@ -1,6 +1,6 @@
 services:
   craftd:
-    image: ghcr.io/OWNER/craftd:latest # replace OWNER, or use `build: .`
+    image: ghcr.io/leotrax3d/craftd:latest
     build: .
     container_name: craftd
     restart: unless-stopped
