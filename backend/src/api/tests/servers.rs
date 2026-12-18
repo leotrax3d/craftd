@@ -439,3 +439,62 @@ async fn delete_requires_confirmation_and_handles_data() {
     assert_eq!(deletes[0]["target_type"], "server");
     let _ = std::fs::remove_dir_all(&env.paths.data_dir);
 }
+
+#[tokio::test]
+async fn outdated_containers_are_replaced_when_started() {
+    let env = test_env().await;
+    let admin = setup_admin(&env.app).await;
+    let server = create_server(&env, &admin, "Old", 25581).await;
+    let id = server["id"].as_str().expect("id").to_string();
+    let old = container_id(&env, &id).await;
+    let uuid = uuid::Uuid::parse_str(&id).expect("uuid");
+    let marker = env.paths.server_dir(uuid).join("world-marker");
+    std::fs::write(&marker, "keep").expect("marker");
+    let post =
+        |action: &str| Req::post(format!("/api/v1/servers/{id}/{action}"), None).cookie(&admin);
+
+    // Up to date: the same container is used.
+    assert_eq!(post("start").send(&env.app).await.status(), StatusCode::OK);
+    assert_eq!(container_id(&env, &id).await, old);
+    post("stop").send(&env.app).await;
+
+    // Created by an older craftd (no config label, Docker restart policy).
+    env.docker.make_outdated(&old);
+    env.docker.set_auto_restart(&old);
+    let res = post("start").send(&env.app).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(json_body(res).await["status"], "running");
+    let new = container_id(&env, &id).await;
+    assert_ne!(new, old);
+    assert!(!env.docker.exists(&old), "the old container is removed");
+    let calls = env.docker.calls();
+    let pos = |needle: String| calls.iter().position(|c| *c == needle).expect(&needle);
+    assert!(
+        pos(format!("rename {old} craftd-{id}-old")) < pos(format!("create {new}")),
+        "{calls:?}"
+    );
+    assert!(pos(format!("create {new}")) < pos(format!("remove {old}")));
+    assert!(calls.contains(&format!("start {new}")));
+    // Same settings, and the server's files are untouched.
+    assert!(env
+        .docker
+        .env(&new)
+        .contains(&"ENABLE_AUTOPAUSE=TRUE".to_string()));
+    assert!(env.docker.env(&new).contains(&"EULA=TRUE".to_string()));
+    assert_eq!(std::fs::read_to_string(&marker).expect("marker"), "keep");
+
+    // A restart of an outdated running container recreates it as well.
+    env.docker.make_outdated(&new);
+    let res = post("restart").send(&env.app).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let newer = container_id(&env, &id).await;
+    assert_ne!(newer, new);
+    let calls = env.docker.calls();
+    assert!(calls.contains(&format!("stop {new}")));
+    assert!(calls.contains(&format!("start {newer}")));
+    assert!(!calls.contains(&format!("restart {new}")));
+
+    // The label of a container craftd does not manage is never touched:
+    // only containers that pass the guard are recreated.
+    assert!(env.docker.exists(&newer));
+}

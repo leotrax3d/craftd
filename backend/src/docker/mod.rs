@@ -18,6 +18,7 @@
 mod client;
 #[cfg(test)]
 pub mod fake;
+pub mod refresh;
 
 use std::{collections::HashMap, net::IpAddr, path::PathBuf};
 
@@ -35,6 +36,18 @@ use crate::db::servers::ServerType;
 pub const IMAGE: &str = "itzg/minecraft-server:latest";
 pub const LABEL_MANAGED: &str = "craftd.managed";
 pub const LABEL_SERVER_ID: &str = "craftd.server_id";
+/// Label with the [`CONFIG_REVISION`] a container was created with.
+pub const LABEL_CONFIG: &str = "craftd.config";
+/// Version of the container settings craftd applies (restart policy,
+/// capabilities, security options). Raise it when [`ContainerSpec`] changes
+/// in a way existing containers must pick up; craftd then recreates such a
+/// container the next time it starts it (see [`refresh`]). Containers
+/// without the label (created before it existed) count as revision 1.
+///
+/// - 1: Docker restart policy `unless-stopped`.
+/// - 2: restart policy `no`; autopause containers get `NET_RAW` and run
+///   without `no-new-privileges`, see [`ContainerSpec::no_new_privileges`].
+pub const CONFIG_REVISION: u32 = 2;
 /// Minecraft port inside the container.
 pub const MINECRAFT_PORT: u16 = 25565;
 /// File the itzg image creates in `/data` while autopause has the server
@@ -195,6 +208,19 @@ impl Managed {
         self.info.auto_restart
     }
 
+    /// Whether the container was created with older settings than craftd
+    /// applies now (see [`CONFIG_REVISION`]): it has a Docker restart
+    /// policy or an outdated config label.
+    pub fn config_outdated(&self) -> bool {
+        let revision = self
+            .info
+            .labels
+            .get(LABEL_CONFIG)
+            .and_then(|v| v.parse::<u32>().ok())
+            .unwrap_or(1);
+        revision != CONFIG_REVISION || self.info.auto_restart
+    }
+
     pub fn is_running(&self) -> bool {
         matches!(
             self.info.state,
@@ -257,6 +283,8 @@ pub trait DockerApi: Send + Sync {
     /// Graceful stop, killed after [`STOP_TIMEOUT_SECS`].
     async fn stop(&self, c: &Managed) -> Result<(), DockerError>;
     async fn restart(&self, c: &Managed) -> Result<(), DockerError>;
+    /// Renames the container (used to make room for its replacement).
+    async fn rename(&self, c: &Managed, new_name: &str) -> Result<(), DockerError>;
     async fn kill(&self, c: &Managed) -> Result<(), DockerError>;
     /// One resource usage sample (a single request, no streaming).
     async fn stats(&self, c: &Managed) -> Result<ContainerStats, DockerError>;
@@ -345,7 +373,36 @@ impl ContainerSpec {
         HashMap::from([
             (LABEL_MANAGED.to_string(), "true".to_string()),
             (LABEL_SERVER_ID.to_string(), self.server_id.to_string()),
+            (LABEL_CONFIG.to_string(), CONFIG_REVISION.to_string()),
         ])
+    }
+
+    /// Capabilities added to the container's defaults.
+    ///
+    /// Autopause wakes the server with `knockd`, which sniffs for the next
+    /// connection attempt on a raw packet socket and so needs `NET_RAW`.
+    /// Docker grants it by default, but other runtimes (Podman, hardened
+    /// daemons) do not, so it is requested explicitly. Nothing else is
+    /// added and nothing is dropped.
+    pub fn cap_add(&self) -> Vec<&'static str> {
+        if self.autopause {
+            vec!["NET_RAW"]
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Whether the container runs with `no-new-privileges`.
+    ///
+    /// The itzg image does not run `knockd` as root: it gives the binary
+    /// the file capability `cap_net_raw=ep` (`setcap`) and starts the
+    /// server as an unprivileged user. With `no-new-privileges` the kernel
+    /// ignores file capabilities on `execve` for such a process, so `knockd`
+    /// fails with "could not open eth0: You don't have permission to
+    /// perform this capture" and autopause never wakes the server. Servers
+    /// without autopause do not run `knockd` and keep the hardening.
+    pub fn no_new_privileges(&self) -> bool {
+        !self.autopause
     }
 }
 
@@ -494,6 +551,49 @@ mod tests {
         assert!(!spec.env.iter().any(|e| e.starts_with("EULA=")));
         assert!(spec.env.iter().any(|e| e == "ENABLE_AUTOPAUSE=FALSE"));
         assert!(!spec.env.iter().any(|e| e.starts_with("MAX_TICK_LAG")));
+    }
+
+    #[test]
+    fn autopause_gets_net_raw_and_no_hardening_that_blocks_knockd() {
+        let on = container_spec(&settings(true, true));
+        assert_eq!(on.cap_add(), vec!["NET_RAW"]);
+        // File capabilities of knockd do not work under no-new-privileges.
+        assert!(!on.no_new_privileges());
+        let off = container_spec(&settings(true, false));
+        assert!(off.cap_add().is_empty());
+        assert!(off.no_new_privileges());
+        assert_eq!(on.labels()[LABEL_CONFIG], CONFIG_REVISION.to_string());
+    }
+
+    #[tokio::test]
+    async fn containers_without_the_current_config_label_are_outdated() {
+        let docker = FakeDocker::default();
+        let server = Uuid::from_u128(5);
+        let current = docker
+            .create(&container_spec(&ServerSettings {
+                server_id: server,
+                ..settings(true, true)
+            }))
+            .await
+            .expect("create");
+        let managed = guard(&docker, &current, server).await.expect("guard");
+        assert!(!managed.config_outdated());
+
+        docker.make_outdated(&current);
+        let managed = guard(&docker, &current, server).await.expect("guard");
+        assert!(managed.config_outdated());
+
+        // A Docker restart policy is outdated whatever the label says.
+        let other = docker
+            .create(&container_spec(&ServerSettings {
+                server_id: server,
+                ..settings(true, true)
+            }))
+            .await
+            .expect("create");
+        docker.set_auto_restart(&other);
+        let managed = guard(&docker, &other, server).await.expect("guard");
+        assert!(managed.config_outdated());
     }
 
     #[test]

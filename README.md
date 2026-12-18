@@ -286,7 +286,14 @@ Container defaults:
   `EULA=TRUE` set.
 - Autopause is on by default: the server is suspended while nobody is online
   and wakes up on the next connection (`ENABLE_AUTOPAUSE=TRUE`,
-  `MAX_TICK_LAG=-1`, `NET_RAW` capability for the wake-up listener).
+  `MAX_TICK_LAG=-1`, `NET_RAW` capability for the wake-up listener). The
+  image gives `knockd` its raw-socket right as a file capability, which the
+  kernel ignores under `no-new-privileges`, so containers with autopause run
+  without that option (and without any other added or dropped capability);
+  servers without autopause keep it.
+- Containers created by an older craftd are replaced by a current one the next
+  time you start or restart the server (checked via the `craftd.config`
+  label); the server's files stay untouched.
 - Memory: the chosen amount is the Java heap (`MEMORY`); the container limit
   adds 25 % (at least 512 MiB) for JVM overhead, without swap.
 - A random RCON password is generated per server. It is stored only in the

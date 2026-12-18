@@ -11,8 +11,8 @@ use bollard::{
     },
     query_parameters::{
         CreateContainerOptions, CreateImageOptions, EventsOptionsBuilder, KillContainerOptions,
-        LogsOptionsBuilder, RemoveContainerOptions, RestartContainerOptions, StatsOptionsBuilder,
-        StopContainerOptions,
+        LogsOptionsBuilder, RemoveContainerOptions, RenameContainerOptionsBuilder,
+        RestartContainerOptions, StatsOptionsBuilder, StopContainerOptions,
     },
     Docker,
 };
@@ -188,11 +188,14 @@ impl DockerApi for BollardDocker {
                 name: Some(RestartPolicyNameEnum::NO),
                 maximum_retry_count: None,
             }),
-            // Autopause uses knockd to wake the server, which needs raw
-            // sockets (not granted by every runtime by default).
-            cap_add: spec.autopause.then(|| vec!["NET_RAW".to_string()]),
+            // See ContainerSpec::cap_add and ::no_new_privileges for why
+            // autopause needs NET_RAW and cannot use no-new-privileges.
+            cap_add: Some(spec.cap_add().into_iter().map(String::from).collect())
+                .filter(|caps: &Vec<String>| !caps.is_empty()),
             network_mode: self.network.clone(),
-            security_opt: Some(vec!["no-new-privileges:true".to_string()]),
+            security_opt: spec
+                .no_new_privileges()
+                .then(|| vec!["no-new-privileges:true".to_string()]),
             // Keep container logs from filling the disk.
             log_config: Some(HostConfigLogConfig {
                 typ: Some("json-file".to_string()),
@@ -254,6 +257,14 @@ impl DockerApi for BollardDocker {
         };
         self.docker
             .restart_container(c.id(), Some(options))
+            .await
+            .map_err(map_err)
+    }
+
+    async fn rename(&self, c: &Managed, new_name: &str) -> Result<(), DockerError> {
+        let options = RenameContainerOptionsBuilder::new().name(new_name).build();
+        self.docker
+            .rename_container(c.id(), options)
             .await
             .map_err(map_err)
     }

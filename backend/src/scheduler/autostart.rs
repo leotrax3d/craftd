@@ -145,6 +145,9 @@ async fn start_if_due(state: &SharedState, rec: &ServerRecord) -> Outcome {
     if state.backups.is_restoring(id) || state.backups.job(id).is_some() {
         return Outcome::Skipped;
     }
+    let managed = docker::refresh::recreate_if_outdated(state, id, &rec, &managed, false)
+        .await
+        .unwrap_or(managed);
     match state.docker.start(&managed).await {
         Ok(()) => {
             tracing::info!(server = %id, "started automatically");

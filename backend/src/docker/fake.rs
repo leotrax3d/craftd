@@ -88,6 +88,14 @@ impl FakeDocker {
         }
     }
 
+    /// Makes the container look like one created by an older craftd: no
+    /// config label.
+    pub fn make_outdated(&self, id: &str) {
+        if let Some(info) = self.lock().containers.get_mut(id) {
+            info.labels.remove(super::LABEL_CONFIG);
+        }
+    }
+
     /// Delivers `event` to everyone listening to [`DockerApi::events`].
     pub fn emit(&self, event: ContainerEvent) {
         if let Some(tx) = &self.lock().events {
@@ -200,6 +208,13 @@ impl DockerApi for FakeDocker {
 
     async fn restart(&self, c: &Managed) -> Result<(), DockerError> {
         self.set_state("restart", c, ContainerState::Running)
+    }
+
+    async fn rename(&self, c: &Managed, new_name: &str) -> Result<(), DockerError> {
+        self.lock()
+            .calls
+            .push(format!("rename {} {new_name}", c.id()));
+        Ok(())
     }
 
     async fn kill(&self, c: &Managed) -> Result<(), DockerError> {

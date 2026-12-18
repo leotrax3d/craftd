@@ -120,8 +120,14 @@ async fn restart(state: &SharedState, id: Uuid, rec: &ServerRecord) -> Outcome {
         Ok(awake) => awake,
         Err(outcome) => return outcome,
     };
+    let renewed =
+        crate::docker::refresh::recreate_if_outdated(state, id, rec, &managed, true).await;
     state.crash.expect_stop(id, db::now());
-    match state.docker.restart(&managed).await {
+    let result = match &renewed {
+        Some(new) => state.docker.start(new).await,
+        None => state.docker.restart(&managed).await,
+    };
+    match result {
         Ok(()) => Outcome::Success("restarted"),
         Err(e) => {
             tracing::error!(server = %id, "scheduled restart failed: {e}");

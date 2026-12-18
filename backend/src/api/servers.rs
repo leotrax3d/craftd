@@ -664,6 +664,26 @@ async fn lifecycle(
     }
     let container = rec.container_id.as_deref().ok_or(DockerError::NotFound)?;
     let managed = docker::guard(&*state.docker, container, id).await?;
+    // Containers created by older craftd versions are replaced before they
+    // are started (restart policy, autopause capabilities).
+    let (managed, recreated) = match op {
+        Lifecycle::Start | Lifecycle::Restart => {
+            let stop_running = matches!(op, Lifecycle::Restart);
+            match docker::refresh::recreate_if_outdated(&state, id, &rec, &managed, stop_running)
+                .await
+            {
+                Some(new) => (new, true),
+                None => (managed, false),
+            }
+        }
+        Lifecycle::Stop | Lifecycle::Kill => (managed, false),
+    };
+    // The record points to the new container now.
+    let rec = if recreated {
+        find(&state, id).await?
+    } else {
+        rec
+    };
     // The exit that follows a stop is not a crash.
     if !matches!(op, Lifecycle::Start) {
         state.crash.expect_stop(id, db::now());
@@ -682,7 +702,11 @@ async fn lifecycle(
             Action::ServerStop
         }
         Lifecycle::Restart => {
-            state.docker.restart(&managed).await?;
+            if recreated {
+                state.docker.start(&managed).await?;
+            } else {
+                state.docker.restart(&managed).await?;
+            }
             db::servers::set_crashed(&state.db, id, None).await?;
             db::autostart::set_desired_running(&state.db, id, true).await?;
             Action::ServerRestart
