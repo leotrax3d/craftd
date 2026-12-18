@@ -1,0 +1,12 @@
+.git
+.github
+.claude
+backend/target
+frontend/node_modules
+frontend/dist
+*.db
+*.db-*
+.env
+docs
+Dockerfile
+docker-compose.yml

@@ -1,0 +1,16 @@
+services:
+  craftd:
+    image: ghcr.io/OWNER/craftd:latest # replace OWNER, or use `build: .`
+    build: .
+    container_name: craftd
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      CRAFTD_DATA_DIR: /data
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - craftd-data:/data
+
+volumes:
+  craftd-data:
