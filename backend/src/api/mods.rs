@@ -99,6 +99,7 @@ impl From<InstallError> for ApiError {
 pub struct ModsOverview {
     /// `false` for Vanilla servers: they cannot load mods or plugins.
     pub supported: bool,
+    pub automatic: bool,
     /// `fabric`, `forge`, `neoforge` or `paper`.
     #[ts(optional)]
     pub loader: Option<String>,
@@ -425,6 +426,12 @@ pub async fn list(
     let loader = Loader::for_server(rec.server_type);
     Ok(Json(ModsOverview {
         supported: loader.is_some(),
+        automatic: sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM automatic_mod_updates WHERE server_id=?)",
+        )
+        .bind(id.to_string())
+        .fetch_one(&state.db)
+        .await?,
         loader: loader.map(|l| loader_name(l).to_string()),
         folder: loader.map(|l| l.folder().to_string()),
         game_version: rec.version.clone(),
@@ -461,6 +468,7 @@ pub async fn install(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(req): ApiJson<InstallRequest>,
 ) -> Result<(StatusCode, Json<InstallResult>), ApiError> {
+    let _operation = state.operation(id).await;
     let ctx = context(&state, &user, id).await?;
     let project = mod_project(&state, &req.project_id).await?;
     if db::mods::find(&state.db, id, &project.id).await?.is_some() {
@@ -538,6 +546,18 @@ pub async fn update(
     ClientIp(ip): ClientIp,
     ApiPath((id, project_id)): ApiPath<(Uuid, String)>,
 ) -> Result<Json<InstallResult>, ApiError> {
+    apply_update(state, user, ip, id, project_id, false).await
+}
+
+async fn apply_update(
+    state: SharedState,
+    user: User,
+    ip: Option<std::net::IpAddr>,
+    id: Uuid,
+    project_id: String,
+    automatic: bool,
+) -> Result<Json<InstallResult>, ApiError> {
+    let _operation = state.operation(id).await;
     let ctx = context(&state, &user, id).await?;
     validate_project_ref(&project_id)?;
     let old = db::mods::find(&state.db, id, &project_id)
@@ -551,6 +571,30 @@ pub async fn update(
             "mod_up_to_date",
             "the newest compatible version is already installed",
         ));
+    }
+    if automatic {
+        let current = state.modrinth.version(&old.version_id).await?;
+        let installed = db::mods::list(&state.db, id).await?;
+        let published = version.date_published.parse::<jiff::Timestamp>();
+        let previous = current.date_published.parse::<jiff::Timestamp>();
+        let newer = matches!((published, previous), (Ok(a), Ok(b)) if a > b);
+        if !newer
+            || version.version_type != "release"
+            || version.project_id != project_id
+            || version
+                .required_projects()
+                .iter()
+                .any(|dep| !installed.iter().any(|m| &m.project_id == dep))
+            || state.backups.job(id).is_some()
+            || crate::live::resolve_status(&state, id, &ctx.rec).await.0
+                != crate::docker::ServerStatus::Stopped
+            || !enabled(&state, id, user.id).await?
+        {
+            return Err(ApiError::bad_request(
+                "automatic_skipped",
+                "automatic update conditions no longer met",
+            ));
+        }
     }
     let folder = ctx.loader.folder();
     let new_name = version
@@ -593,6 +637,7 @@ pub async fn remove(
     ClientIp(ip): ClientIp,
     ApiPath((id, project_id)): ApiPath<(Uuid, String)>,
 ) -> Result<StatusCode, ApiError> {
+    let _operation = state.operation(id).await;
     // No Modrinth call and no game version needed here, so Vanilla servers
     // (e.g. after a type change in the future) can still clean up.
     require_server_permission(&state.db, &user, id, Permission::Settings).await?;
@@ -714,4 +759,123 @@ pub async fn resolve_modpack(
         server_type,
         game_version,
     })
+}
+
+#[derive(Deserialize)]
+pub struct Automatic {
+    enabled: bool,
+}
+
+pub async fn automatic(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ClientIp(ip): ClientIp,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiJson(req): ApiJson<Automatic>,
+) -> Result<StatusCode, ApiError> {
+    require_server_permission(&state.db, &user, id, Permission::Settings).await?;
+    let rec = find(&state, id).await?;
+    if req.enabled {
+        if Loader::for_server(rec.server_type).is_none() {
+            return Err(ApiError::bad_request(
+                "no_mod_support",
+                "unsupported server",
+            ));
+        }
+        sqlx::query("INSERT INTO automatic_mod_updates(server_id,user_id,next_check) VALUES(?,?,0) ON CONFLICT(server_id) DO UPDATE SET user_id=excluded.user_id")
+            .bind(id.to_string()).bind(user.id).execute(&state.db).await?;
+    } else {
+        sqlx::query("DELETE FROM automatic_mod_updates WHERE server_id=?")
+            .bind(id.to_string())
+            .execute(&state.db)
+            .await?;
+    }
+    let entry = NewEntry::new(Action::ServerModAutomatic, ip)
+        .actor(&user)
+        .target_server(id, &rec.name)
+        .details(format!("enabled={}", req.enabled));
+    audit::record(&state.db, entry, db::now()).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn enabled(state: &SharedState, id: Uuid, uid: i64) -> Result<bool, ApiError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM automatic_mod_updates WHERE server_id=? AND user_id=?)",
+    )
+    .bind(id.to_string())
+    .bind(uid)
+    .fetch_one(&state.db)
+    .await?)
+}
+
+pub(super) async fn run_due(state: &SharedState, id: Uuid, uid: i64) -> Result<(), ApiError> {
+    let rec = find(state, id).await?;
+    if state.backups.job(id).is_some()
+        || crate::live::resolve_status(state, id, &rec).await.0
+            != crate::docker::ServerStatus::Stopped
+    {
+        return Ok(());
+    }
+    let Some(actor) = db::users::find_by_id(&state.db, uid).await? else {
+        return Ok(());
+    };
+    let now = db::now();
+    let claimed = sqlx::query(
+        "UPDATE automatic_mod_updates SET next_check=? WHERE server_id=? AND user_id=? AND next_check<=?"
+    )
+    .bind(now + 86400)
+    .bind(id.to_string())
+    .bind(uid)
+    .bind(now)
+    .execute(&state.db).await?;
+    if claimed.rows_affected() == 0 {
+        return Ok(());
+    }
+    let Json(candidates) =
+        updates(State(state.clone()), CurrentUser(actor.user), ApiPath(id)).await?;
+    for candidate in candidates {
+        if candidate.latest.version_type != "release" {
+            continue;
+        }
+        let Some(actor) = db::users::find_by_id(&state.db, uid).await? else {
+            break;
+        };
+        if let Err(e) = apply_update(
+            state.clone(),
+            actor.user,
+            None,
+            id,
+            candidate.project_id.clone(),
+            true,
+        )
+        .await
+        {
+            tracing::warn!(server=%id,project=%candidate.project_id,error=?e,"automatic mod update skipped");
+        }
+    }
+    Ok(())
+}
+
+pub async fn worker(state: SharedState) {
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(300)).await;
+        match sqlx::query_as::<_, (String, i64)>(
+            "SELECT server_id,user_id FROM automatic_mod_updates WHERE next_check<=?",
+        )
+        .bind(db::now())
+        .fetch_all(&state.db)
+        .await
+        {
+            Ok(rows) => {
+                for (key, uid) in rows {
+                    if let Ok(id) = Uuid::parse_str(&key) {
+                        if let Err(e) = run_due(&state, id, uid).await {
+                            tracing::warn!(server=%id,error=?e,"automatic mod check failed");
+                        }
+                    }
+                }
+            }
+            Err(e) => tracing::warn!(error=?e,"cannot load automatic updates"),
+        }
+    }
 }

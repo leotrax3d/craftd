@@ -7,7 +7,7 @@ mod backups;
 mod console;
 mod files;
 mod minecraft;
-mod mods;
+pub(crate) mod mods;
 mod players;
 mod properties;
 mod schedules;
@@ -198,6 +198,7 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         )
         .route("/api/v1/servers/{id}/mods/search", get(mods::search))
         .route("/api/v1/servers/{id}/mods/updates", get(mods::updates))
+        .route("/api/v1/servers/{id}/mods/automatic", put(mods::automatic))
         .route(
             "/api/v1/servers/{id}/mods/{project_id}",
             delete(mods::remove),

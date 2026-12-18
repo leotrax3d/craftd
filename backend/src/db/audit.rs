@@ -67,6 +67,7 @@ pub enum Action {
     BackupSettingsUpdate,
     ServerModInstall,
     ServerModUpdate,
+    ServerModAutomatic,
     ServerModRemove,
 }
 
@@ -120,6 +121,7 @@ impl Action {
             Self::BackupSettingsUpdate => "backup.settings_update",
             Self::ServerModInstall => "server.mod_install",
             Self::ServerModUpdate => "server.mod_update",
+            Self::ServerModAutomatic => "server.mod_automatic",
             Self::ServerModRemove => "server.mod_remove",
         }
     }

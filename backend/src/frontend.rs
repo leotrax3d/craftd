@@ -42,7 +42,7 @@ fn asset(path: &str, file: rust_embed::EmbeddedFile) -> Response {
             (header::CONTENT_TYPE, mime.as_ref().to_string()),
             (header::CACHE_CONTROL, cache.to_string()),
         ],
-        file.data.into_owned(),
+        axum::body::Body::from(file.data),
     )
         .into_response()
 }

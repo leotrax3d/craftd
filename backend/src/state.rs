@@ -1,6 +1,11 @@
 //! Shared application state.
 
-use std::sync::Arc;
+use std::{
+    collections::HashMap,
+    sync::{Arc, Weak},
+};
+use tokio::sync::{Mutex, OwnedMutexGuard};
+use uuid::Uuid;
 
 use sqlx::SqlitePool;
 
@@ -21,6 +26,7 @@ pub type SharedState = Arc<AppState>;
 
 pub struct AppState {
     pub db: SqlitePool,
+    operations: Mutex<HashMap<Uuid, Weak<Mutex<()>>>>,
     pub passwords: Arc<Passwords>,
     pub limiter: LoginLimiter,
     /// Encrypts TOTP secrets at rest.
@@ -55,6 +61,19 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// Serialize mod changes with panel starts and backup job registration.
+    /// No map lock is held while waiting for an individual server.
+    pub async fn operation(&self, id: Uuid) -> OwnedMutexGuard<()> {
+        let lock = {
+            let mut active = self.operations.lock().await;
+            active.retain(|_, entry| entry.strong_count() > 0);
+            let lock = active.get(&id).and_then(Weak::upgrade).unwrap_or_default();
+            active.insert(id, Arc::downgrade(&lock));
+            lock
+        };
+        lock.lock_owned().await
+    }
+
     #[allow(clippy::too_many_arguments)] // plain wiring, called twice
     pub fn new(
         db: SqlitePool,
@@ -70,6 +89,7 @@ impl AppState {
     ) -> anyhow::Result<SharedState> {
         Ok(Arc::new(Self {
             db,
+            operations: Mutex::default(),
             passwords: Arc::new(Passwords::new()?),
             limiter: LoginLimiter::default(),
             secrets,

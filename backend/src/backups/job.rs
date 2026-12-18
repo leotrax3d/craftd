@@ -141,6 +141,7 @@ pub async fn start_backup(
     kind: BackupKind,
     who: Requester,
 ) -> Result<BackupRow, BackupError> {
+    let _operation = state.operation(server_id).await;
     // Refuse early; the task decides again once it has a slot.
     decide_mode(state, server_id, rec).await?;
     let backup_id = auth::random_uuid().map_err(|e| BackupError::Internal(e.to_string()))?;
@@ -395,6 +396,7 @@ pub async fn start_restore(
 ) -> Result<(), BackupError> {
     let backup_id = Uuid::parse_str(&backup.id)
         .map_err(|_| BackupError::Internal("invalid backup id".to_string()))?;
+    let _operation = state.operation(server_id).await;
     check_restorable_state(state, server_id, rec).await?;
     let progress = state
         .backups

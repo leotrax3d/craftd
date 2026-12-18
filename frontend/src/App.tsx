@@ -3,21 +3,21 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { useTranslation } from 'react-i18next'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ApiError } from '@/api/client'
-import AccountPage from '@/features/account/AccountPage'
 import AppLayout from '@/app/AppLayout'
-import AuditPage from '@/features/audit/AuditPage'
 import { meKey } from '@/features/auth/api'
 import LoginPage from '@/features/auth/LoginPage'
 import RequireAdmin from '@/features/auth/RequireAdmin'
 import RequireAuth from '@/features/auth/RequireAuth'
 import SetupPage from '@/features/auth/SetupPage'
-import BackupsPage from '@/features/backups/BackupsPage'
-import PlayersPage from '@/features/players/PlayersPage'
-import ServerSettingsPage from '@/features/servers/ServerSettingsPage'
 import ServersPage from '@/features/servers/ServersPage'
-import SettingsPage from '@/features/settings/SettingsPage'
-import UsersPage from '@/features/users/UsersPage'
 
+const AccountPage = lazy(() => import('@/features/account/AccountPage'))
+const AuditPage = lazy(() => import('@/features/audit/AuditPage'))
+const BackupsPage = lazy(() => import('@/features/backups/BackupsPage'))
+const PlayersPage = lazy(() => import('@/features/players/PlayersPage'))
+const ServerSettingsPage = lazy(() => import('@/features/servers/ServerSettingsPage'))
+const UsersPage = lazy(() => import('@/features/users/UsersPage'))
+const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
 function PageLoading() {
   const { t } = useTranslation()
   return <p className="text-muted-foreground">{t('auth.loading')}</p>
@@ -112,15 +112,15 @@ function App() {
                   </Suspense>
                 }
               />
-              <Route path="servers/:id/players" element={<PlayersPage />} />
-              <Route path="servers/:id/settings" element={<ServerSettingsPage />} />
-              <Route path="backups" element={<BackupsPage />} />
+              <Route path="servers/:id/players" element={<Suspense fallback={<PageLoading />}><PlayersPage /></Suspense>} />
+              <Route path="servers/:id/settings" element={<Suspense fallback={<PageLoading />}><ServerSettingsPage /></Suspense>} />
+              <Route path="backups" element={<Suspense fallback={<PageLoading />}><BackupsPage /></Suspense>} />
               <Route element={<RequireAdmin />}>
-                <Route path="users" element={<UsersPage />} />
-                <Route path="audit" element={<AuditPage />} />
+                <Route path="users" element={<Suspense fallback={<PageLoading />}><UsersPage /></Suspense>} />
+                <Route path="audit" element={<Suspense fallback={<PageLoading />}><AuditPage /></Suspense>} />
               </Route>
-              <Route path="settings" element={<SettingsPage />} />
-              <Route path="account" element={<AccountPage />} />
+              <Route path="settings" element={<Suspense fallback={<PageLoading />}><SettingsPage /></Suspense>} />
+              <Route path="account" element={<Suspense fallback={<PageLoading />}><AccountPage /></Suspense>} />
             </Route>
           </Route>
         </Routes>

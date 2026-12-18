@@ -415,6 +415,14 @@ async fn permissions_are_enforced() {
     )
     .await;
 
+    let denied = Req::put(
+        format!("{}/automatic", s.base),
+        Some(json!({"enabled":true})),
+    )
+    .cookie(&cookie)
+    .send(&s.env.app)
+    .await;
+    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
     // Viewing what is installed is allowed ...
     let res = Req::get(&s.base).cookie(&cookie).send(&s.env.app).await;
     assert_eq!(res.status(), StatusCode::OK);
@@ -612,4 +620,94 @@ async fn modpack_server_creation() {
         .await
         .expect("count");
     assert_eq!(count, 1);
+}
+
+#[tokio::test]
+async fn automatic_is_opt_in_and_persisted() {
+    let s = setup().await;
+    for enabled in [false, true, false] {
+        let response = Req::put(
+            format!("{}/automatic", s.base),
+            Some(json!({"enabled":enabled})),
+        )
+        .cookie(&s.admin)
+        .send(&s.env.app)
+        .await;
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM automatic_mod_updates WHERE server_id=?")
+                .bind(&s.id)
+                .fetch_one(&s.env.db)
+                .await
+                .unwrap();
+        assert_eq!(count, i64::from(enabled));
+    }
+    assert!(s
+        .actions()
+        .await
+        .contains(&"server.mod_automatic".to_string()));
+}
+
+#[tokio::test]
+async fn automatic_installs_a_newer_release_once() {
+    let s = setup().await;
+    let fake = &s.env.modrinth;
+    fake_modrinth(fake, b"old");
+    let old = version_json(
+        "verA0001",
+        "essx1234",
+        &["paper"],
+        "1.21.4",
+        "old.jar",
+        &format!("{CDN}/verA0001/old.jar"),
+        b"old",
+    );
+    fake.json("/version/verA0001", &old);
+    let response = s
+        .install(json!({"project_id":"essx1234","version_id":"verA0001"}))
+        .await;
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let mut new = version_json(
+        "verB0002",
+        "essx1234",
+        &["paper"],
+        "1.21.4",
+        "new.jar",
+        &format!("{CDN}/verB0002/new.jar"),
+        b"new",
+    );
+    new["date_published"] = json!("2026-01-01T00:00:00Z");
+    new["dependencies"] = json!([]);
+    fake.json("/project/essx1234/version", &json!([new]));
+    fake.route("cdn.modrinth.com", Reply::Ok(b"new".to_vec()));
+    let response = Req::put(
+        format!("{}/automatic", s.base),
+        Some(json!({"enabled":true})),
+    )
+    .cookie(&s.admin)
+    .send(&s.env.app)
+    .await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let uid: i64 = sqlx::query_scalar("SELECT user_id FROM automatic_mod_updates")
+        .fetch_one(&s.env.db)
+        .await
+        .unwrap();
+    for _ in 0..2 {
+        crate::api::mods::run_due(&s.env.state, s.id.parse().unwrap(), uid)
+            .await
+            .unwrap();
+    }
+    assert_eq!(
+        std::fs::read(s.dir().join("plugins/new.jar")).unwrap(),
+        b"new"
+    );
+    assert!(!s.dir().join("plugins/old.jar").exists());
+    assert_eq!(
+        s.actions()
+            .await
+            .iter()
+            .filter(|a| a.as_str() == "server.mod_update")
+            .count(),
+        1
+    );
 }

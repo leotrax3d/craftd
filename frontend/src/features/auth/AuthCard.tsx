@@ -29,7 +29,7 @@ export function AuthCard(props: {
   return (
     <div className="flex min-h-svh items-center justify-center p-4">
       <Card className="w-full max-w-sm">
-        <form onSubmit={submit} noValidate>
+        <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
           <CardHeader>
             <p className="text-sm font-semibold tracking-tight text-muted-foreground">
               {t('app.name')}
@@ -44,7 +44,7 @@ export function AuthCard(props: {
             )}
             {props.children}
           </CardContent>
-          <CardFooter className="pt-6">
+          <CardFooter>
             <Button type="submit" className="w-full" disabled={props.pending}>
               {props.pending ? t('auth.pending') : props.submitLabel}
             </Button>

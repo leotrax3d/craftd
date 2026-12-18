@@ -6,7 +6,7 @@ export type ModsOverview = {
 /**
  * `false` for Vanilla servers: they cannot load mods or plugins.
  */
-supported: boolean, 
+supported: boolean, automatic: boolean, 
 /**
  * `fabric`, `forge`, `neoforge` or `paper`.
  */

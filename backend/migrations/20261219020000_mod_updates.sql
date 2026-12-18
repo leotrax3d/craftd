@@ -1,0 +1,5 @@
+CREATE TABLE automatic_mod_updates (
+    server_id TEXT PRIMARY KEY NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    next_check INTEGER NOT NULL
+) STRICT;

@@ -9,12 +9,14 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { errorMessage } from '@/features/auth/errors'
 import { useServers, useServersLive } from '@/features/servers/api'
 import { StatusBadge } from '@/features/servers/StatusBadge'
 import {
   PAGE_SIZE,
+  useAutomaticUpdates,
   useInstallMod,
   useModSearch,
   useMods,
@@ -34,10 +36,10 @@ function Mods({ id }: { id: string }) {
   const servers = useServers()
   const live = useServersLive()
   const overview = useMods(id)
+  const automatic = useAutomaticUpdates(id)
   const install = useInstallMod(id)
   const update = useUpdateMod(id)
   const remove = useRemoveMod(id)
-  const updates = useModUpdates(id)
   const [query, setQuery] = useState('')
   const [submitted, setSubmitted] = useState('')
   const [page, setPage] = useState(0)
@@ -48,9 +50,10 @@ function Mods({ id }: { id: string }) {
   const status = live.data?.find((l) => l.id === id)?.status ?? server?.status
   const data = overview.data
   const canManage = server?.permissions.includes('settings') ?? false
+  const updates = useModUpdates(id, canManage && !!data?.supported && data.mods.length > 0)
   const search = useModSearch(id, submitted, page, canManage && data?.supported === true)
   const busy = install.isPending || update.isPending || remove.isPending
-  const error = overview.error ?? install.error ?? update.error ?? remove.error ?? search.error ?? updates.error
+  const error = overview.error ?? automatic.error ?? install.error ?? update.error ?? remove.error ?? search.error ?? updates.error
   const updateFor = (projectId: string) => updates.data?.find((u) => u.project_id === projectId)
 
   const doSearch = (e: FormEvent) => {
@@ -67,7 +70,6 @@ function Mods({ id }: { id: string }) {
     update.mutate(projectId, {
       onSuccess: (r) => {
         setResult(r)
-        void updates.refetch()
       },
     })
   }
@@ -124,6 +126,16 @@ function Mods({ id }: { id: string }) {
               <CardTitle>{t(`mods.installed.title.${data.folder === 'plugins' ? 'plugins' : 'mods'}`)}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
+              {canManage && (
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={data.automatic}
+                    disabled={automatic.isPending}
+                    onCheckedChange={(checked) => automatic.mutate(checked)}
+                  />
+                  {t('mods.automatic')}
+                </label>
+              )}
               {canManage && data.mods.length > 0 && (
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
@@ -213,7 +225,7 @@ function Mods({ id }: { id: string }) {
                   </Button>
                 </form>
                 {search.isPending && <p className="text-sm text-muted-foreground">{t('auth.loading')}</p>}
-                {search.data && search.data.hits.length === 0 && (
+                {submitted.trim() && search.data && search.data.hits.length === 0 && (
                   <p className="text-sm text-muted-foreground">{t('mods.search.empty')}</p>
                 )}
                 <ul className="flex flex-col divide-y">
@@ -255,7 +267,7 @@ function Mods({ id }: { id: string }) {
                     </li>
                   ))}
                 </ul>
-                {search.data && (
+                {search.data && search.data.total_hits > PAGE_SIZE && (
                   <div className="flex items-center justify-between">
                     <Button
                       variant="outline"

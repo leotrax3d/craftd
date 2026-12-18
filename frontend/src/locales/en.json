@@ -1,4 +1,10 @@
 {
+  "release": {
+    "available": "Update available · {{version}}",
+    "latest": "Latest stable release · {{version}}",
+    "unavailable": "No stable release available.",
+    "timer": "Enable automatic panel updates on the Docker host with craftd-update.timer."
+  },
   "app": {
     "name": "craftd"
   },
@@ -151,6 +157,7 @@
       "server_crash_restart": "Restarted after a crash",
       "server_crashed": "Server crashed",
       "server_mod_install": "Mod or plugin installed",
+      "server_mod_automatic": "Changed automatic mod updates",
       "server_mod_update": "Mod or plugin updated",
       "server_mod_remove": "Mod or plugin removed"
     }
@@ -636,7 +643,6 @@
     "symlink": "Link",
     "symlinkHint": "Symbolic links are shown but never followed.",
     "truncated": "This folder has too many entries; not all are shown.",
-    "dropHint": "Drop files to upload (max. {{size}} each).",
     "invalidName": "Invalid name. Avoid / \\ : * ? \" < > | and leading or trailing spaces.",
     "upload": {
       "action": "Upload",
@@ -927,6 +933,7 @@
       },
       "empty": "Nothing installed through craftd yet."
     },
+    "automatic": "Install stable updates daily while the server is stopped",
     "checkUpdates": "Check for updates",
     "allUpToDate": "Everything is up to date.",
     "updatesAvailable_one": "{{count}} update available.",

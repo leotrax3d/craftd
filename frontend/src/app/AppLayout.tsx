@@ -1,3 +1,4 @@
+import { current as installedVersion, newer, useRelease } from '@/features/settings/releases'
 import {
   Archive,
   Boxes,
@@ -51,6 +52,7 @@ export default function AppLayout() {
   const navigate = useNavigate()
   const { data: me } = useMe()
   const logout = useLogout()
+  const release = useRelease(me?.role === 'admin')
   const onLogout = () =>
     logout.mutate(undefined, { onSettled: () => void navigate('/login', { replace: true }) })
 
@@ -71,6 +73,9 @@ export default function AppLayout() {
                     <SidebarMenuButton render={<NavLink to={to} />}>
                       <Icon />
                       <span>{t(key)}</span>
+                      {to === "/settings" && me?.role === "admin" && release.data && newer(release.data, installedVersion) && (
+                        <span className="ml-auto text-xs text-emerald-500">↑ {release.data}</span>
+                      )}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}

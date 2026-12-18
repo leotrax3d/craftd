@@ -547,6 +547,7 @@ async fn lifecycle(
 ) -> Result<Json<Server>, ApiError> {
     let perms = require_server_permission(&state.db, &user, id, Permission::Control).await?;
     let rec = find(&state, id).await?;
+    let _operation = state.operation(id).await;
     // The files are being replaced: the server must stay stopped.
     if matches!(op, Lifecycle::Start | Lifecycle::Restart) && state.backups.is_restoring(id) {
         return Err(ApiError::new(
@@ -634,6 +635,7 @@ pub async fn remove(
     ApiJson(req): ApiJson<DeleteServerRequest>,
 ) -> Result<StatusCode, ApiError> {
     require_server_permission(&state.db, &user, id, Permission::Settings).await?;
+    let _operation = state.operation(id).await;
     // Checked before reading the record: once the container exists, its id
     // is stored first, so the record below is up to date.
     if state.provisioning.get(id) == Some(Provision::Pending) {

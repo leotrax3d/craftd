@@ -6,6 +6,7 @@ WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+ARG VITE_CRAFTD_VERSION=dev
 RUN npm run build
 
 # --- Stage 2: Rust build (musl, static; native per target platform) ---

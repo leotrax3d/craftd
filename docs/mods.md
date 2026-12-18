@@ -24,3 +24,9 @@ Open a server's **Mods** page. Everyone with `view` sees what was installed thro
 ## Modpacks at server creation
 
 In **Create server**, tick *Use a Modrinth modpack*, search, and pick a pack version. Only Fabric, Forge and NeoForge packs are offered (administrators only, like server creation). Server software and Minecraft version are taken from the pack. The container is created with the itzg variables `TYPE=MODRINTH`, `MODRINTH_MODPACK=<project id>`, `MODRINTH_VERSION=<version id>` and `VERSION=<Minecraft version>`; the itzg image downloads and installs the pack (and its loader) on first start, so the first start can take a while. See the [itzg documentation](https://docs.itzg.dev/types-and-platforms/mod-platforms/modrinth-modpacks/).
+
+## Automatic updates
+
+A user with Settings can enable daily updates per server in Mods. The default is off. The worker checks every five minutes for due, stopped servers. It checks up to 50 managed projects per run and reuses the manual compatibility and SHA-512 verification path. It skips non-release builds, versions without a newer publication timestamp and missing required projects. It checks server state and the enabling user's permissions again before installation. It never schedules a restart. Removing that user clears the preference.
+
+Schedule backups separately. Keep the server stopped during updates and avoid concurrent file edits or restores. Review audit entries for changes and panel logs for skipped projects. A failed daily check is retried at the next daily interval.

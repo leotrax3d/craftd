@@ -36,12 +36,14 @@ export function useModSearch(id: string, query: string, page: number, enabled: b
   })
 }
 
-/** Only runs when asked for (`refetch`): it makes one Modrinth request per installed project. */
-export function useModUpdates(id: string) {
+/** Share the Modrinth cache window and skip checks on empty servers. */
+export function useModUpdates(id: string, enabled: boolean) {
   return useQuery({
     queryKey: [...modsKey(id), 'updates'],
     queryFn: () => apiFetch<UpdateAvailable[]>(`/api/v1/servers/${id}/mods/updates`),
-    enabled: false,
+    enabled,
+    staleTime: 10 * 60 * 1000,
+    retry: false,
   })
 }
 
@@ -102,5 +104,14 @@ export function useModpackVersions(projectId: string | undefined) {
       apiFetch<VersionInfo[]>(`/api/v1/modrinth/modpacks/${encodeURIComponent(projectId ?? '')}/versions`),
     enabled: projectId !== undefined,
     staleTime: 5 * 60 * 1000,
+  })
+}
+
+export function useAutomaticUpdates(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (enabled: boolean) =>
+      apiFetch<void>(`/api/v1/servers/${id}/mods/automatic`, { method: 'PUT', body: { enabled } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: modsKey(id), exact: true }),
   })
 }

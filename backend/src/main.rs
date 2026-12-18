@@ -108,6 +108,7 @@ async fn main() -> anyhow::Result<()> {
         .context("failed to clean up interrupted backups")?;
     scheduler::spawn(state.clone());
     stats::spawn(state.clone());
+    tokio::spawn(api::mods::worker(state.clone()));
 
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await

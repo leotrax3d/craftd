@@ -289,9 +289,6 @@ function Browser(props: {
             </Table>
           )}
           {data?.truncated && <p className="pt-2 text-sm text-muted-foreground">{t('files.truncated')}</p>}
-          <p className="pt-3 text-xs text-muted-foreground">
-            {t('files.dropHint', { size: formatBytes(data?.max_upload_bytes ?? 0) })}
-          </p>
         </CardContent>
       </Card>
 

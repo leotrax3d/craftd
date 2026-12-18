@@ -22,7 +22,7 @@ bollard) and runs as a single binary with SQLite, built to
 stay out of the way on anything from a Raspberry Pi to a small hosting box.
 
 <p align="center">
-  <img src="docs/assets/screenshots/04-servers.png" alt="Server list" width="860">
+  <img src="docs/assets/screenshots/03-servers.png" alt="Server list" width="860">
 </p>
 
 ## Features
@@ -45,7 +45,7 @@ stay out of the way on anything from a Raspberry Pi to a small hosting box.
 - Per-server charts for players, TPS, CPU, memory, network and disk, with uptime, playtime per player and an activity heatmap ([docs](docs/statistics.md))
 
 **Modrinth**
-- Search and install mods, plugins and modpacks filtered by loader and version, with one-click updates ([docs](docs/mods.md))
+- Search and install mods, plugins and modpacks filtered by loader and version, with manual and optional automatic updates ([docs](docs/mods.md))
 
 **Users and security**
 - First-run setup wizard, roles (Administrator, Moderator, Viewer) and per-server permissions
@@ -55,19 +55,37 @@ stay out of the way on anything from a Raspberry Pi to a small hosting box.
 
 ## Screenshots
 
-| Create a server | Players |
+Screenshots show the German interface with example data.
+
+| Mods | Players |
 |---|---|
-| <img src="docs/assets/screenshots/05-create-server.png" alt="Create server dialog"> | <img src="docs/assets/screenshots/09-players.png" alt="Players page"> |
-| **File manager** | **File editor** |
-| <img src="docs/assets/screenshots/11-files.png" alt="File manager"> | <img src="docs/assets/screenshots/12-file-editor.png" alt="File editor"> |
-| **Two-factor setup** | **Mobile** |
-| <img src="docs/assets/screenshots/16-account-2fa-qr.png" alt="2FA setup"> | <img src="docs/assets/screenshots/17-mobile-servers.png" alt="Mobile server list" width="240"> |
+| ![Mod updates](docs/assets/screenshots/08-server-mods.png) | ![Players](docs/assets/screenshots/10-server-players.png) |
+| **File manager** | **Schedules** |
+| ![Files](docs/assets/screenshots/05-server-files.png) | ![Schedules](docs/assets/screenshots/07-server-schedules.png) |
+| **Statistics** | **Account** |
+| ![Charts](docs/assets/screenshots/09-server-stats.png) | ![Account](docs/assets/screenshots/16-account.png) |
 
 ## Requirements
 
 - Docker with Compose, on Linux `amd64` or `arm64` (including Raspberry Pi)
 - Access to the Docker socket for craftd (see [Security model](#security-model))
 - Outbound internet for pulling images and Mojang's version manifest
+
+## Install with an AI assistant
+
+Paste this prompt into a coding assistant with access to your Linux Docker host.
+
+> Install craftd from https://github.com/leotrax3d/craftd on this Linux host. Check Docker Compose v2 and Python 3.9+, inspect install.py and docker-compose.yml, then run sudo python3 install.py --local from a fresh checkout. Preserve existing installations, keep port 8080 on loopback and verify /api/v1/health. Give me the setup URL so I can create my own admin account.
+
+## YOLO installation
+
+From a trusted checkout on a fresh Linux Docker host with Compose v2 and Python 3.9+, run one command.
+
+```sh
+sudo python3 install.py --local
+```
+
+Open http://localhost:8080 and create the administrator. This builds the checkout locally and gives the panel Docker socket access. For GitHub installations and automatic updates install Sigstore Cosign on the host. For a published signed stable release use `sudo python3 install.py` instead. Add `--auto` to opt into daily updates on systemd hosts. See [installation, release notifications and recovery](docs/updates.md).
 
 ## Quick start
 
@@ -226,6 +244,13 @@ documentation for current details, and corrections are welcome.
 | Maturity and ecosystem | New | Established, larger community |
 
 ## Documentation
+
+- [Installation and updates](docs/updates.md)
+- [Release security review](docs/security-review.md)
+- [Performance measurements](docs/performance.md)
+- [Schedules](docs/scheduling.md)
+- [Mods and plugins](docs/mods.md)
+- [Statistics](docs/statistics.md)
 
 - [Backups](docs/backups.md)
 - [File manager](docs/files.md)
@@ -437,6 +462,8 @@ Out of scope for v1: Bedrock edition, native (non-Docker) servers, multi-node
 clusters, CurseForge, billing, and tunnels or proxies for public access.
 
 ## Contributing
+
+Read the [contribution guide](CONTRIBUTING.md) and [security policy](SECURITY.md).
 
 Issues and pull requests are welcome. Please use Conventional Commits, include
 tests with new features, and run the checks listed under [Development](#development)

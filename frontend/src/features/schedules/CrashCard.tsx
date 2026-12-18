@@ -37,7 +37,7 @@ export function CrashCard({ serverId, settings }: { serverId: string; settings: 
 
   return (
     <Card>
-      <form onSubmit={submit} noValidate>
+      <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
         <CardHeader>
           <CardTitle>{t('schedules.crash.title')}</CardTitle>
         </CardHeader>

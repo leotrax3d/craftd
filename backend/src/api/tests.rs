@@ -872,3 +872,89 @@ async fn last_admin_guard_in_database() {
         .await
         .expect("demote");
 }
+
+#[tokio::test]
+async fn protected_routes_reject_anonymous_requests_before_parsing_input() {
+    let app = test_app().await;
+    for (method, path) in [
+        ("GET", "/api/v1/auth/me"),
+        ("POST", "/api/v1/auth/logout"),
+        ("GET", "/api/v1/account/totp"),
+        ("POST", "/api/v1/account/totp/setup"),
+        ("POST", "/api/v1/account/totp/enable"),
+        ("POST", "/api/v1/account/totp/disable"),
+        ("POST", "/api/v1/account/totp/backup-codes"),
+        ("GET", "/api/v1/users"),
+        ("POST", "/api/v1/users"),
+        ("DELETE", "/api/v1/users/1"),
+        ("PUT", "/api/v1/users/1/role"),
+        ("PUT", "/api/v1/users/1/password"),
+        ("DELETE", "/api/v1/users/1/totp"),
+        ("GET", "/api/v1/audit"),
+        ("GET", "/api/v1/servers"),
+        ("POST", "/api/v1/servers"),
+        ("GET", "/api/v1/servers/status"),
+        ("GET", "/api/v1/servers/1"),
+        ("DELETE", "/api/v1/servers/1"),
+        ("GET", "/api/v1/servers/1/status"),
+        ("GET", "/api/v1/servers/1/permissions"),
+        ("PUT", "/api/v1/servers/1/permissions/1"),
+        ("DELETE", "/api/v1/servers/1/permissions/1"),
+        ("GET", "/api/v1/servers/1/stats"),
+        ("GET", "/api/v1/servers/1/stats/players"),
+        ("GET", "/api/v1/servers/1/players"),
+        ("POST", "/api/v1/servers/1/players/kick"),
+        ("POST", "/api/v1/servers/1/players/1"),
+        ("DELETE", "/api/v1/servers/1/players/1/1"),
+        ("GET", "/api/v1/servers/1/properties"),
+        ("PUT", "/api/v1/servers/1/properties"),
+        ("GET", "/api/v1/servers/1/files"),
+        ("DELETE", "/api/v1/servers/1/files"),
+        ("GET", "/api/v1/servers/1/files/content"),
+        ("PUT", "/api/v1/servers/1/files/content"),
+        ("GET", "/api/v1/servers/1/files/download"),
+        ("POST", "/api/v1/servers/1/files/upload"),
+        ("POST", "/api/v1/servers/1/files/rename"),
+        ("POST", "/api/v1/servers/1/files/mkdir"),
+        ("POST", "/api/v1/servers/1/files/unzip"),
+        ("GET", "/api/v1/backups"),
+        ("GET", "/api/v1/backups/settings"),
+        ("PUT", "/api/v1/backups/settings"),
+        ("GET", "/api/v1/servers/1/backups"),
+        ("POST", "/api/v1/servers/1/backups"),
+        ("DELETE", "/api/v1/servers/1/backups/1"),
+        ("GET", "/api/v1/servers/1/backups/1/download"),
+        ("POST", "/api/v1/servers/1/backups/1/restore"),
+        ("GET", "/api/v1/servers/1/schedules"),
+        ("POST", "/api/v1/servers/1/schedules"),
+        ("PUT", "/api/v1/servers/1/schedules/1"),
+        ("DELETE", "/api/v1/servers/1/schedules/1"),
+        ("PUT", "/api/v1/servers/1/crash-policy"),
+        ("GET", "/api/v1/servers/1/mods"),
+        ("POST", "/api/v1/servers/1/mods"),
+        ("GET", "/api/v1/servers/1/mods/search"),
+        ("GET", "/api/v1/servers/1/mods/updates"),
+        ("PUT", "/api/v1/servers/1/mods/automatic"),
+        ("DELETE", "/api/v1/servers/1/mods/1"),
+        ("POST", "/api/v1/servers/1/mods/1/update"),
+        ("POST", "/api/v1/servers/1/start"),
+        ("POST", "/api/v1/servers/1/stop"),
+        ("POST", "/api/v1/servers/1/restart"),
+        ("POST", "/api/v1/servers/1/kill"),
+        ("GET", "/api/v1/ws/servers/1/console"),
+        ("GET", "/api/v1/minecraft/versions"),
+        ("GET", "/api/v1/modrinth/modpacks"),
+        ("GET", "/api/v1/modrinth/modpacks/1/versions"),
+    ] {
+        let request = Req {
+            method,
+            ..Req::post(path, None)
+        };
+        let response = request.send(&app).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::UNAUTHORIZED,
+            "{method} {path}"
+        );
+    }
+}
