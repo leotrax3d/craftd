@@ -41,11 +41,21 @@ impl FakeDial {
 #[async_trait]
 impl Dial for FakeDial {
     async fn dial(&self, _: SocketAddr) -> io::Result<BoxStream> {
-        if self
-            .refuse
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
-            .is_ok()
-        {
+        let mut current = self.refuse.load(Ordering::SeqCst);
+        let mut refused = false;
+        while let Some(next) = current.checked_sub(1) {
+            match self
+                .refuse
+                .compare_exchange(current, next, Ordering::SeqCst, Ordering::SeqCst)
+            {
+                Ok(_) => {
+                    refused = true;
+                    break;
+                }
+                Err(actual) => current = actual,
+            }
+        }
+        if refused {
             return Err(io::ErrorKind::ConnectionRefused.into());
         }
         self.connects.fetch_add(1, Ordering::SeqCst);
