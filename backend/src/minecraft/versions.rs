@@ -13,7 +13,6 @@ pub const CACHE_TTL: Duration = Duration::from_secs(3600);
 /// After a failed refresh, wait this long before trying again.
 const RETRY_AFTER: Duration = Duration::from_secs(60);
 const MAX_MANIFEST_BYTES: u64 = 4 * 1024 * 1024;
-const FETCH_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, thiserror::Error)]
 pub enum VersionsError {
@@ -112,22 +111,7 @@ pub struct MojangSource {
 
 impl MojangSource {
     pub fn new() -> Self {
-        // The deprecation is about missing post-quantum key exchange, which
-        // does not matter for downloading a public manifest.
-        #[allow(deprecated)]
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
-        let tls = ureq::tls::TlsConfig::builder()
-            .provider(ureq::tls::TlsProvider::Rustls)
-            .unversioned_rustls_crypto_provider(provider)
-            .build();
-        let agent = ureq::Agent::config_builder()
-            .tls_config(tls)
-            .https_only(true)
-            .max_redirects(0)
-            .timeout_global(Some(FETCH_TIMEOUT))
-            .user_agent(concat!("craftd/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .into();
+        let agent = super::http_agent();
         Self { agent }
     }
 }

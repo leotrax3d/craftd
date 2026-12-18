@@ -140,7 +140,10 @@
       "server_delete": "Deleted server",
       "server_permission_set": "Changed server access",
       "server_permission_revoke": "Revoked server access",
-      "server_console_command": "Sent console command"
+      "server_console_command": "Sent console command",
+      "server_player_add": "Added a player to a list",
+      "server_player_remove": "Removed a player from a list",
+      "server_player_kick": "Kicked a player"
     }
   },
   "errors": {
@@ -186,7 +189,17 @@
     "versions_unavailable": "The Minecraft version list is currently unavailable. Please try again later.",
     "permissions_empty": "Select at least one permission.",
     "admin_has_all_permissions": "Administrators already have every permission.",
-    "grant_not_found": "This user has no permissions on the server."
+    "grant_not_found": "This user has no permissions on the server.",
+    "invalid_player_name": "Player names have 3–16 characters: letters, digits and underscore.",
+    "invalid_reason": "The reason is too long or contains control characters.",
+    "server_busy": "The server is starting or stopping. Try again in a moment.",
+    "player_files_invalid": "A player list file of this server cannot be used (symlink or invalid JSON).",
+    "profile_unavailable": "The player could not be looked up at Mojang right now.",
+    "player_not_found": "No Minecraft account with this name exists.",
+    "player_not_listed": "The player is not on this list.",
+    "server_not_running": "This is only possible while the server is running.",
+    "rcon_auth_failed": "RCON rejected the password.",
+    "rcon_timeout": "The server did not answer in time."
   },
   "account": {
     "currentPassword": "Current password",
@@ -309,7 +322,8 @@
         "settings": "Settings"
       }
     },
-    "console": "Console"
+    "console": "Console",
+    "playersPage": "Players"
   },
   "console": {
     "title": "Console: {{name}}",
@@ -351,6 +365,49 @@
       "timeout": "The server did not answer in time.",
       "unavailable": "The command could not be processed.",
       "notConnected": "Not connected."
+    }
+  },
+  "players": {
+    "title": "Players: {{name}}",
+    "back": "Back to servers",
+    "name": "Player name",
+    "namePlaceholder": "Player name",
+    "reason": "Reason",
+    "reasonPlaceholder": "Reason (optional)",
+    "add": "Add",
+    "kick": "Kick",
+    "remove": "Remove {{name}}",
+    "level": "Level {{level}}",
+    "method": {
+      "rcon": "The server is running: changes apply immediately.",
+      "files": "The server is stopped: changes are written to the list files and apply when it starts.",
+      "sleeping": "The server is asleep and stays asleep. Changes are written to the list files and apply after a reload (/whitelist reload) or restart.",
+      "busy": "The server is starting or stopping. Changes are not possible right now."
+    },
+    "online": {
+      "title": "Online",
+      "description": "Players currently on the server.",
+      "empty": "Nobody is online.",
+      "unavailable": "Only available while the server is running."
+    },
+    "whitelist": {
+      "title": "Whitelist",
+      "description": "Players allowed to join when the whitelist is enabled.",
+      "empty": "The whitelist is empty."
+    },
+    "ops": {
+      "title": "Operators",
+      "description": "Players with operator rights.",
+      "empty": "There are no operators."
+    },
+    "bans": {
+      "title": "Banned players",
+      "description": "Players who cannot join.",
+      "empty": "Nobody is banned."
+    },
+    "ipBans": {
+      "title": "Banned IP addresses",
+      "description": "Read-only. Manage them from the console."
     }
   }
 }

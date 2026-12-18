@@ -160,6 +160,7 @@ async fn configured_public_origin_is_enforced() {
         env.docker.clone(),
         env.paths.clone(),
         env.manifest.clone(),
+        std::sync::Arc::new(super::FakeProfiles),
     )
     .expect("state");
     let store = HashedStore::new(env.db.clone()).expect("store");

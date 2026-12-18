@@ -10,6 +10,7 @@ use crate::{
     docker::DockerApi,
     live::{CpuTracker, Provisioning},
     minecraft::versions::{ManifestSource, VersionCache, CACHE_TTL},
+    players::mojang::{ProfileCache, ProfileSource},
 };
 
 pub type SharedState = Arc<AppState>;
@@ -33,6 +34,8 @@ pub struct AppState {
     pub cpu: CpuTracker,
     /// Minecraft versions from Mojang, cached for an hour.
     pub versions: VersionCache,
+    /// Player name to UUID lookups at Mojang, cached.
+    pub profiles: ProfileCache,
 }
 
 impl AppState {
@@ -43,6 +46,7 @@ impl AppState {
         docker: Arc<dyn DockerApi>,
         paths: ServerPaths,
         manifest: Arc<dyn ManifestSource>,
+        profiles: Arc<dyn ProfileSource>,
     ) -> anyhow::Result<SharedState> {
         Ok(Arc::new(Self {
             db,
@@ -57,6 +61,7 @@ impl AppState {
             provisioning: Provisioning::default(),
             cpu: CpuTracker::default(),
             versions: VersionCache::new(manifest, CACHE_TTL),
+            profiles: ProfileCache::new(profiles),
         }))
     }
 }

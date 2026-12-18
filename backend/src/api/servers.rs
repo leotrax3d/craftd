@@ -220,7 +220,7 @@ fn server_not_found() -> ApiError {
     ApiError::not_found("server_not_found", "server not found")
 }
 
-async fn find(state: &SharedState, id: Uuid) -> Result<ServerRecord, ApiError> {
+pub(super) async fn find(state: &SharedState, id: Uuid) -> Result<ServerRecord, ApiError> {
     db::servers::find(&state.db, id)
         .await?
         .ok_or_else(server_not_found)

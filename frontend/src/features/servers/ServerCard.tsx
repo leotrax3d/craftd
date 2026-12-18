@@ -10,6 +10,7 @@ import {
   Skull,
   Square,
   Terminal,
+  UsersRound,
   Trash2,
   Users,
 } from 'lucide-react'
@@ -58,6 +59,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
   const showControls = canControl && (status === 'stopped' || isRunning)
   // Logs of a stopped server stay readable; there is nothing without a container.
   const showConsole = !['creating', 'failed', 'missing', 'unknown'].includes(status)
+  const showPlayers = server.permissions.includes('players') && showConsole
   const showKill = canControl && isRunning
   const showMenu = showKill || server.can_delete || isAdmin
 
@@ -155,7 +157,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
         )}
       </CardContent>
 
-      {(showControls || showConsole) && (
+      {(showControls || showConsole || showPlayers) && (
         <CardFooter className="gap-2">
           {showControls &&
             (status === 'stopped' ? (
@@ -188,6 +190,12 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
             <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/console`} />}>
               <Terminal />
               {t('servers.console')}
+            </Button>
+          )}
+          {showPlayers && (
+            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/players`} />}>
+              <UsersRound />
+              {t('servers.playersPage')}
             </Button>
           )}
         </CardFooter>

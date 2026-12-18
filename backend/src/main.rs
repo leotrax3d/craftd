@@ -9,6 +9,7 @@ mod error;
 mod frontend;
 mod live;
 mod minecraft;
+mod players;
 mod rcon;
 mod state;
 
@@ -84,6 +85,7 @@ async fn main() -> anyhow::Result<()> {
         std::sync::Arc::new(docker),
         paths,
         std::sync::Arc::new(minecraft::versions::MojangSource::new()),
+        std::sync::Arc::new(players::mojang::MojangProfiles::new()),
     )?;
 
     let listener = tokio::net::TcpListener::bind(config.bind)

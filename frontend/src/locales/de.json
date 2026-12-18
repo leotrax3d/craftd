@@ -140,7 +140,10 @@
       "server_delete": "Server gelöscht",
       "server_permission_set": "Serverzugriff geändert",
       "server_permission_revoke": "Serverzugriff entzogen",
-      "server_console_command": "Konsolenbefehl gesendet"
+      "server_console_command": "Konsolenbefehl gesendet",
+      "server_player_add": "Spieler zu Liste hinzugefügt",
+      "server_player_remove": "Spieler von Liste entfernt",
+      "server_player_kick": "Spieler gekickt"
     }
   },
   "errors": {
@@ -186,7 +189,17 @@
     "versions_unavailable": "Die Liste der Minecraft-Versionen ist derzeit nicht verfügbar. Bitte versuche es später erneut.",
     "permissions_empty": "Wähle mindestens eine Berechtigung aus.",
     "admin_has_all_permissions": "Administratoren haben bereits alle Berechtigungen.",
-    "grant_not_found": "Dieser Benutzer hat keine Berechtigungen auf dem Server."
+    "grant_not_found": "Dieser Benutzer hat keine Berechtigungen auf dem Server.",
+    "invalid_player_name": "Spielernamen haben 3–16 Zeichen: Buchstaben, Ziffern und Unterstrich.",
+    "invalid_reason": "Der Grund ist zu lang oder enthält Steuerzeichen.",
+    "server_busy": "Der Server startet oder stoppt gerade. Versuche es gleich noch einmal.",
+    "player_files_invalid": "Eine Spielerlisten-Datei dieses Servers ist unbrauchbar (Symlink oder ungültiges JSON).",
+    "profile_unavailable": "Der Spieler konnte gerade nicht bei Mojang nachgeschlagen werden.",
+    "player_not_found": "Es gibt keinen Minecraft-Account mit diesem Namen.",
+    "player_not_listed": "Der Spieler steht nicht auf dieser Liste.",
+    "server_not_running": "Das geht nur, solange der Server läuft.",
+    "rcon_auth_failed": "RCON hat das Passwort abgelehnt.",
+    "rcon_timeout": "Der Server hat nicht rechtzeitig geantwortet."
   },
   "account": {
     "currentPassword": "Aktuelles Passwort",
@@ -309,7 +322,8 @@
         "settings": "Einstellungen"
       }
     },
-    "console": "Konsole"
+    "console": "Konsole",
+    "playersPage": "Spieler"
   },
   "console": {
     "title": "Konsole: {{name}}",
@@ -351,6 +365,49 @@
       "timeout": "Der Server hat nicht rechtzeitig geantwortet.",
       "unavailable": "Der Befehl konnte nicht verarbeitet werden.",
       "notConnected": "Nicht verbunden."
+    }
+  },
+  "players": {
+    "title": "Spieler: {{name}}",
+    "back": "Zurück zu den Servern",
+    "name": "Spielername",
+    "namePlaceholder": "Spielername",
+    "reason": "Grund",
+    "reasonPlaceholder": "Grund (optional)",
+    "add": "Hinzufügen",
+    "kick": "Kicken",
+    "remove": "{{name}} entfernen",
+    "level": "Stufe {{level}}",
+    "method": {
+      "rcon": "Der Server läuft: Änderungen gelten sofort.",
+      "files": "Der Server ist gestoppt: Änderungen werden in die Listendateien geschrieben und gelten beim Start.",
+      "sleeping": "Der Server schläft und bleibt im Schlaf. Änderungen werden in die Listendateien geschrieben und gelten nach einem Reload (/whitelist reload) oder Neustart.",
+      "busy": "Der Server startet oder stoppt gerade. Änderungen sind aktuell nicht möglich."
+    },
+    "online": {
+      "title": "Online",
+      "description": "Spieler, die gerade auf dem Server sind.",
+      "empty": "Niemand ist online.",
+      "unavailable": "Nur verfügbar, solange der Server läuft."
+    },
+    "whitelist": {
+      "title": "Whitelist",
+      "description": "Spieler, die beitreten dürfen, wenn die Whitelist aktiv ist.",
+      "empty": "Die Whitelist ist leer."
+    },
+    "ops": {
+      "title": "Operatoren",
+      "description": "Spieler mit Operator-Rechten.",
+      "empty": "Es gibt keine Operatoren."
+    },
+    "bans": {
+      "title": "Gebannte Spieler",
+      "description": "Spieler, die nicht beitreten können.",
+      "empty": "Niemand ist gebannt."
+    },
+    "ipBans": {
+      "title": "Gebannte IP-Adressen",
+      "description": "Nur lesbar. Verwalte sie über die Konsole."
     }
   }
 }

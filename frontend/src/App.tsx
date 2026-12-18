@@ -12,6 +12,7 @@ import RequireAdmin from '@/features/auth/RequireAdmin'
 import RequireAuth from '@/features/auth/RequireAuth'
 import SetupPage from '@/features/auth/SetupPage'
 import BackupsPage from '@/features/backups/BackupsPage'
+import PlayersPage from '@/features/players/PlayersPage'
 import ServersPage from '@/features/servers/ServersPage'
 import SettingsPage from '@/features/settings/SettingsPage'
 import UsersPage from '@/features/users/UsersPage'
@@ -61,6 +62,7 @@ function App() {
                   </Suspense>
                 }
               />
+              <Route path="servers/:id/players" element={<PlayersPage />} />
               <Route path="backups" element={<BackupsPage />} />
               <Route element={<RequireAdmin />}>
                 <Route path="users" element={<UsersPage />} />

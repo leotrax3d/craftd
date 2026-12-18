@@ -5,6 +5,7 @@ mod audit;
 mod auth;
 mod console;
 mod minecraft;
+mod players;
 mod server_permissions;
 mod servers;
 mod setup;
@@ -103,6 +104,13 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route(
             "/api/v1/servers/{id}/permissions/{user_id}",
             put(server_permissions::set).delete(server_permissions::revoke),
+        )
+        .route("/api/v1/servers/{id}/players", get(players::list))
+        .route("/api/v1/servers/{id}/players/kick", post(players::kick))
+        .route("/api/v1/servers/{id}/players/{list}", post(players::add))
+        .route(
+            "/api/v1/servers/{id}/players/{list}/{name}",
+            delete(players::remove),
         )
         .route("/api/v1/servers/{id}/start", post(servers::start))
         .route("/api/v1/servers/{id}/stop", post(servers::stop))

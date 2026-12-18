@@ -37,6 +37,9 @@ pub enum Action {
     ServerKill,
     ServerConsoleCommand,
     ServerDelete,
+    ServerPlayerAdd,
+    ServerPlayerRemove,
+    ServerPlayerKick,
     ServerPermissionSet,
     ServerPermissionRevoke,
 }
@@ -64,6 +67,9 @@ impl Action {
             Self::ServerKill => "server.kill",
             Self::ServerConsoleCommand => "server.console_command",
             Self::ServerDelete => "server.delete",
+            Self::ServerPlayerAdd => "server.player_add",
+            Self::ServerPlayerRemove => "server.player_remove",
+            Self::ServerPlayerKick => "server.player_kick",
             Self::ServerPermissionSet => "server.permission_set",
             Self::ServerPermissionRevoke => "server.permission_revoke",
         }

@@ -16,6 +16,7 @@ use tower::ServiceExt;
 mod console;
 mod live;
 mod permissions;
+mod players;
 mod servers;
 mod totp;
 
@@ -45,6 +46,27 @@ struct TestEnv {
     docker: std::sync::Arc<crate::docker::fake::FakeDocker>,
     paths: crate::config::ServerPaths,
     manifest: std::sync::Arc<FakeManifest>,
+}
+
+/// Mojang profile stand-in: every name exists except `Nobody`; the UUID is
+/// made from the name.
+struct FakeProfiles;
+
+#[async_trait::async_trait]
+impl crate::players::mojang::ProfileSource for FakeProfiles {
+    async fn fetch(
+        &self,
+        name: &str,
+    ) -> Result<Option<crate::players::mojang::Profile>, crate::players::mojang::ProfileError> {
+        let mut bytes = [0u8; 16];
+        for (b, c) in bytes.iter_mut().zip(name.bytes()) {
+            *b = c;
+        }
+        Ok((name != "Nobody").then(|| crate::players::mojang::Profile {
+            uuid: uuid::Uuid::from_bytes(bytes),
+            name: name.to_string(),
+        }))
+    }
 }
 
 /// Mojang manifest stand-in: serves a fixed document, or fails if unset.
@@ -89,6 +111,7 @@ async fn test_env() -> TestEnv {
         docker.clone(),
         paths.clone(),
         manifest.clone(),
+        std::sync::Arc::new(FakeProfiles),
     )
     .expect("state");
     TestEnv {
