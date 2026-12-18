@@ -36,6 +36,9 @@ function Stats({ id }: { id: string }) {
   const live = useServersLive()
   const stats = useStats(id, range)
   const lag = stats.data ? analyze(stats.data) : null
+  const limit = stats.data?.mem_limit
+  const memory = stats.data?.mem.filter((sample): sample is number => sample !== null) ?? []
+  const pressure = limit && memory.length ? Math.round(memory.filter(sample => sample >= limit * 0.9).length / memory.length * 100) : null
   const players = usePlayerStats(id, range)
   const server = servers.data?.find((s) => s.id === id)
   const status = live.data?.find((l) => l.id === id)?.status ?? server?.status
@@ -86,6 +89,12 @@ function Stats({ id }: { id: string }) {
           </CardContent>
         </Card>
       )}
+      {pressure !== null && <Card>
+        <CardContent className="space-y-2 pt-4 text-sm">
+          <p>{t('publicStatus.memory', { percent: pressure })}</p>
+          {pressure >= 20 && <p>{t('publicStatus.memoryAdvice')}</p>}
+        </CardContent>
+      </Card>}
       {stats.data && <Charts data={stats.data} />}
 
       <div className="grid gap-4 lg:grid-cols-2">

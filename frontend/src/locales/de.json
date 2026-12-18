@@ -1,4 +1,6 @@
 {
+  "crashAdvice": {"memory": "Das Log meldet einen JVM-Speicherfehler. Prüfe Heap und Garbage Collection vor einer RAM-Erhöhung.", "port": "Der Server konnte den Port nicht belegen. Prüfe, ob die Portzuweisung doppelt ist.", "java": "Die Java-Laufzeit kann den Server oder einen Mod nicht laden. Prüfe die erforderliche Java-Version.", "mods": "Prüfe, ob die genannten Mods und Abhängigkeiten zur Minecraft-Version und zum Loader passen.", "disk": "Prüfe vor dem Neustart den freien Platz auf dem Serverlaufwerk."},
+  "publicStatus": {"title": "Serverstatus", "empty": "Keine Server veröffentlicht.", "players": "{{count}} online", "publish": "Server auf der öffentlichen Statusseite anzeigen", "drag": "Zum Sortieren ziehen", "up": "{{name}} nach oben", "down": "{{name}} nach unten", "memory": "Speichernutzung im gewählten Zeitraum · {{percent}} % der Messintervalle lagen bei mindestens 90 % des Containerlimits.", "memoryAdvice": "Prüfe vor einer RAM-Erhöhung die JVM-Speichernutzung und Garbage Collection. Halte auch auf dem Host genügend Speicher frei."},
   "logs": {
     "search": "Konsole durchsuchen",
     "new": "↓ Neueste zuerst",

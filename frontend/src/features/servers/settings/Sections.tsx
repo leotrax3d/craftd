@@ -1,3 +1,5 @@
+import { PublicVisibility } from '../PublicStatus'
+import { useMe } from '@/features/auth/api'
 import { useState } from 'react'
 import { Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -20,6 +22,7 @@ import { SECTIONS, isLeftover, type SectionId } from './sections'
 const keysOf = (id: SectionId) => SECTIONS.find((s) => s.id === id)?.keys ?? []
 
 export function General({ server }: { server: Server }) {
+  const admin = useMe().data?.role === "admin"
   const { t } = useTranslation()
   const schedules = useServerSchedules(server.id)
   return (
@@ -29,6 +32,7 @@ export function General({ server }: { server: Server }) {
         <Input id="server-name" value={server.name} readOnly />
       </div>
       <IconEditor server={server} />
+      {admin && <PublicVisibility id={server.id} />}
       {schedules.data && (
         <AutostartToggle
           serverId={server.id}

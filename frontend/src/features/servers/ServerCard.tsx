@@ -1,3 +1,4 @@
+import { crashAdvice } from './crashAdvice'
 import { useState } from 'react'
 import {
   Archive,
@@ -188,6 +189,9 @@ export function ServerCard(props: {
         {status === 'crashed' && (
           <div className="space-y-1">
             <p className="text-sm text-muted-foreground">{t('servers.crashedHint')}</p>
+            {server.crash_reason && crashAdvice(server.crash_reason).map(key => (
+              <p key={key} className="text-sm">{t("crashAdvice." + key)}</p>
+            ))}
             {server.crash_reason && (
               <pre
                 aria-label={t('servers.crashReason')}

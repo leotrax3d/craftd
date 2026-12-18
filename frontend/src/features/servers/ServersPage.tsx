@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { WorldTools } from './WorldTools'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft, Plus } from 'lucide-react'
@@ -19,6 +20,26 @@ export default function ServersPage() {
   const onboarding = (useLocation().state as { onboarding?: { autostart: boolean; at: number } } | null)?.onboarding
   const isAdmin = me?.role === 'admin'
   const liveById = new Map(live.data?.map((l) => [l.id, l]))
+
+  const orderKey = 'craftd-server-order-' + me?.id
+  const [orders, setOrders] = useState<Record<string, string[]>>({})
+  const [dragged, setDragged] = useState<string>()
+  const order = orders[orderKey] ?? (localStorage.getItem(orderKey) ?? '').split(',').filter(Boolean)
+  const rank = (id: string) => {
+    const index = order.indexOf(id)
+    return index === -1 ? order.length : index
+  }
+  const sorted = [...(servers.data ?? [])].sort((a, b) => rank(a.id) - rank(b.id))
+  const move = (from: string, to: string) => {
+    const ids = sorted.map(server => server.id)
+    const source = ids.indexOf(from)
+    const target = ids.indexOf(to)
+    if (source < 0 || target < 0 || source === target) return
+    ids.splice(source, 1)
+    ids.splice(target, 0, from)
+    localStorage.setItem(orderKey, ids.join(','))
+    setOrders(current => ({ ...current, [orderKey]: ids }))
+  }
 
   if (id) {
     const server = servers.data?.find((item) => item.id === id)
@@ -85,8 +106,22 @@ export default function ServersPage() {
 
       {servers.data && servers.data.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-          {servers.data.map((server) => (
-            <ServerCard key={server.id} server={server} live={liveById.get(server.id)} isAdmin={isAdmin} />
+          {sorted.map((server, index) => (
+            <div key={server.id}
+              onDragOver={event => { if (dragged) event.preventDefault() }}
+              onDrop={event => { event.preventDefault(); if (dragged) move(dragged, server.id); setDragged(undefined) }}
+              className="space-y-1">
+              {sorted.length > 1 && <div className="flex items-center justify-end gap-1">
+                <span draggable className="cursor-grab px-2 text-muted-foreground" title={t('publicStatus.drag')}
+                  onDragStart={event => { event.dataTransfer.setData('text/plain', server.id); setDragged(server.id) }}
+                  onDragEnd={() => setDragged(undefined)}>⠿</span>
+                <Button size="sm" variant="ghost" disabled={index === 0} aria-label={t('publicStatus.up', { name: server.name })}
+                  onClick={() => move(server.id, sorted[index - 1].id)}>↑</Button>
+                <Button size="sm" variant="ghost" disabled={index === sorted.length - 1} aria-label={t('publicStatus.down', { name: server.name })}
+                  onClick={() => move(server.id, sorted[index + 1].id)}>↓</Button>
+              </div>}
+              <ServerCard server={server} live={liveById.get(server.id)} isAdmin={isAdmin} />
+            </div>
           ))}
         </div>
       )}

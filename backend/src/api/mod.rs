@@ -15,6 +15,7 @@ mod operations;
 mod passkeys;
 mod players;
 mod properties;
+mod public_status;
 mod schedules;
 mod server_permissions;
 mod servers;
@@ -148,6 +149,10 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         // Servers: every handler checks per-server permissions itself.
         .route("/api/v1/servers", get(servers::list).post(servers::create))
         .route("/api/v1/servers/status", get(servers::status_all))
+        .route(
+            "/api/v1/servers/{id}/visibility",
+            get(public_status::visibility).put(public_status::update),
+        )
         .route(
             "/api/v1/servers/{id}",
             get(servers::get).delete(servers::remove),
@@ -285,6 +290,7 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route("/api/v1/auth/passkey/start", post(passkeys::start))
         .route("/api/v1/auth/passkey/finish", post(passkeys::finish))
         .route("/api/v1/health", get(health))
+        .route("/api/v1/public/status", get(public_status::list))
         .route(
             "/api/v1/setup",
             get(setup::status).post(setup::create_admin),

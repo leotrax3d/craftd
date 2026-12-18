@@ -1,3 +1,4 @@
+import { PublicStatusPage } from '@/features/servers/PublicStatus'
 import { lazy, Suspense } from 'react'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -66,6 +67,7 @@ function App() {
         <Routes>
           <Route path="setup" element={<SetupPage />} />
           <Route path="login" element={<LoginPage />} />
+          <Route path="status" element={<PublicStatusPage />} />
           <Route element={<RequireAuth />}>
             <Route element={<AppLayout />}>
               <Route index element={<Navigate to="/servers" replace />} />

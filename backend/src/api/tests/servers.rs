@@ -601,3 +601,38 @@ async fn revisions_capture_old_settings_and_software_requires_backup() {
     .await;
     assert_eq!(history[0]["memory_mb"], 2048);
 }
+
+#[tokio::test]
+async fn public_status_requires_explicit_publication_and_hides_internal_fields() {
+    let env = test_env().await;
+    let admin = setup_admin(&env.app).await;
+    let server = create_server(&env, &admin, "Survival", 25570).await;
+    let id = server["id"].as_str().expect("server ID");
+    let visibility = format!("/api/v1/servers/{id}/visibility");
+    let list = || Req::get("/api/v1/public/status");
+    assert_eq!(json_body(list().send(&env.app).await).await, json!([]));
+    let publish = || Req::put(&visibility, Some(json!({"enabled":true})));
+    assert_eq!(
+        publish().send(&env.app).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        publish().cookie(&admin).send(&env.app).await.status(),
+        StatusCode::OK
+    );
+    let response = list().send(&env.app).await;
+    assert_eq!(response.headers()["cache-control"], "no-store");
+    assert_eq!(
+        json_body(response).await,
+        json!([{"name":"Survival","status":"unknown","players":null}])
+    );
+    assert_eq!(
+        Req::put(&visibility, Some(json!({"enabled":false})))
+            .cookie(&admin)
+            .send(&env.app)
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(json_body(list().send(&env.app).await).await, json!([]));
+}

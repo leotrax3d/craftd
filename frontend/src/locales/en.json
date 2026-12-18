@@ -1,4 +1,6 @@
 {
+  "crashAdvice": {"memory": "The log reports a JVM memory error. Check heap usage and garbage collection before changing the RAM limit.", "port": "The server could not bind to a port. Check for duplicate port assignments.", "java": "The Java runtime cannot load this server or mod. Check the required Java version.", "mods": "Check the listed mods and dependencies against the Minecraft version and loader.", "disk": "Check free space on the server volume before restarting."},
+  "publicStatus": {"title": "Server status", "empty": "No servers published.", "players": "{{count}} online", "publish": "Show server on the public status page", "drag": "Drag to reorder", "up": "Move {{name}} up", "down": "Move {{name}} down", "memory": "Memory usage in the selected range · {{percent}}% of samples were at or above 90% of the container limit.", "memoryAdvice": "Before increasing RAM, review JVM memory usage and garbage collection. Leave enough free memory on the host."},
   "logs": {
     "search": "Search console",
     "new": "↓ Newest first",
