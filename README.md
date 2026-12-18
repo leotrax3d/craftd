@@ -318,7 +318,9 @@ and a command input. It uses the WebSocket
   origins are refused with 403, as with every other state-changing request.
 - Commands run over RCON (Source RCON protocol, own small client in
   `backend/src/rcon`) on port 25575 of the container, which craftd reaches by
-  its Docker network address. They must be 1-1000 bytes without control
+  its Docker network address, over one shared connection per server (opened
+  lazily, reconnected on drops, closed when the server stops or sleeps; see
+  `backend/src/rcon/pool.rs`). They must be 1-1000 bytes without control
   characters, are limited to a burst of 5 plus 2 per second per connection,
   run one at a time and are written to the audit log (command text only,
   never the RCON password).

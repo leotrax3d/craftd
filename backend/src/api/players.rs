@@ -35,7 +35,7 @@ use crate::{
         mojang::ProfileError,
         parse_online, validate_name, validate_reason, Method, PlayerList,
     },
-    rcon::{self, RconClient, RconError},
+    rcon::{self, RconError},
     state::SharedState,
 };
 
@@ -172,7 +172,7 @@ fn rcon_error(e: &RconError) -> ApiError {
     ApiError::new(status, code, "the server's RCON did not accept the command")
 }
 
-/// Runs one command over a fresh RCON connection.
+/// Runs one command over the server's shared RCON connection.
 async fn rcon_exec(
     state: &SharedState,
     id: Uuid,
@@ -186,10 +186,11 @@ async fn rcon_exec(
     let ip = managed
         .ip()
         .ok_or_else(|| rcon_error(&RconError::Io(std::io::ErrorKind::NotConnected.into())))?;
-    let mut client = RconClient::connect(SocketAddr::new(ip, rcon::PORT), &password)
+    let out = state
+        .rcon
+        .exec(id, SocketAddr::new(ip, rcon::PORT), &password, command)
         .await
         .map_err(|e| rcon_error(&e))?;
-    let out = client.exec(command).await.map_err(|e| rcon_error(&e))?;
     Ok(rcon::strip_formatting(&out.text).trim().to_string())
 }
 

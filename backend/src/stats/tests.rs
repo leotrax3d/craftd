@@ -1,6 +1,8 @@
 //! Downsampling, retention, sessions in the database, and the RCON probe.
 
 use sqlx::SqlitePool;
+use std::{net::SocketAddr, sync::Arc};
+
 use tokio::io::{duplex, AsyncWriteExt, DuplexStream};
 use uuid::Uuid;
 
@@ -409,15 +411,65 @@ async fn serve_rcon(mut s: DuplexStream, commands: Vec<(&'static str, &'static s
     }
 }
 
+/// Opens in-memory servers that answer `commands`; counts connections.
+struct ServeDial {
+    commands: Vec<(&'static str, &'static str)>,
+    connects: std::sync::atomic::AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl rcon::pool::Dial for ServeDial {
+    async fn dial(&self, _: SocketAddr) -> std::io::Result<rcon::pool::BoxStream> {
+        self.connects
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let (client, server) = duplex(8192);
+        tokio::spawn(serve_rcon(server, self.commands.clone()));
+        Ok(Box::new(client))
+    }
+}
+
+fn serve_dial(commands: Vec<(&'static str, &'static str)>) -> Arc<ServeDial> {
+    Arc::new(ServeDial {
+        commands,
+        connects: 0.into(),
+    })
+}
+
+const ADDR: SocketAddr =
+    SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), 25575);
+
+async fn probe_on(pool: &rcon::RconPool, kind: ServerType, ask_tick: bool) -> (Probe, bool) {
+    let target = Target {
+        pool,
+        id: Uuid::from_u128(1),
+        addr: ADDR,
+        password: "pw",
+    };
+    probe_client(&target, kind, ask_tick).await
+}
+
 async fn probe_with(
     kind: ServerType,
     ask_tick: bool,
     commands: Vec<(&'static str, &'static str)>,
 ) -> (Probe, bool) {
-    let (client, server) = duplex(8192);
-    tokio::spawn(serve_rcon(server, commands));
-    let mut client = RconClient::login(client, "pw").await.expect("login");
-    probe_client(&mut client, kind, ask_tick).await
+    let pool = rcon::RconPool::with_dial(serve_dial(commands));
+    probe_on(&pool, kind, ask_tick).await
+}
+
+#[tokio::test]
+async fn consecutive_samples_share_one_connection() {
+    let dial = serve_dial(vec![LIST]);
+    let pool = rcon::RconPool::with_dial(dial.clone());
+    for _ in 0..3 {
+        let (probe, _) = probe_on(&pool, ServerType::Vanilla, false).await;
+        assert_eq!(probe.players, Some(2));
+    }
+    assert_eq!(dial.connects.load(std::sync::atomic::Ordering::SeqCst), 1);
+    // The server stopped: the next sample opens a new connection.
+    pool.close(Uuid::from_u128(1));
+    probe_on(&pool, ServerType::Vanilla, false).await;
+    assert_eq!(dial.connects.load(std::sync::atomic::Ordering::SeqCst), 2);
 }
 
 const LIST: (&str, &str) = (

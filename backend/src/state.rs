@@ -19,6 +19,7 @@ use crate::{
     minecraft::versions::{ManifestSource, VersionCache, CACHE_TTL},
     modrinth::{http::Transport, Client as ModrinthClient},
     players::mojang::{ProfileCache, ProfileSource},
+    rcon::RconPool,
     scheduler::{crash::CrashState, Wake},
 };
 
@@ -58,6 +59,8 @@ pub struct AppState {
     pub crash: CrashState,
     /// Modrinth API client with its caches.
     pub modrinth: ModrinthClient,
+    /// Shared RCON connections, one per awake server.
+    pub rcon: RconPool,
 }
 
 impl AppState {
@@ -108,6 +111,7 @@ impl AppState {
             scheduler: Wake::default(),
             crash: CrashState::default(),
             modrinth: ModrinthClient::new(modrinth),
+            rcon: RconPool::default(),
         }))
     }
 }

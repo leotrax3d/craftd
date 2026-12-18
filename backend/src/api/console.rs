@@ -53,7 +53,7 @@ use axum::{
 };
 use futures_util::{future::OptionFuture, StreamExt};
 use serde::{Deserialize, Serialize};
-use tokio::{net::TcpStream, time::timeout};
+use tokio::time::timeout;
 use ts_rs::TS;
 use uuid::Uuid;
 
@@ -74,7 +74,7 @@ use crate::{
     error::ApiError,
     live,
     minecraft::ping,
-    rcon::{self, RconClient, RconError},
+    rcon::{self, RconError},
     state::SharedState,
 };
 
@@ -234,7 +234,6 @@ pub async fn connect(
         rec,
         can_send: perms.contains(Permission::Console),
         limiter: CommandLimiter::new(Instant::now()),
-        rcon: None,
     };
     Ok(ws
         .max_message_size(MAX_CLIENT_MESSAGE)
@@ -242,10 +241,8 @@ pub async fn connect(
         .on_upgrade(move |socket| session.run(socket)))
 }
 
-/// Result of a command: the RCON connection to keep (if still usable) and
-/// the message for the client.
-type InFlight =
-    Pin<Box<dyn Future<Output = (Option<RconClient<TcpStream>>, ConsoleServerMessage)> + Send>>;
+/// Result of a command: the message for the client.
+type InFlight = Pin<Box<dyn Future<Output = ConsoleServerMessage> + Send>>;
 
 struct Session {
     session_key: String,
@@ -256,9 +253,6 @@ struct Session {
     rec: ServerRecord,
     can_send: bool,
     limiter: CommandLimiter,
-    /// Kept between commands so the server does not log a new RCON client
-    /// for each one. Dropped on errors and when the server was asleep.
-    rcon: Option<RconClient<TcpStream>>,
 }
 
 /// Sends one message; `false` if the client is gone or too slow.
@@ -371,9 +365,8 @@ impl Session {
                         Some(Ok(Message::Close(_))) | Some(Err(_)) | None => return,
                     }
                 }
-                Some((client, msg)) = OptionFuture::from(inflight.as_mut()) => {
+                Some(msg) = OptionFuture::from(inflight.as_mut()) => {
                     inflight = None;
-                    self.rcon = client;
                     if !send(&mut socket, &msg).await {
                         return;
                     }
@@ -522,7 +515,7 @@ impl Session {
         let wake = status == ServerStatus::Sleeping;
         if wake {
             // The old connection points at a suspended process.
-            self.rcon = None;
+            self.state.rcon.close(self.id);
             if !send(
                 socket,
                 &ConsoleServerMessage::Notice {
@@ -543,7 +536,6 @@ impl Session {
             password,
             command,
             wake,
-            client: self.rcon.take(),
         };
         Ok(Some(Box::pin(job.run())))
     }
@@ -559,7 +551,6 @@ struct Job {
     password: String,
     command: String,
     wake: bool,
-    client: Option<RconClient<TcpStream>>,
 }
 
 fn rcon_error(e: &RconError) -> ConsoleError {
@@ -571,51 +562,28 @@ fn rcon_error(e: &RconError) -> ConsoleError {
     }
 }
 
-/// The error kinds of a connection that died while idle (server restarted).
-fn is_stale(e: &RconError) -> bool {
-    use std::io::ErrorKind::*;
-    matches!(
-        e,
-        RconError::Io(io) if matches!(io.kind(), UnexpectedEof | ConnectionReset | BrokenPipe | ConnectionAborted)
-    )
-}
-
 impl Job {
-    async fn run(mut self) -> (Option<RconClient<TcpStream>>, ConsoleServerMessage) {
-        let fail = |code| (None, ConsoleServerMessage::Error { code });
-        let mut client = self.client.take();
+    async fn run(self) -> ConsoleServerMessage {
+        let fail = |code| ConsoleServerMessage::Error { code };
         if self.wake && !self.wake_server().await {
             return fail(ConsoleError::WakeFailed);
         }
         let Some(ip) = self.managed.ip() else {
             return fail(ConsoleError::RconUnavailable);
         };
+        // The pool shares one connection per server with everyone else and
+        // replaces it once if it died while idle.
         let addr = SocketAddr::new(ip, rcon::PORT);
-
-        let reused = client.is_some();
-        let mut result = match client.as_mut() {
-            Some(c) => c.exec(&self.command).await,
-            None => Err(RconError::Io(std::io::ErrorKind::NotConnected.into())),
-        };
-        // A kept connection can have died while idle (the server restarted):
-        // connect again once instead of failing the command.
-        if client.is_none() || (reused && result.as_ref().is_err_and(is_stale)) {
-            match RconClient::connect(addr, &self.password).await {
-                Ok(mut c) => {
-                    result = c.exec(&self.command).await;
-                    client = Some(c);
-                }
-                Err(e) => return fail(rcon_error(&e)),
-            }
-        }
-        match result {
-            Ok(out) => (
-                client,
-                ConsoleServerMessage::Output {
-                    text: out.text,
-                    truncated: out.truncated,
-                },
-            ),
+        match self
+            .state
+            .rcon
+            .exec(self.id, addr, &self.password, &self.command)
+            .await
+        {
+            Ok(out) => ConsoleServerMessage::Output {
+                text: out.text,
+                truncated: out.truncated,
+            },
             Err(e) => fail(rcon_error(&e)),
         }
     }

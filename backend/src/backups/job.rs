@@ -274,7 +274,8 @@ async fn backup_inner(
             let password = db::servers::rcon_password(&state.db, id)
                 .await?
                 .ok_or_else(|| BackupError::Internal("server without rcon password".to_string()))?;
-            let mut client = NetRcon::new(SocketAddr::new(ip, rcon::PORT), password);
+            let mut client =
+                NetRcon::new(state.clone(), id, SocketAddr::new(ip, rcon::PORT), password);
             archive_quiesced(Some(&mut client), server_dir, dest, progress_c).await?
         }
         Mode::Sleeping | Mode::Stopped => {
