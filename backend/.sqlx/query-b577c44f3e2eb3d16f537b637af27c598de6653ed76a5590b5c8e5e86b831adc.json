@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO server_permissions (user_id, server_id, permissions)\n           VALUES (?1, ?2, ?3)\n           ON CONFLICT (user_id, server_id) DO UPDATE SET permissions = excluded.permissions",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "b577c44f3e2eb3d16f537b637af27c598de6653ed76a5590b5c8e5e86b831adc"
+}

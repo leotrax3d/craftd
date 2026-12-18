@@ -8,6 +8,8 @@ use crate::{
     auth::{limiter::LoginLimiter, password::Passwords, totp::SecretBox},
     config::ServerPaths,
     docker::DockerApi,
+    live::{CpuTracker, Provisioning},
+    minecraft::versions::{ManifestSource, VersionCache, CACHE_TTL},
 };
 
 pub type SharedState = Arc<AppState>;
@@ -26,6 +28,11 @@ pub struct AppState {
     /// Docker access. Only use it through `crate::docker::guard`.
     pub docker: Arc<dyn DockerApi>,
     pub paths: ServerPaths,
+    /// Servers whose container is still being created in the background.
+    pub provisioning: Provisioning,
+    pub cpu: CpuTracker,
+    /// Minecraft versions from Mojang, cached for an hour.
+    pub versions: VersionCache,
 }
 
 impl AppState {
@@ -35,6 +42,7 @@ impl AppState {
         secrets: SecretBox,
         docker: Arc<dyn DockerApi>,
         paths: ServerPaths,
+        manifest: Arc<dyn ManifestSource>,
     ) -> anyhow::Result<SharedState> {
         Ok(Arc::new(Self {
             db,
@@ -46,6 +54,9 @@ impl AppState {
             public_origin: public_url.map(|u| u.origin.clone()),
             docker,
             paths,
+            provisioning: Provisioning::default(),
+            cpu: CpuTracker::default(),
+            versions: VersionCache::new(manifest, CACHE_TTL),
         }))
     }
 }

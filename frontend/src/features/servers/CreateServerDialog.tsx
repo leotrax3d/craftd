@@ -1,0 +1,214 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { ServerType } from '@/api/types/ServerType'
+import { FormDialog } from '@/components/FormDialog'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Field } from '@/features/auth/AuthCard'
+import { errorMessage } from '@/features/auth/errors'
+import { SERVER_TYPES, useCreateServer, useMinecraftVersions } from './api'
+import {
+  DEFAULT_MEMORY_MB,
+  MEMORY_MAX_MB,
+  MEMORY_MIN_MB,
+  NAME_MAX,
+  PORT_MAX,
+  PORT_MIN,
+  suggestPort,
+  validateCreateForm,
+} from './validation'
+
+const LATEST = 'LATEST'
+
+export function CreateServerDialog(props: { usedPorts: readonly number[]; onClose: () => void }) {
+  const { t } = useTranslation()
+  const create = useCreateServer()
+  const [snapshots, setSnapshots] = useState(false)
+  const versions = useMinecraftVersions(snapshots)
+  const [name, setName] = useState('')
+  const [type, setType] = useState<ServerType>('PAPER')
+  const [version, setVersion] = useState(LATEST)
+  const [memory, setMemory] = useState(String(DEFAULT_MEMORY_MB))
+  const [port, setPort] = useState(String(suggestPort(props.usedPorts)))
+  const [autopause, setAutopause] = useState(true)
+  const [eula, setEula] = useState(false)
+  const [invalid, setInvalid] = useState<string>()
+
+  const typeItems = Object.fromEntries(SERVER_TYPES.map((s) => [s, t(`servers.types.${s}`)]))
+  const versionItems: Record<string, string> = {
+    [LATEST]: t('servers.create.latest', { version: versions.data?.latest_release ?? '' }).trim(),
+    ...Object.fromEntries((versions.data?.versions ?? []).map((v) => [v.id, v.id])),
+  }
+  // A selected snapshot disappears from the list when snapshots are hidden.
+  const versionValue = version in versionItems ? version : LATEST
+
+  const submit = () => {
+    const form = { name, version: versionValue, port: Number(port), memoryMb: Number(memory) }
+    const field = validateCreateForm(form)
+    const problem = field
+      ? t(`servers.validation.${field}`, {
+          max: NAME_MAX,
+          portMin: PORT_MIN,
+          portMax: PORT_MAX,
+          memoryMin: MEMORY_MIN_MB,
+          memoryMax: MEMORY_MAX_MB,
+        })
+      : !eula
+        ? t('servers.validation.eula')
+        : undefined
+    setInvalid(problem)
+    if (problem) return
+    create.mutate(
+      {
+        name: name.trim(),
+        type,
+        version: versionValue,
+        port: form.port,
+        memory_mb: form.memoryMb,
+        autopause,
+        accept_eula: eula,
+      },
+      { onSuccess: props.onClose },
+    )
+  }
+
+  const error =
+    invalid ??
+    (create.isError ? errorMessage(t, create.error) : undefined) ??
+    (versions.isError ? errorMessage(t, versions.error) : undefined)
+
+  return (
+    <FormDialog
+      title={t('servers.create.title')}
+      description={t('servers.create.description')}
+      submitLabel={t('servers.create.submit')}
+      pending={create.isPending}
+      error={error}
+      onSubmit={submit}
+      onClose={props.onClose}
+    >
+      <Field
+        id="server-name"
+        label={t('servers.create.name')}
+        value={name}
+        onChange={setName}
+        autoComplete="off"
+        hint={t('servers.create.nameHint', { max: NAME_MAX })}
+        autoFocus
+      />
+      <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="server-type">{t('servers.create.type')}</Label>
+          <Select items={typeItems} value={type} onValueChange={(v) => v && setType(v as ServerType)}>
+            <SelectTrigger id="server-type" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SERVER_TYPES.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {typeItems[s]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="server-version">{t('servers.create.version')}</Label>
+          <Select
+            items={versionItems}
+            value={versionValue}
+            onValueChange={(v) => v && setVersion(v)}
+          >
+            <SelectTrigger id="server-version" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(versionItems).map(([id, label]) => (
+                <SelectItem key={id} value={id}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox checked={snapshots} onCheckedChange={setSnapshots} />
+        {t('servers.create.snapshots')}
+      </label>
+      <div className="grid grid-cols-2 gap-4">
+        <NumberField
+          id="server-memory"
+          label={t('servers.create.memory')}
+          hint={t('servers.create.memoryHint', { min: MEMORY_MIN_MB, max: MEMORY_MAX_MB })}
+          value={memory}
+          onChange={setMemory}
+          min={MEMORY_MIN_MB}
+          max={MEMORY_MAX_MB}
+          step={256}
+        />
+        <NumberField
+          id="server-port"
+          label={t('servers.create.port')}
+          hint={t('servers.create.portHint', { min: PORT_MIN, max: PORT_MAX })}
+          value={port}
+          onChange={setPort}
+          min={PORT_MIN}
+          max={PORT_MAX}
+          step={1}
+        />
+      </div>
+      <label className="flex items-start gap-2 text-sm">
+        <Checkbox checked={autopause} onCheckedChange={setAutopause} className="mt-0.5" />
+        <span>
+          {t('servers.create.autopause')}
+          <span className="block text-muted-foreground">{t('servers.create.autopauseHint')}</span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <Checkbox checked={eula} onCheckedChange={setEula} className="mt-0.5" />
+        <span>
+          {t('servers.create.eula')}{' '}
+          <a
+            href="https://aka.ms/MinecraftEULA"
+            target="_blank"
+            rel="noreferrer noopener"
+            className="underline underline-offset-4"
+          >
+            {t('servers.create.eulaLink')}
+          </a>
+        </span>
+      </label>
+    </FormDialog>
+  )
+}
+
+function NumberField(props: {
+  id: string
+  label: string
+  hint: string
+  value: string
+  onChange: (value: string) => void
+  min: number
+  max: number
+  step: number
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={props.id}>{props.label}</Label>
+      <Input
+        id={props.id}
+        type="number"
+        inputMode="numeric"
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+        min={props.min}
+        max={props.max}
+        step={props.step}
+      />
+      <p className="text-xs text-muted-foreground">{props.hint}</p>
+    </div>
+  )
+}

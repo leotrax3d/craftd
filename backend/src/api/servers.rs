@@ -1,10 +1,11 @@
-//! Minecraft servers: list, create, lifecycle actions and delete.
+//! Minecraft servers: list, live status, create, lifecycle actions and delete.
 //!
 //! Every handler that touches an existing server calls
 //! [`require_server_permission`] first, and every Docker operation goes
 //! through [`docker::guard`].
 
 use axum::{extract::State, http::StatusCode, Json};
+use futures_util::{stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
@@ -24,6 +25,7 @@ use crate::{
     },
     docker::{self, DockerError, ServerStatus},
     error::ApiError,
+    live::{self, Provision, ServerLive},
     state::SharedState,
 };
 
@@ -31,6 +33,8 @@ pub const NAME_MAX_LEN: usize = 32;
 pub const PORT_MIN: u16 = 1024;
 pub const MEMORY_MIN_MB: u32 = 512;
 pub const MEMORY_MAX_MB: u32 = 32_768;
+/// Servers queried at the same time when collecting live status.
+const LIVE_CONCURRENCY: usize = 8;
 
 /// A server as exposed by the API. Never contains the RCON password.
 #[derive(Debug, Serialize, TS)]
@@ -50,6 +54,11 @@ pub struct Server {
     /// Unix seconds.
     pub created_at: i64,
     pub status: ServerStatus,
+    /// What the current user may do with this server. The UI uses it to hide
+    /// actions; the backend enforces the same rules on every request.
+    pub permissions: Vec<Permission>,
+    /// Whether the current user may delete the server (admins and the owner).
+    pub can_delete: bool,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -219,20 +228,16 @@ async fn find(state: &SharedState, id: Uuid) -> Result<ServerRecord, ApiError> {
 
 /// Status from the container state; never fails.
 async fn status(state: &SharedState, id: Uuid, rec: &ServerRecord) -> ServerStatus {
-    let Some(container) = rec.container_id.as_deref() else {
-        return ServerStatus::Missing;
-    };
-    match docker::guard(&*state.docker, container, id).await {
-        Ok(c) => c.status(),
-        Err(DockerError::NotFound) => ServerStatus::Missing,
-        Err(e) => {
-            tracing::warn!(server = %id, "cannot determine server status: {e}");
-            ServerStatus::Unknown
-        }
-    }
+    live::resolve_status(state, id, rec).await.0
 }
 
-fn to_api(rec: ServerRecord, status: ServerStatus) -> Server {
+/// Admins and the owner may delete a server, if they also have `Settings`.
+fn can_delete(user: &User, rec: &ServerRecord, perms: Permissions) -> bool {
+    perms.contains(Permission::Settings)
+        && (user.role == Role::Admin || rec.owner_user_id == Some(user.id))
+}
+
+fn to_api(rec: ServerRecord, status: ServerStatus, perms: Permissions, can_delete: bool) -> Server {
     Server {
         id: rec.id,
         name: rec.name,
@@ -244,7 +249,41 @@ fn to_api(rec: ServerRecord, status: ServerStatus) -> Server {
         owner_user_id: rec.owner_user_id,
         created_at: rec.created_at,
         status,
+        permissions: perms.list(),
+        can_delete,
     }
+}
+
+/// A server the current user may see, with their effective permissions.
+struct Visible {
+    id: Uuid,
+    rec: ServerRecord,
+    perms: Permissions,
+}
+
+async fn visible_servers(state: &SharedState, user: &User) -> Result<Vec<Visible>, ApiError> {
+    let rows = db::servers::list_candidates(&state.db, user.id, user.role == Role::Admin).await?;
+    let mut servers = Vec::with_capacity(rows.len());
+    for row in rows {
+        let is_owner = row.server.owner_user_id == Some(user.id);
+        let perms = effective(
+            user.role,
+            is_owner,
+            Permissions::from_bits(row.granted.unwrap_or(0)),
+        );
+        if !perms.contains(Permission::View) {
+            continue;
+        }
+        let Ok(id) = Uuid::parse_str(&row.server.id) else {
+            continue;
+        };
+        servers.push(Visible {
+            id,
+            rec: row.server,
+            perms,
+        });
+    }
+    Ok(servers)
 }
 
 fn new_server_id() -> Result<Uuid, ApiError> {
@@ -280,25 +319,41 @@ pub async fn list(
     State(state): State<SharedState>,
     CurrentUser(user): CurrentUser,
 ) -> Result<Json<Vec<Server>>, ApiError> {
-    let rows = db::servers::list_candidates(&state.db, user.id, user.role == Role::Admin).await?;
-    let mut servers = Vec::with_capacity(rows.len());
-    for row in rows {
-        let is_owner = row.server.owner_user_id == Some(user.id);
-        let perms = effective(
-            user.role,
-            is_owner,
-            Permissions::from_bits(row.granted.unwrap_or(0)),
-        );
-        if !perms.contains(Permission::View) {
-            continue;
-        }
-        let Ok(id) = Uuid::parse_str(&row.server.id) else {
-            continue;
-        };
-        let status = status(&state, id, &row.server).await;
-        servers.push(to_api(row.server, status));
+    let visible = visible_servers(&state, &user).await?;
+    let mut servers = Vec::with_capacity(visible.len());
+    for v in visible {
+        let status = status(&state, v.id, &v.rec).await;
+        let deletable = can_delete(&user, &v.rec, v.perms);
+        servers.push(to_api(v.rec, status, v.perms, deletable));
     }
     Ok(Json(servers))
+}
+
+/// Live status (state, players, CPU, memory) of all servers the user can
+/// see, in one request. Meant to be polled by the server list.
+pub async fn status_all(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+) -> Result<Json<Vec<ServerLive>>, ApiError> {
+    let visible = visible_servers(&state, &user).await?;
+    let state = &state;
+    let live = stream::iter(visible)
+        .map(|v| async move { live::collect(state, v.id, &v.rec).await })
+        .buffered(LIVE_CONCURRENCY)
+        .collect()
+        .await;
+    Ok(Json(live))
+}
+
+/// Live status of one server.
+pub async fn status_one(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<ServerLive>, ApiError> {
+    require_server_permission(&state.db, &user, id, Permission::View).await?;
+    let rec = find(&state, id).await?;
+    Ok(Json(live::collect(&state, id, &rec).await))
 }
 
 pub async fn get(
@@ -306,14 +361,17 @@ pub async fn get(
     CurrentUser(user): CurrentUser,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Json<Server>, ApiError> {
-    require_server_permission(&state.db, &user, id, Permission::View).await?;
+    let perms = require_server_permission(&state.db, &user, id, Permission::View).await?;
     let rec = find(&state, id).await?;
     let status = status(&state, id, &rec).await;
-    Ok(Json(to_api(rec, status)))
+    let deletable = can_delete(&user, &rec, perms);
+    Ok(Json(to_api(rec, status, perms, deletable)))
 }
 
-/// Creates the server and its (stopped) container. Admin only for now;
-/// the creator becomes the owner.
+/// Creates the server record and starts setting up its (stopped) container
+/// in the background; the image pull can take minutes. The response has
+/// status `creating` until the container exists. Admin only for now; the
+/// creator becomes the owner.
 pub async fn create(
     State(state): State<SharedState>,
     AdminUser(actor): AdminUser,
@@ -360,7 +418,17 @@ pub async fn create(
         })?;
     drop(conn);
 
-    let settings = docker::ServerSettings {
+    let dir = state.paths.server_dir(id);
+    if let Err(e) = tokio::fs::create_dir_all(&dir).await {
+        // Roll back so the name and port can be used again.
+        let mut conn = state.db.acquire().await?;
+        db::servers::delete(&mut conn, id).await?;
+        return Err(ApiError::Internal(anyhow::anyhow!(
+            "failed to create {}: {e}",
+            dir.display()
+        )));
+    }
+    let spec = docker::container_spec(&docker::ServerSettings {
         server_id: id,
         server_type: req.server_type,
         version: &version,
@@ -370,20 +438,9 @@ pub async fn create(
         eula_accepted: req.accept_eula,
         rcon_password: &rcon_password,
         bind_source: state.paths.host_server_dir(id),
-    };
-    let container_id = match provision(&state, &settings).await {
-        Ok(c) => c,
-        Err(e) => {
-            // Roll back so the name and port can be used again.
-            let mut conn = state.db.acquire().await?;
-            db::servers::delete(&mut conn, id).await?;
-            if let Err(err) = tokio::fs::remove_dir(state.paths.server_dir(id)).await {
-                tracing::debug!(server = %id, "no empty data dir to clean up: {err}");
-            }
-            return Err(e);
-        }
-    };
-    db::servers::set_container_id(&state.db, id, &container_id, now).await?;
+    });
+    state.provisioning.set(id, Provision::Pending);
+    tokio::spawn(provision(state.clone(), id, spec));
 
     let details = format!(
         "{} {} port {} {} MiB",
@@ -406,24 +463,36 @@ pub async fn create(
 
     let rec = find(&state, id).await?;
     let status = status(&state, id, &rec).await;
-    Ok((StatusCode::CREATED, Json(to_api(rec, status))))
+    let server = to_api(rec, status, Permissions::ALL, true);
+    Ok((StatusCode::CREATED, Json(server)))
 }
 
-/// Creates the data directory, pulls the image if needed and creates the
-/// container. Returns the container id.
-async fn provision(
+/// Background task of [`create`]: pulls the image if needed and creates the
+/// container. On failure the server stays in the list as `failed`, so the
+/// user sees what happened and can delete it.
+async fn provision(state: SharedState, id: Uuid, spec: docker::ContainerSpec) {
+    match create_container(&state, id, &spec).await {
+        Ok(()) => state.provisioning.clear(id),
+        Err(e) => {
+            tracing::error!(server = %id, "failed to create the server container: {e:#}");
+            state.provisioning.set(id, Provision::Failed);
+        }
+    }
+}
+
+async fn create_container(
     state: &SharedState,
-    settings: &docker::ServerSettings<'_>,
-) -> Result<String, ApiError> {
-    let dir = state.paths.server_dir(settings.server_id);
-    tokio::fs::create_dir_all(&dir).await.map_err(|e| {
-        ApiError::Internal(anyhow::anyhow!("failed to create {}: {e}", dir.display()))
-    })?;
-    state.docker.ensure_image(docker::IMAGE).await?;
-    let spec = docker::container_spec(settings);
-    let created = state.docker.create(&spec).await?;
-    let managed = docker::guard(&*state.docker, &created, settings.server_id).await?;
-    Ok(managed.id().to_string())
+    id: Uuid,
+    spec: &docker::ContainerSpec,
+) -> anyhow::Result<()> {
+    state.docker.ensure_image(spec.image).await?;
+    let created = state.docker.create(spec).await?;
+    let managed = docker::guard(&*state.docker, &created, id).await?;
+    if !db::servers::set_container_id(&state.db, id, managed.id(), db::now()).await? {
+        // The server was deleted while its container was being created.
+        state.docker.remove(&managed).await?;
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -441,7 +510,7 @@ async fn lifecycle(
     id: Uuid,
     op: Lifecycle,
 ) -> Result<Json<Server>, ApiError> {
-    require_server_permission(&state.db, &user, id, Permission::Control).await?;
+    let perms = require_server_permission(&state.db, &user, id, Permission::Control).await?;
     let rec = find(&state, id).await?;
     let container = rec.container_id.as_deref().ok_or(DockerError::NotFound)?;
     let managed = docker::guard(&*state.docker, container, id).await?;
@@ -465,7 +534,8 @@ async fn lifecycle(
     };
     record(&state, action, &user, ip, id, &rec.name, None).await?;
     let status = status(&state, id, &rec).await;
-    Ok(Json(to_api(rec, status)))
+    let deletable = can_delete(&user, &rec, perms);
+    Ok(Json(to_api(rec, status, perms, deletable)))
 }
 
 pub async fn start(
@@ -514,6 +584,15 @@ pub async fn remove(
     ApiJson(req): ApiJson<DeleteServerRequest>,
 ) -> Result<StatusCode, ApiError> {
     require_server_permission(&state.db, &user, id, Permission::Settings).await?;
+    // Checked before reading the record: once the container exists, its id
+    // is stored first, so the record below is up to date.
+    if state.provisioning.get(id) == Some(Provision::Pending) {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "server_creating",
+            "the server is still being created",
+        ));
+    }
     let rec = find(&state, id).await?;
     if user.role != Role::Admin && rec.owner_user_id != Some(user.id) {
         return Err(ApiError::forbidden());
@@ -569,6 +648,8 @@ pub async fn remove(
         });
     audit::record(&mut *tx, entry, db::now()).await?;
     tx.commit().await?;
+    state.provisioning.clear(id);
+    state.cpu.forget(id);
     tracing::info!(actor = %user.username, server = %id, "server deleted");
     Ok(StatusCode::NO_CONTENT)
 }

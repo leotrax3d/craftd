@@ -19,7 +19,7 @@ mod client;
 #[cfg(test)]
 pub mod fake;
 
-use std::{collections::HashMap, path::PathBuf};
+use std::{collections::HashMap, net::IpAddr, path::PathBuf};
 
 use async_trait::async_trait;
 use serde::Serialize;
@@ -36,6 +36,10 @@ pub const LABEL_MANAGED: &str = "craftd.managed";
 pub const LABEL_SERVER_ID: &str = "craftd.server_id";
 /// Minecraft port inside the container.
 pub const MINECRAFT_PORT: u16 = 25565;
+/// File the itzg image creates in `/data` while autopause has the server
+/// suspended (it is also what the image's own health check looks at). Only
+/// meaningful while the container is running.
+pub const SLEEP_MARKER: &str = ".paused";
 /// Seconds Docker waits for a graceful stop (world save) before killing.
 pub const STOP_TIMEOUT_SECS: i64 = 60;
 
@@ -64,11 +68,20 @@ pub enum ServerStatus {
     Running,
     /// Running, but the server is still starting up.
     Starting,
+    /// Running, but suspended by the itzg autopause because no player is
+    /// online. See [`SLEEP_MARKER`].
+    Sleeping,
     Stopped,
     Stopping,
     Restarting,
     /// Paused with `docker pause` (not the itzg autopause).
     Paused,
+    /// The server was just created: the image is being pulled and the
+    /// container is being set up in the background.
+    Creating,
+    /// Setting up the container failed (see the craftd log). The server can
+    /// only be deleted.
+    Failed,
     /// The container does not exist (removed outside craftd or never created).
     Missing,
     /// The state could not be determined (Docker unreachable, label mismatch).
@@ -104,6 +117,8 @@ pub struct ContainerInfo {
     pub labels: HashMap<String, String>,
     pub state: ContainerState,
     pub health: Health,
+    /// Address of the container on the Docker network craftd reaches it on.
+    pub ip: Option<IpAddr>,
 }
 
 impl ContainerInfo {
@@ -119,6 +134,27 @@ impl ContainerInfo {
             ContainerState::Removing => ServerStatus::Stopping,
             ContainerState::Unknown => ServerStatus::Unknown,
         }
+    }
+}
+
+/// Resource usage of a running container at one point in time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ContainerStats {
+    /// Cumulative CPU time used by the container in nanoseconds.
+    pub cpu_total_ns: u64,
+    /// Memory in use without reclaimable page cache.
+    pub memory_used_bytes: u64,
+    /// Memory limit (the host's memory if unlimited).
+    pub memory_limit_bytes: u64,
+}
+
+/// Combines the container state with the autopause marker: a running
+/// container whose server is suspended by autopause is `Sleeping`.
+pub fn apply_sleep(status: ServerStatus, marker_present: bool) -> ServerStatus {
+    if status == ServerStatus::Running && marker_present {
+        ServerStatus::Sleeping
+    } else {
+        status
     }
 }
 
@@ -138,6 +174,10 @@ impl Managed {
 
     pub fn status(&self) -> ServerStatus {
         self.info.status()
+    }
+
+    pub fn ip(&self) -> Option<IpAddr> {
+        self.info.ip
     }
 
     pub fn is_running(&self) -> bool {
@@ -199,6 +239,8 @@ pub trait DockerApi: Send + Sync {
     async fn stop(&self, c: &Managed) -> Result<(), DockerError>;
     async fn restart(&self, c: &Managed) -> Result<(), DockerError>;
     async fn kill(&self, c: &Managed) -> Result<(), DockerError>;
+    /// One resource usage sample (a single request, no streaming).
+    async fn stats(&self, c: &Managed) -> Result<ContainerStats, DockerError>;
     /// Removes the container (forcefully if it is still running). Bind
     /// mounted server data is not touched.
     async fn remove(&self, c: &Managed) -> Result<(), DockerError>;
@@ -352,6 +394,7 @@ mod tests {
             labels: HashMap::new(),
             state,
             health,
+            ip: None,
         };
         assert_eq!(
             info(ContainerState::Running, Health::Healthy).status(),
@@ -369,6 +412,17 @@ mod tests {
             info(ContainerState::Created, Health::None).status(),
             ServerStatus::Stopped
         );
+    }
+
+    #[test]
+    fn sleeping_needs_running_container_and_marker() {
+        use ServerStatus::*;
+        assert_eq!(apply_sleep(Running, true), Sleeping);
+        assert_eq!(apply_sleep(Running, false), Running);
+        // A stale marker never makes a stopped or starting server sleep.
+        for status in [Stopped, Starting, Stopping, Restarting, Paused, Missing] {
+            assert_eq!(apply_sleep(status, true), status);
+        }
     }
 
     #[tokio::test]

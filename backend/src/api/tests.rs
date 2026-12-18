@@ -13,6 +13,8 @@ use axum::{
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
+mod live;
+mod permissions;
 mod servers;
 mod totp;
 
@@ -41,6 +43,26 @@ struct TestEnv {
     db: sqlx::SqlitePool,
     docker: std::sync::Arc<crate::docker::fake::FakeDocker>,
     paths: crate::config::ServerPaths,
+    manifest: std::sync::Arc<FakeManifest>,
+}
+
+/// Mojang manifest stand-in: serves a fixed document, or fails if unset.
+struct FakeManifest {
+    body: std::sync::Mutex<Option<String>>,
+    fetches: std::sync::atomic::AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl crate::minecraft::versions::ManifestSource for FakeManifest {
+    async fn fetch(&self) -> Result<String, crate::minecraft::versions::VersionsError> {
+        self.fetches
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.body
+            .lock()
+            .expect("lock")
+            .clone()
+            .ok_or_else(|| crate::minecraft::versions::VersionsError::Fetch("down".to_string()))
+    }
 }
 
 async fn test_env() -> TestEnv {
@@ -55,12 +77,17 @@ async fn test_env() -> TestEnv {
         data_dir: dir.clone(),
         host_data_dir: dir,
     };
+    let manifest = std::sync::Arc::new(FakeManifest {
+        body: std::sync::Mutex::new(Some(MANIFEST.to_string())),
+        fetches: std::sync::atomic::AtomicUsize::new(0),
+    });
     let state = AppState::new(
         db.clone(),
         None,
         SecretBox::random(),
         docker.clone(),
         paths.clone(),
+        manifest.clone(),
     )
     .expect("state");
     TestEnv {
@@ -68,8 +95,20 @@ async fn test_env() -> TestEnv {
         db,
         docker,
         paths,
+        manifest,
     }
 }
+
+const MANIFEST: &str = r#"{
+    "latest": {"release": "1.21.4", "snapshot": "25w02a"},
+    "versions": [
+        {"id": "25w02a", "type": "snapshot", "releaseTime": "2025-01-08T12:00:00+00:00"},
+        {"id": "1.21.4", "type": "release", "releaseTime": "2024-12-03T10:12:57+00:00"},
+        {"id": "1.20.1", "type": "release", "releaseTime": "2023-06-12T10:00:00+00:00"},
+        {"id": "1.RV-Pre1", "type": "snapshot", "releaseTime": "2016-03-31T10:00:00+00:00"},
+        {"id": "b1.7.3", "type": "old_beta", "releaseTime": "2011-07-08T00:00:00+00:00"}
+    ]
+}"#;
 
 struct Req {
     method: &'static str,

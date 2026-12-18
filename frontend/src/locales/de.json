@@ -131,7 +131,15 @@
       "user_totp_enable": "2FA aktiviert",
       "user_totp_disable": "2FA deaktiviert",
       "user_totp_reset": "2FA zurückgesetzt",
-      "user_backup_codes_regenerate": "Neue Backup-Codes"
+      "user_backup_codes_regenerate": "Neue Backup-Codes",
+      "server_create": "Server erstellt",
+      "server_start": "Server gestartet",
+      "server_stop": "Server gestoppt",
+      "server_restart": "Server neu gestartet",
+      "server_kill": "Server hart beendet",
+      "server_delete": "Server gelöscht",
+      "server_permission_set": "Serverzugriff geändert",
+      "server_permission_revoke": "Serverzugriff entzogen"
     }
   },
   "errors": {
@@ -161,7 +169,23 @@
     "totp_already_enabled": "Die Zwei-Faktor-Authentifizierung ist bereits aktiviert.",
     "totp_not_enabled": "Die Zwei-Faktor-Authentifizierung ist nicht aktiviert.",
     "totp_setup_missing": "Die Einrichtung ist abgelaufen. Bitte starte sie erneut.",
-    "cannot_reset_own_totp": "Deaktiviere deine eigene Zwei-Faktor-Authentifizierung in deiner Kontosicherheit."
+    "cannot_reset_own_totp": "Deaktiviere deine eigene Zwei-Faktor-Authentifizierung in deiner Kontosicherheit.",
+    "port_taken": "Dieser Port wird bereits von einem anderen Server verwendet.",
+    "invalid_server_name": "Der Name muss 1–32 Zeichen lang sein: Buchstaben, Ziffern, Leerzeichen, _ . - (beginnend mit Buchstabe oder Ziffer).",
+    "invalid_port": "Der Port muss zwischen 1024 und 65535 liegen.",
+    "invalid_memory": "Der Arbeitsspeicher muss zwischen 512 und 32768 MiB liegen.",
+    "invalid_version": "Bitte wähle eine gültige Minecraft-Version.",
+    "eula_not_accepted": "Du musst die Minecraft-EULA akzeptieren.",
+    "container_missing": "Der Container des Servers existiert nicht.",
+    "container_not_managed": "Der Container wird von craftd nicht für diesen Server verwaltet.",
+    "invalid_container_state": "Im aktuellen Zustand des Servers ist diese Aktion nicht möglich.",
+    "docker_unavailable": "Docker ist nicht erreichbar. Prüfe, ob craftd auf den Docker-Socket zugreifen kann.",
+    "server_creating": "Der Server wird noch erstellt. Bitte warte einen Moment.",
+    "confirmation_required": "Die Aktion muss bestätigt werden.",
+    "versions_unavailable": "Die Liste der Minecraft-Versionen ist derzeit nicht verfügbar. Bitte versuche es später erneut.",
+    "permissions_empty": "Wähle mindestens eine Berechtigung aus.",
+    "admin_has_all_permissions": "Administratoren haben bereits alle Berechtigungen.",
+    "grant_not_found": "Dieser Benutzer hat keine Berechtigungen auf dem Server."
   },
   "account": {
     "currentPassword": "Aktuelles Passwort",
@@ -191,6 +215,98 @@
       "copy": "Kopieren",
       "copied": "Kopiert",
       "download": "Herunterladen"
+    }
+  },
+  "servers": {
+    "menu": "Aktionen für {{name}}",
+    "port": "Port {{port}}",
+    "players": "Spieler",
+    "cpu": "CPU",
+    "ram": "RAM",
+    "start": "Starten",
+    "stop": "Stoppen",
+    "restart": "Neustarten",
+    "empty": "Du hast noch auf keinen Server Zugriff. Frag einen Administrator.",
+    "emptyAdmin": "Noch keine Server. Erstelle deinen ersten.",
+    "failedHint": "Das Einrichten des Servers ist fehlgeschlagen. Prüfe die craftd-Logs, lösche ihn und versuche es erneut.",
+    "missingHint": "Der Container des Servers existiert nicht mehr. Du kannst den Server löschen.",
+    "status": {
+      "running": "Läuft",
+      "sleeping": "Schläft",
+      "starting": "Startet",
+      "stopped": "Gestoppt",
+      "stopping": "Stoppt",
+      "restarting": "Startet neu",
+      "paused": "Pausiert",
+      "creating": "Wird erstellt…",
+      "failed": "Fehlgeschlagen",
+      "missing": "Container fehlt",
+      "unknown": "Unbekannt"
+    },
+    "types": {
+      "VANILLA": "Vanilla",
+      "PAPER": "Paper",
+      "FABRIC": "Fabric",
+      "FORGE": "Forge",
+      "NEOFORGE": "NeoForge"
+    },
+    "kill": {
+      "action": "Beenden erzwingen",
+      "title": "{{name}} hart beenden?",
+      "description": "Der Serverprozess wird sofort ohne Speichern beendet. Der letzte Fortschritt kann verloren gehen und die Welt beschädigt werden. Nutze „Stoppen“, solange der Server nicht hängt."
+    },
+    "delete": {
+      "action": "Server löschen",
+      "title": "{{name}} löschen?",
+      "description": "Der Server wird gestoppt und sein Container entfernt. Das kann nicht rückgängig gemacht werden.",
+      "keepData": "Welt und Dateien auf der Festplatte behalten",
+      "keepHint": "Nur der Servereintrag und sein Container werden entfernt.",
+      "wipeHint": "Die Welt und alle Dateien dieses Servers werden endgültig gelöscht."
+    },
+    "create": {
+      "open": "Server erstellen",
+      "title": "Server erstellen",
+      "description": "Das Server-Image wird beim ersten Mal im Hintergrund heruntergeladen. Das kann einige Minuten dauern.",
+      "submit": "Server erstellen",
+      "name": "Name",
+      "nameHint": "Bis zu {{max}} Zeichen: Buchstaben, Ziffern, Leerzeichen, _ . -",
+      "type": "Server-Software",
+      "version": "Minecraft-Version",
+      "latest": "Neueste Version {{version}}",
+      "snapshots": "Snapshots und Vorabversionen anzeigen",
+      "memory": "Arbeitsspeicher (MiB)",
+      "memoryHint": "{{min}}–{{max}} MiB",
+      "port": "Port",
+      "portHint": "{{min}}–{{max}}, pro Server eindeutig",
+      "autopause": "Schlafen, wenn niemand online ist",
+      "autopauseHint": "Hält den Server an, solange er leer ist, und spart so Strom. Der nächste Spieler weckt ihn auf.",
+      "eula": "Ich akzeptiere die Minecraft-EULA.",
+      "eulaLink": "EULA lesen"
+    },
+    "validation": {
+      "name": "Der Name muss 1–{{max}} Zeichen lang sein: Buchstaben, Ziffern, Leerzeichen, _ . - (beginnend mit Buchstabe oder Ziffer).",
+      "version": "Bitte wähle eine gültige Minecraft-Version.",
+      "port": "Der Port muss zwischen {{portMin}} und {{portMax}} liegen.",
+      "memory": "Der Arbeitsspeicher muss zwischen {{memoryMin}} und {{memoryMax}} MiB liegen.",
+      "eula": "Du musst die Minecraft-EULA akzeptieren."
+    },
+    "access": {
+      "menu": "Zugriff verwalten",
+      "title": "Zugriff auf {{name}}",
+      "description": "Lege fest, was jeder Benutzer auf diesem Server darf. Administratoren dürfen immer alles.",
+      "noUsers": "Es gibt noch keine Moderatoren oder Betrachter. Lege zuerst auf der Seite „Benutzer“ welche an.",
+      "owner": "Besitzer",
+      "ownerHint": "Der Besitzer hat alle Berechtigungen auf diesem Server.",
+      "viewerHint": "Betrachter haben immer nur Lesezugriff.",
+      "permissions": {
+        "view": "Ansehen",
+        "console": "Konsole",
+        "control": "Starten/Stoppen",
+        "files": "Dateien",
+        "players": "Spieler",
+        "backups": "Backups",
+        "settings": "Einstellungen"
+      }
     }
   }
 }

@@ -3,6 +3,8 @@
 mod account;
 mod audit;
 mod auth;
+mod minecraft;
+mod server_permissions;
 mod servers;
 mod setup;
 #[cfg(test)]
@@ -87,14 +89,25 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route("/api/v1/audit", get(audit::list))
         // Servers: every handler checks per-server permissions itself.
         .route("/api/v1/servers", get(servers::list).post(servers::create))
+        .route("/api/v1/servers/status", get(servers::status_all))
         .route(
             "/api/v1/servers/{id}",
             get(servers::get).delete(servers::remove),
+        )
+        .route("/api/v1/servers/{id}/status", get(servers::status_one))
+        .route(
+            "/api/v1/servers/{id}/permissions",
+            get(server_permissions::list),
+        )
+        .route(
+            "/api/v1/servers/{id}/permissions/{user_id}",
+            put(server_permissions::set).delete(server_permissions::revoke),
         )
         .route("/api/v1/servers/{id}/start", post(servers::start))
         .route("/api/v1/servers/{id}/stop", post(servers::stop))
         .route("/api/v1/servers/{id}/restart", post(servers::restart))
         .route("/api/v1/servers/{id}/kill", post(servers::kill))
+        .route("/api/v1/minecraft/versions", get(minecraft::versions))
         .route_layer(from_fn(require_auth));
 
     let public = Router::new()

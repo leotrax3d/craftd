@@ -12,6 +12,10 @@ pub struct Config {
     /// craftd itself runs in a container. Used as bind mount source.
     pub host_data_dir: Option<PathBuf>,
     pub public_url: Option<PublicUrl>,
+    /// `CRAFTD_DOCKER_NETWORK`: Docker network server containers join. Set
+    /// it to the network craftd itself runs in so craftd can reach the
+    /// servers (player counts); the default is Docker's bridge network.
+    pub docker_network: Option<String>,
 }
 
 /// Where server data lives, as seen by craftd and by the Docker daemon.
@@ -80,13 +84,35 @@ impl Config {
             }
             _ => None,
         };
+        let docker_network = match std::env::var("CRAFTD_DOCKER_NETWORK") {
+            Ok(v) if !v.trim().is_empty() => {
+                let name = v.trim().to_string();
+                if !is_network_name(&name) {
+                    bail!("invalid CRAFTD_DOCKER_NETWORK");
+                }
+                Some(name)
+            }
+            _ => None,
+        };
         Ok(Self {
             bind,
             data_dir: PathBuf::from(data_dir),
             host_data_dir,
             public_url,
+            docker_network,
         })
     }
+}
+
+/// Docker network names: letters, digits, `_`, `.`, `-`, starting with an
+/// alphanumeric character. Also keeps `host`/`container:` modes out.
+fn is_network_name(name: &str) -> bool {
+    name.len() <= 64
+        && name.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+        && !matches!(name, "host" | "none" | "bridge")
 }
 
 impl PublicUrl {
@@ -117,7 +143,16 @@ impl PublicUrl {
 
 #[cfg(test)]
 mod tests {
-    use super::PublicUrl;
+    use super::{is_network_name, PublicUrl};
+
+    #[test]
+    fn network_names() {
+        assert!(is_network_name("craftd"));
+        assert!(is_network_name("my_stack-net.1"));
+        for bad in ["", "host", "none", "container:abc", "-x", "a b", "a/b"] {
+            assert!(!is_network_name(bad), "{bad}");
+        }
+    }
 
     #[test]
     fn parses_public_url() {

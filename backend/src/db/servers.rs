@@ -1,9 +1,11 @@
 //! Server records. The container itself is managed by `crate::docker`.
 
 use serde::{Deserialize, Serialize};
-use sqlx::{SqliteConnection, SqlitePool};
+use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 use ts_rs::TS;
 use uuid::Uuid;
+
+use super::users::Role;
 
 /// Server software, passed to the itzg image as `TYPE`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, TS)]
@@ -131,14 +133,16 @@ pub async fn insert(conn: &mut SqliteConnection, s: &NewServer<'_>) -> Result<()
     }
 }
 
+/// Returns `false` if the server no longer exists (deleted while its
+/// container was being created).
 pub async fn set_container_id(
     db: &SqlitePool,
     id: Uuid,
     container_id: &str,
     now: i64,
-) -> sqlx::Result<()> {
+) -> sqlx::Result<bool> {
     let id = id.to_string();
-    sqlx::query!(
+    let res = sqlx::query!(
         "UPDATE servers SET container_id = ?2, updated_at = ?3 WHERE id = ?1",
         id,
         container_id,
@@ -146,7 +150,70 @@ pub async fn set_container_id(
     )
     .execute(db)
     .await?;
+    Ok(res.rows_affected() > 0)
+}
+
+/// A permission grant of one user on one server.
+pub struct Grant {
+    pub user_id: i64,
+    pub username: String,
+    pub role: Role,
+    /// Raw permission bits.
+    pub permissions: i64,
+}
+
+/// All grants on a server, ordered by username.
+pub async fn list_grants(db: &SqlitePool, server_id: Uuid) -> sqlx::Result<Vec<Grant>> {
+    let server_id = server_id.to_string();
+    sqlx::query_as!(
+        Grant,
+        r#"SELECT p.user_id, u.username, u.role AS "role: Role", p.permissions
+           FROM server_permissions p
+           JOIN users u ON u.id = p.user_id
+           WHERE p.server_id = ?1
+           ORDER BY u.username COLLATE NOCASE, u.id"#,
+        server_id,
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Creates or replaces the grant of `user_id` on the server.
+pub async fn set_grant(
+    db: impl SqliteExecutor<'_>,
+    server_id: Uuid,
+    user_id: i64,
+    permissions: i64,
+) -> sqlx::Result<()> {
+    let server_id = server_id.to_string();
+    sqlx::query!(
+        r#"INSERT INTO server_permissions (user_id, server_id, permissions)
+           VALUES (?1, ?2, ?3)
+           ON CONFLICT (user_id, server_id) DO UPDATE SET permissions = excluded.permissions"#,
+        user_id,
+        server_id,
+        permissions,
+    )
+    .execute(db)
+    .await?;
     Ok(())
+}
+
+/// Returns `false` if the user had no grant.
+pub async fn delete_grant(
+    db: impl SqliteExecutor<'_>,
+    server_id: Uuid,
+    user_id: i64,
+) -> sqlx::Result<bool> {
+    let server_id = server_id.to_string();
+    let res = sqlx::query!(
+        "DELETE FROM server_permissions WHERE server_id = ?1 AND user_id = ?2",
+        server_id,
+        user_id,
+    )
+    .execute(db)
+    .await?;
+    Ok(res.rows_affected() > 0)
 }
 
 pub async fn find(db: &SqlitePool, id: Uuid) -> sqlx::Result<Option<ServerRecord>> {

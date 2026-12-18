@@ -5,12 +5,15 @@ use std::{
     sync::{Mutex, MutexGuard},
 };
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
+use tokio::sync::Notify;
 use uuid::Uuid;
 
 use super::{
-    ContainerInfo, ContainerSpec, ContainerState, DockerApi, DockerError, Health, Managed,
-    LABEL_MANAGED, LABEL_SERVER_ID,
+    ContainerInfo, ContainerSpec, ContainerState, ContainerStats, DockerApi, DockerError, Health,
+    Managed, LABEL_MANAGED, LABEL_SERVER_ID,
 };
 
 #[derive(Default)]
@@ -27,6 +30,11 @@ struct Inner {
     /// Operations in order, e.g. `start <id>`.
     calls: Vec<String>,
     pulled: Vec<String>,
+    stats: HashMap<String, ContainerStats>,
+    /// Image pulls wait for a permit while this is set.
+    pull_gate: Option<Arc<Notify>>,
+    /// `ensure_image` fails while this is set.
+    fail_pulls: bool,
 }
 
 impl FakeDocker {
@@ -53,9 +61,33 @@ impl FakeDocker {
                 labels,
                 state: ContainerState::Created,
                 health: Health::None,
+                ip: None,
             },
         );
         id
+    }
+
+    /// Sets the raw state and health of a container.
+    pub fn set_container_state(&self, id: &str, state: ContainerState, health: Health) {
+        if let Some(info) = self.lock().containers.get_mut(id) {
+            info.state = state;
+            info.health = health;
+        }
+    }
+
+    pub fn set_stats(&self, id: &str, stats: ContainerStats) {
+        self.lock().stats.insert(id.to_string(), stats);
+    }
+
+    /// Makes image pulls block until the returned handle is notified.
+    pub fn gate_pulls(&self) -> Arc<Notify> {
+        let gate = Arc::new(Notify::new());
+        self.lock().pull_gate = Some(gate.clone());
+        gate
+    }
+
+    pub fn fail_pulls(&self) {
+        self.lock().fail_pulls = true;
     }
 
     pub fn calls(&self) -> Vec<String> {
@@ -93,6 +125,16 @@ impl DockerApi for FakeDocker {
     }
 
     async fn ensure_image(&self, image: &str) -> Result<(), DockerError> {
+        let (gate, fail) = {
+            let inner = self.lock();
+            (inner.pull_gate.clone(), inner.fail_pulls)
+        };
+        if let Some(gate) = gate {
+            gate.notified().await;
+        }
+        if fail {
+            return Err(DockerError::Other("pull failed".to_string()));
+        }
         self.lock().pulled.push(image.to_string());
         Ok(())
     }
@@ -119,6 +161,14 @@ impl DockerApi for FakeDocker {
 
     async fn kill(&self, c: &Managed) -> Result<(), DockerError> {
         self.set_state("kill", c, ContainerState::Exited)
+    }
+
+    async fn stats(&self, c: &Managed) -> Result<ContainerStats, DockerError> {
+        self.lock()
+            .stats
+            .get(c.id())
+            .copied()
+            .ok_or_else(|| DockerError::Other("no stats".to_string()))
     }
 
     async fn remove(&self, c: &Managed) -> Result<(), DockerError> {

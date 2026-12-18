@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use crate::{auth::permissions::Permission, docker::DockerApi};
 
-fn create_body(name: &str, port: u16) -> Value {
+pub(super) fn create_body(name: &str, port: u16) -> Value {
     json!({
         "name": name,
         "type": "PAPER",
@@ -16,16 +16,38 @@ fn create_body(name: &str, port: u16) -> Value {
     })
 }
 
-async fn create_server(env: &TestEnv, admin: &str, name: &str, port: u16) -> Value {
+/// Creates a server and waits until its container has been created in the
+/// background. Returns the response of the create request.
+pub(super) async fn create_server(env: &TestEnv, admin: &str, name: &str, port: u16) -> Value {
     let res = Req::post("/api/v1/servers", Some(create_body(name, port)))
         .cookie(admin)
         .send(&env.app)
         .await;
     assert_eq!(res.status(), StatusCode::CREATED);
-    json_body(res).await
+    let server = json_body(res).await;
+    let id = server["id"].as_str().expect("id").to_string();
+    wait_for_status(env, admin, &id, "stopped").await;
+    server
 }
 
-async fn grant(env: &TestEnv, user_id: i64, server_id: &str, perms: &[Permission]) {
+/// Polls the server until it reports `expected` (at most ~5 s).
+pub(super) async fn wait_for_status(env: &TestEnv, cookie: &str, id: &str, expected: &str) {
+    let mut last = Value::Null;
+    for _ in 0..250 {
+        let res = Req::get(format!("/api/v1/servers/{id}"))
+            .cookie(cookie)
+            .send(&env.app)
+            .await;
+        last = json_body(res).await["status"].clone();
+        if last == expected {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("server never reached status {expected}, last: {last}");
+}
+
+pub(super) async fn grant(env: &TestEnv, user_id: i64, server_id: &str, perms: &[Permission]) {
     let bits: i64 = perms.iter().map(|p| *p as i64).sum();
     sqlx::query(
         "INSERT INTO server_permissions (user_id, server_id, permissions) VALUES (?1, ?2, ?3)",
@@ -38,7 +60,7 @@ async fn grant(env: &TestEnv, user_id: i64, server_id: &str, perms: &[Permission
     .expect("grant");
 }
 
-async fn container_id(env: &TestEnv, server_id: &str) -> String {
+pub(super) async fn container_id(env: &TestEnv, server_id: &str) -> String {
     sqlx::query_scalar("SELECT container_id FROM servers WHERE id = ?1")
         .bind(server_id)
         .fetch_one(&env.db)
@@ -55,7 +77,7 @@ async fn set_container_id(env: &TestEnv, server_id: &str, container: &str) {
         .expect("update");
 }
 
-fn delete_req(path: String, body: Value) -> Req {
+pub(super) fn delete_req(path: String, body: Value) -> Req {
     Req {
         method: "DELETE",
         ..Req::post(path, Some(body))
@@ -72,7 +94,13 @@ async fn admin_creates_and_controls_server() {
     assert_eq!(server["type"], "PAPER");
     assert_eq!(server["port"], 25570);
     assert_eq!(server["autopause"], true);
-    assert_eq!(server["status"], "stopped");
+    // The container is created in the background.
+    assert!(["creating", "stopped"].contains(&server["status"].as_str().expect("status")));
+    assert_eq!(server["can_delete"], true);
+    assert_eq!(
+        server["permissions"].as_array().expect("permissions").len(),
+        7
+    );
 
     // The secret never leaves the server.
     let rcon: String = sqlx::query_scalar("SELECT rcon_password FROM servers WHERE id = ?1")

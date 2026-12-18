@@ -36,6 +36,8 @@ pub enum Action {
     ServerRestart,
     ServerKill,
     ServerDelete,
+    ServerPermissionSet,
+    ServerPermissionRevoke,
 }
 
 impl Action {
@@ -60,6 +62,8 @@ impl Action {
             Self::ServerRestart => "server.restart",
             Self::ServerKill => "server.kill",
             Self::ServerDelete => "server.delete",
+            Self::ServerPermissionSet => "server.permission_set",
+            Self::ServerPermissionRevoke => "server.permission_revoke",
         }
     }
 }

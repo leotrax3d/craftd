@@ -7,6 +7,8 @@ mod db;
 mod docker;
 mod error;
 mod frontend;
+mod live;
+mod minecraft;
 mod state;
 
 use std::net::SocketAddr;
@@ -63,7 +65,8 @@ async fn main() -> anyhow::Result<()> {
     });
     let secrets = auth::totp::SecretBox::load_or_create(&config.data_dir)?;
     let paths = config::ServerPaths::resolve(&config)?;
-    let docker = docker::BollardDocker::connect().context("invalid Docker configuration")?;
+    let docker = docker::BollardDocker::connect(config.docker_network.clone())
+        .context("invalid Docker configuration")?;
     tokio::spawn({
         let docker = docker.clone();
         async move {
@@ -79,6 +82,7 @@ async fn main() -> anyhow::Result<()> {
         secrets,
         std::sync::Arc::new(docker),
         paths,
+        std::sync::Arc::new(minecraft::versions::MojangSource::new()),
     )?;
 
     let listener = tokio::net::TcpListener::bind(config.bind)

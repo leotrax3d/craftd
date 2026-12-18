@@ -131,7 +131,15 @@
       "user_totp_enable": "Enabled 2FA",
       "user_totp_disable": "Disabled 2FA",
       "user_totp_reset": "Reset 2FA",
-      "user_backup_codes_regenerate": "New backup codes"
+      "user_backup_codes_regenerate": "New backup codes",
+      "server_create": "Created server",
+      "server_start": "Started server",
+      "server_stop": "Stopped server",
+      "server_restart": "Restarted server",
+      "server_kill": "Killed server",
+      "server_delete": "Deleted server",
+      "server_permission_set": "Changed server access",
+      "server_permission_revoke": "Revoked server access"
     }
   },
   "errors": {
@@ -161,7 +169,23 @@
     "totp_already_enabled": "Two-factor authentication is already enabled.",
     "totp_not_enabled": "Two-factor authentication is not enabled.",
     "totp_setup_missing": "The setup has expired. Please start again.",
-    "cannot_reset_own_totp": "Disable your own two-factor authentication in your account security settings."
+    "cannot_reset_own_totp": "Disable your own two-factor authentication in your account security settings.",
+    "port_taken": "This port is already used by another server.",
+    "invalid_server_name": "Name must be 1–32 characters: letters, digits, space, _ . - (starting with a letter or digit).",
+    "invalid_port": "Port must be between 1024 and 65535.",
+    "invalid_memory": "Memory must be between 512 and 32768 MiB.",
+    "invalid_version": "Please choose a valid Minecraft version.",
+    "eula_not_accepted": "You must accept the Minecraft EULA.",
+    "container_missing": "The server's container does not exist.",
+    "container_not_managed": "The container is not managed by craftd for this server.",
+    "invalid_container_state": "The server's current state does not allow this action.",
+    "docker_unavailable": "Docker is not reachable. Check that craftd can access the Docker socket.",
+    "server_creating": "The server is still being created. Please wait a moment.",
+    "confirmation_required": "The action must be confirmed.",
+    "versions_unavailable": "The Minecraft version list is currently unavailable. Please try again later.",
+    "permissions_empty": "Select at least one permission.",
+    "admin_has_all_permissions": "Administrators already have every permission.",
+    "grant_not_found": "This user has no permissions on the server."
   },
   "account": {
     "currentPassword": "Current password",
@@ -191,6 +215,98 @@
       "copy": "Copy",
       "copied": "Copied",
       "download": "Download"
+    }
+  },
+  "servers": {
+    "menu": "Actions for {{name}}",
+    "port": "Port {{port}}",
+    "players": "Players",
+    "cpu": "CPU",
+    "ram": "RAM",
+    "start": "Start",
+    "stop": "Stop",
+    "restart": "Restart",
+    "empty": "You don't have access to any server yet. Ask an administrator.",
+    "emptyAdmin": "No servers yet. Create your first one.",
+    "failedHint": "Setting up the server failed. Check the craftd logs, then delete it and try again.",
+    "missingHint": "The server's container no longer exists. You can delete the server.",
+    "status": {
+      "running": "Running",
+      "sleeping": "Sleeping",
+      "starting": "Starting",
+      "stopped": "Stopped",
+      "stopping": "Stopping",
+      "restarting": "Restarting",
+      "paused": "Paused",
+      "creating": "Creating…",
+      "failed": "Failed",
+      "missing": "Container missing",
+      "unknown": "Unknown"
+    },
+    "types": {
+      "VANILLA": "Vanilla",
+      "PAPER": "Paper",
+      "FABRIC": "Fabric",
+      "FORGE": "Forge",
+      "NEOFORGE": "NeoForge"
+    },
+    "kill": {
+      "action": "Kill",
+      "title": "Kill {{name}}?",
+      "description": "The server process is terminated immediately without saving. Recent progress may be lost and the world could be damaged. Use Stop unless the server is stuck."
+    },
+    "delete": {
+      "action": "Delete server",
+      "title": "Delete {{name}}?",
+      "description": "The server is stopped and its container is removed. This cannot be undone.",
+      "keepData": "Keep world and files on disk",
+      "keepHint": "Only the server entry and its container are removed.",
+      "wipeHint": "The world and all files of this server are deleted permanently."
+    },
+    "create": {
+      "open": "Create server",
+      "title": "Create server",
+      "description": "The server image is downloaded in the background the first time, which can take a few minutes.",
+      "submit": "Create server",
+      "name": "Name",
+      "nameHint": "Up to {{max}} characters: letters, digits, space, _ . -",
+      "type": "Server software",
+      "version": "Minecraft version",
+      "latest": "Latest release {{version}}",
+      "snapshots": "Show snapshots and pre-releases",
+      "memory": "Memory (MiB)",
+      "memoryHint": "{{min}}–{{max}} MiB",
+      "port": "Port",
+      "portHint": "{{min}}–{{max}}, unique per server",
+      "autopause": "Sleep when nobody is online",
+      "autopauseHint": "Suspends the server while it is empty to save power. The next player to connect wakes it up.",
+      "eula": "I accept the Minecraft EULA.",
+      "eulaLink": "Read the EULA"
+    },
+    "validation": {
+      "name": "Name must be 1–{{max}} characters: letters, digits, space, _ . - (starting with a letter or digit).",
+      "version": "Please choose a valid Minecraft version.",
+      "port": "Port must be between {{portMin}} and {{portMax}}.",
+      "memory": "Memory must be between {{memoryMin}} and {{memoryMax}} MiB.",
+      "eula": "You must accept the Minecraft EULA."
+    },
+    "access": {
+      "menu": "Manage access",
+      "title": "Access to {{name}}",
+      "description": "Choose what each user may do on this server. Administrators can always do everything.",
+      "noUsers": "There are no moderators or viewers yet. Create users on the Users page first.",
+      "owner": "Owner",
+      "ownerHint": "The owner has all permissions on this server.",
+      "viewerHint": "Viewers are always read-only.",
+      "permissions": {
+        "view": "View",
+        "console": "Console",
+        "control": "Start/stop",
+        "files": "Files",
+        "players": "Players",
+        "backups": "Backups",
+        "settings": "Settings"
+      }
     }
   }
 }

@@ -11,27 +11,31 @@ use bollard::{
     },
     query_parameters::{
         CreateContainerOptions, CreateImageOptions, KillContainerOptions, RemoveContainerOptions,
-        RestartContainerOptions, StopContainerOptions,
+        RestartContainerOptions, StatsOptionsBuilder, StopContainerOptions,
     },
     Docker,
 };
 use futures_util::StreamExt;
 
 use super::{
-    ContainerInfo, ContainerSpec, ContainerState, DockerApi, DockerError, Health, Managed,
-    MINECRAFT_PORT, STOP_TIMEOUT_SECS,
+    ContainerInfo, ContainerSpec, ContainerState, ContainerStats, DockerApi, DockerError, Health,
+    Managed, MINECRAFT_PORT, STOP_TIMEOUT_SECS,
 };
 
 /// Docker client. Connects lazily, using `DOCKER_HOST` or the local socket.
 #[derive(Clone)]
 pub struct BollardDocker {
     docker: Docker,
+    /// Docker network new server containers join (`CRAFTD_DOCKER_NETWORK`).
+    /// `None` uses Docker's default bridge network.
+    network: Option<String>,
 }
 
 impl BollardDocker {
-    pub fn connect() -> anyhow::Result<Self> {
+    pub fn connect(network: Option<String>) -> anyhow::Result<Self> {
         Ok(Self {
             docker: Docker::connect_with_defaults()?,
+            network,
         })
     }
 
@@ -52,6 +56,25 @@ fn map_err(e: BollardError) -> DockerError {
         } => DockerError::Conflict(message),
         other => DockerError::Other(other.to_string()),
     }
+}
+
+/// The container's address on `preferred`, or on any network.
+fn container_ip(
+    networks: &HashMap<String, bollard::models::EndpointSettings>,
+    preferred: Option<&str>,
+) -> Option<std::net::IpAddr> {
+    let ip_of = |e: &bollard::models::EndpointSettings| {
+        e.ip_address
+            .as_deref()
+            .and_then(|ip| ip.parse::<std::net::IpAddr>().ok())
+    };
+    if let Some(ip) = preferred.and_then(|n| networks.get(n)).and_then(ip_of) {
+        return Some(ip);
+    }
+    // Deterministic choice if several networks are attached.
+    let mut names: Vec<&String> = networks.keys().collect();
+    names.sort();
+    names.into_iter().find_map(|n| ip_of(&networks[n]))
 }
 
 fn image_parts(image: &str) -> (&str, &str) {
@@ -91,11 +114,16 @@ impl DockerApi for BollardDocker {
             Some(HealthStatusEnum::UNHEALTHY) => Health::Unhealthy,
             _ => Health::None,
         };
+        let ip = res
+            .network_settings
+            .and_then(|n| n.networks)
+            .and_then(|nets| container_ip(&nets, self.network.as_deref()));
         Ok(Some(ContainerInfo {
             id: res.id.unwrap_or_default(),
             labels: res.config.and_then(|c| c.labels).unwrap_or_default(),
             state: status,
             health,
+            ip,
         }))
     }
 
@@ -152,6 +180,7 @@ impl DockerApi for BollardDocker {
             // Autopause uses knockd to wake the server, which needs raw
             // sockets (not granted by every runtime by default).
             cap_add: spec.autopause.then(|| vec!["NET_RAW".to_string()]),
+            network_mode: self.network.clone(),
             security_opt: Some(vec!["no-new-privileges:true".to_string()]),
             // Keep container logs from filling the disk.
             log_config: Some(HostConfigLogConfig {
@@ -225,6 +254,41 @@ impl DockerApi for BollardDocker {
             .map_err(map_err)
     }
 
+    async fn stats(&self, c: &Managed) -> Result<ContainerStats, DockerError> {
+        let options = StatsOptionsBuilder::new()
+            .stream(false)
+            .one_shot(true)
+            .build();
+        let mut stream = self.docker.stats(c.id(), Some(options));
+        let sample = match stream.next().await {
+            Some(Ok(sample)) => sample,
+            Some(Err(e)) => return Err(map_err(e)),
+            None => return Err(DockerError::Other("empty stats response".to_string())),
+        };
+        let memory = sample.memory_stats.unwrap_or_default();
+        let usage = memory.usage.unwrap_or_default();
+        // Like `docker stats`: page cache that can be reclaimed does not
+        // count (`inactive_file` on cgroup v2, `total_inactive_file` on v1).
+        let cache = memory
+            .stats
+            .as_ref()
+            .and_then(|s| {
+                s.get("inactive_file")
+                    .or_else(|| s.get("total_inactive_file"))
+            })
+            .copied()
+            .unwrap_or_default();
+        Ok(ContainerStats {
+            cpu_total_ns: sample
+                .cpu_stats
+                .and_then(|c| c.cpu_usage)
+                .and_then(|u| u.total_usage)
+                .unwrap_or_default(),
+            memory_used_bytes: usage.saturating_sub(cache),
+            memory_limit_bytes: memory.limit.unwrap_or_default(),
+        })
+    }
+
     async fn remove(&self, c: &Managed) -> Result<(), DockerError> {
         let options = RemoveContainerOptions {
             force: true,
@@ -240,7 +304,32 @@ impl DockerApi for BollardDocker {
 
 #[cfg(test)]
 mod tests {
-    use super::image_parts;
+    use super::{container_ip, image_parts};
+    use bollard::models::EndpointSettings;
+    use std::collections::HashMap;
+
+    #[test]
+    fn picks_container_ip() {
+        let net = |ip: &str| EndpointSettings {
+            ip_address: Some(ip.to_string()),
+            ..Default::default()
+        };
+        let nets = HashMap::from([
+            ("bridge".to_string(), net("172.17.0.2")),
+            ("craftd".to_string(), net("172.20.0.5")),
+            ("none".to_string(), net("")),
+        ]);
+        assert_eq!(
+            container_ip(&nets, Some("craftd")),
+            Some("172.20.0.5".parse().expect("ip"))
+        );
+        // Unknown preferred network: fall back to the first by name.
+        assert_eq!(
+            container_ip(&nets, Some("other")),
+            Some("172.17.0.2".parse().expect("ip"))
+        );
+        assert_eq!(container_ip(&HashMap::new(), None), None);
+    }
 
     #[test]
     fn splits_image_reference() {

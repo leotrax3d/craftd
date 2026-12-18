@@ -3,4 +3,4 @@
 /**
  * Container state as craftd sees it.
  */
-export type ServerStatus = "running" | "starting" | "stopped" | "stopping" | "restarting" | "paused" | "missing" | "unknown";
+export type ServerStatus = "running" | "starting" | "sleeping" | "stopped" | "stopping" | "restarting" | "paused" | "creating" | "failed" | "missing" | "unknown";

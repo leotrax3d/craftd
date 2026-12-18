@@ -19,6 +19,7 @@ create the first administrator account; afterwards the wizard is disabled.
 | `CRAFTD_DATA_DIR` | `/data` | SQLite DB (`craftd.db`), 2FA key (`totp.key`), server data, backups |
 | `CRAFTD_PUBLIC_URL` | – | the URL you open craftd at, e.g. `https://craftd.example.com` |
 | `CRAFTD_HOST_DATA_DIR` | – | absolute path of `CRAFTD_DATA_DIR` on the Docker host; required when craftd itself runs in a container (see below) |
+| `CRAFTD_DOCKER_NETWORK` | – | Docker network server containers join; set it to the network craftd runs in so craftd can read player counts (the provided compose file does) |
 | `CRAFTD_LOG` | `info` | log level |
 | `DOCKER_HOST` | local socket | Docker connection |
 
@@ -55,6 +56,38 @@ Container defaults:
   stopping waits up to 60 s for the world to be saved.
 - Deleting a server requires an explicit confirmation and can keep the
   server's files on disk.
+- Creating a server returns immediately with status `creating`; the image
+  pull and container setup run in the background (a failure shows as
+  `failed`, and the server can be deleted).
+
+### Server status, players and resource use
+
+The server list shows, per server, status, players, CPU and RAM. The UI makes
+one request (`GET /api/v1/servers/status`) every 5 s while the browser tab is
+visible. How the values are determined (cheap, and never waking a sleeping
+server):
+
+- **Status:** from `docker inspect` (running, starting while the image health
+  check is pending, stopped, ...). **Sleeping** means the container runs but
+  itzg's autopause has suspended the server: craftd looks for the
+  `.paused` file the image keeps in `/data` while paused (one `stat` through
+  the bind mount, no Docker exec). The file only counts while the container
+  is running.
+- **Players:** Minecraft server list ping, only for servers that are running
+  and awake (a connection would wake a sleeping server). craftd connects to
+  the container's address on its Docker network and falls back to the
+  published port on `127.0.0.1`. When craftd runs in a container it needs to
+  share a network with the servers: set `CRAFTD_DOCKER_NETWORK` to that network
+  (the compose file uses a network named `craftd`). Otherwise players show as
+  `–`.
+- **CPU and RAM:** one non-streaming Docker stats request per running server.
+  CPU is the difference between two polls (percent of one core), so it appears
+  from the second poll on. RAM excludes reclaimable page cache.
+- **Minecraft versions** for the create dialog come from Mojang's version
+  manifest (`GET /api/v1/minecraft/versions`, releases only unless
+  `?snapshots=true`), cached in memory for one hour; if Mojang cannot be
+  reached the last list is served. This is the only outgoing connection craftd
+  makes by itself.
 
 ### Login, cookies and `CRAFTD_PUBLIC_URL`
 
@@ -97,13 +130,16 @@ Container defaults:
   administrators, may delete it.
 - **Moderator:** only sees servers they own or were given access to; per
   server it can be granted any of: view, console, control, files, players,
-  backups, settings.
+  backups, settings. Administrators grant them from the server card menu
+  (**Manage access**) or via `PUT/DELETE /api/v1/servers/{id}/permissions/{user_id}`;
+  every change is audit-logged. The UI hides actions a user may not perform
+  (each server in the API lists the user's effective `permissions`).
 - **Viewer:** like a moderator, but always read-only (view only).
 - Resetting a user's password signs out all of that user's sessions; deleting
   a user signs them out immediately.
 - The audit log records sign-ins (including failed ones), sign-outs, 2FA
   changes, backup code use, user management and server actions (create,
-  start, stop, restart, kill, delete) with user, time and client IP (never
+  start, stop, restart, kill, delete, permission changes) with user, time and client IP (never
   passwords). Entries
   are kept for 365 days.
 

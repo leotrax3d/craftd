@@ -28,7 +28,9 @@
 //! }
 //! ```
 
+use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
+use ts_rs::TS;
 use uuid::Uuid;
 
 use crate::{
@@ -41,7 +43,9 @@ use crate::{
 
 /// A single permission on a server. The discriminant is its bit in
 /// `server_permissions.permissions`; never renumber existing variants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
 #[allow(dead_code)] // some permissions are used by later features
 pub enum Permission {
     /// See the server, its status and logs.
@@ -67,6 +71,31 @@ pub struct Permissions(u32);
 impl Permissions {
     pub const NONE: Self = Self(0);
     pub const ALL: Self = Self((1 << 7) - 1);
+
+    /// The permission set containing exactly `perms`, plus [`Permission::View`]
+    /// if it is not empty (every permission implies it).
+    pub fn from_list(perms: &[Permission]) -> Self {
+        let set = perms.iter().fold(Self::NONE, |s, p| s.with(*p));
+        if set.is_empty() {
+            set
+        } else {
+            set.with(Permission::View)
+        }
+    }
+
+    /// The raw bits as stored in `server_permissions.permissions`.
+    pub fn bits(self) -> i64 {
+        i64::from(self.0)
+    }
+
+    /// The contained permissions in a stable order.
+    pub fn list(self) -> Vec<Permission> {
+        use Permission::*;
+        [View, Console, Control, Files, Players, Backups, Settings]
+            .into_iter()
+            .filter(|p| self.contains(*p))
+            .collect()
+    }
 
     /// From the database column; unknown bits are dropped.
     pub fn from_bits(bits: i64) -> Self {
@@ -154,6 +183,20 @@ mod tests {
         }
         assert_eq!(Permissions::from_bits(i64::MAX), Permissions::ALL);
         assert_eq!(Permissions::from_bits(1 << 20), Permissions::NONE);
+    }
+
+    #[test]
+    fn lists_and_bits_roundtrip() {
+        assert!(Permissions::from_list(&[]).is_empty());
+        // Any permission implies View.
+        let p = Permissions::from_list(&[Control, Console, Control]);
+        assert_eq!(p.list(), [View, Console, Control]);
+        assert_eq!(Permissions::from_bits(p.bits()), p);
+        assert_eq!(Permissions::ALL.list().len(), EVERY.len());
+        assert_eq!(
+            serde_json::to_string(&Permissions::ALL.list()).expect("json"),
+            r#"["view","console","control","files","players","backups","settings"]"#
+        );
     }
 
     #[test]
