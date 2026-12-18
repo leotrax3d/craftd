@@ -30,6 +30,8 @@ const FilesPage = lazy(() => import('@/features/files/FilesPage'))
 /** The per-server backup page is loaded on first use. */
 const ServerBackupsPage = lazy(() => import('@/features/backups/ServerBackupsPage'))
 const SchedulesPage = lazy(() => import('@/features/schedules/SchedulesPage'))
+/** Modrinth search and install, loaded on first use. */
+const ModsPage = lazy(() => import('@/features/mods/ModsPage'))
 
 /** An expired session on any request sends the user back to the login page. */
 function onApiError(error: Error) {
@@ -89,6 +91,14 @@ function App() {
                 element={
                   <Suspense fallback={<PageLoading />}>
                     <SchedulesPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="servers/:id/mods"
+                element={
+                  <Suspense fallback={<PageLoading />}>
+                    <ModsPage />
                   </Suspense>
                 }
               />

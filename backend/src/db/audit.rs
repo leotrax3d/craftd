@@ -65,6 +65,9 @@ pub enum Action {
     /// craftd gave up restarting a crashed server (no actor).
     ServerCrashed,
     BackupSettingsUpdate,
+    ServerModInstall,
+    ServerModUpdate,
+    ServerModRemove,
 }
 
 impl Action {
@@ -115,6 +118,9 @@ impl Action {
             Self::ServerCrashRestart => "server.crash_restart",
             Self::ServerCrashed => "server.crashed",
             Self::BackupSettingsUpdate => "backup.settings_update",
+            Self::ServerModInstall => "server.mod_install",
+            Self::ServerModUpdate => "server.mod_update",
+            Self::ServerModRemove => "server.mod_remove",
         }
     }
 }

@@ -9,6 +9,7 @@ import {
   MoreVertical,
   Play,
   RotateCw,
+  Package,
   ShieldCheck,
   Settings,
   Skull,
@@ -70,6 +71,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
   const showBackups = server.permissions.includes('backups') && showConsole
   const showSchedules =
     (server.permissions.includes('settings') || server.permissions.includes('backups')) && showConsole
+  const showMods = server.permissions.includes('settings') && showConsole
   const showKill = canControl && isRunning
   const showMenu = showKill || server.can_delete || isAdmin
 
@@ -225,6 +227,12 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
             <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/schedules`} />}>
               <CalendarClock />
               {t('servers.schedulesPage')}
+            </Button>
+          )}
+          {showMods && (
+            <Button variant="outline" size="sm" render={<Link to={`/servers/${server.id}/mods`} />}>
+              <Package />
+              {t('servers.modsPage')}
             </Button>
           )}
           {showSettings && (

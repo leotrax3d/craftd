@@ -10,6 +10,11 @@ const FETCH_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// HTTPS-only client for Mojang's public APIs (no redirects, short timeout).
 pub fn http_agent() -> ureq::Agent {
+    http_agent_with(concat!("craftd/", env!("CARGO_PKG_VERSION")), FETCH_TIMEOUT)
+}
+
+/// Like [`http_agent`], with its own `User-Agent` and total timeout.
+pub fn http_agent_with(user_agent: &str, timeout: Duration) -> ureq::Agent {
     // The deprecation is about missing post-quantum key exchange, which
     // does not matter for downloading a public manifest.
     #[allow(deprecated)]
@@ -22,8 +27,8 @@ pub fn http_agent() -> ureq::Agent {
         .tls_config(tls)
         .https_only(true)
         .max_redirects(0)
-        .timeout_global(Some(FETCH_TIMEOUT))
-        .user_agent(concat!("craftd/", env!("CARGO_PKG_VERSION")))
+        .timeout_global(Some(timeout))
+        .user_agent(user_agent)
         .build()
         .into()
 }

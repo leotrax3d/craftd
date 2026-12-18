@@ -164,7 +164,10 @@
       "server_schedule_run": "Zeitplan ausgeführt",
       "server_crash_policy": "Absturzbehandlung geändert",
       "server_crash_restart": "Nach Absturz neu gestartet",
-      "server_crashed": "Server abgestürzt"
+      "server_crashed": "Server abgestürzt",
+      "server_mod_install": "Mod oder Plugin installiert",
+      "server_mod_update": "Mod oder Plugin aktualisiert",
+      "server_mod_remove": "Mod oder Plugin entfernt"
     }
   },
   "errors": {
@@ -261,7 +264,29 @@
     "schedule_not_found": "Dieser Zeitplan existiert nicht mehr.",
     "invalid_crash_policy": "Versuche müssen 1–20 und das Zeitfenster 1–1440 Minuten sein.",
     "server_missing": "Der Server existiert nicht mehr.",
-    "docker_error": "Docker hat die Anfrage nicht angenommen."
+    "docker_error": "Docker hat die Anfrage nicht angenommen.",
+    "modrinth_rate_limited": "Modrinth hat craftd gebeten, langsamer zu machen. Bitte versuche es in einer Minute erneut.",
+    "modrinth_not_found": "Dieses Projekt oder diese Version wurde auf Modrinth nicht gefunden.",
+    "modrinth_unavailable": "Modrinth ist gerade nicht erreichbar. Bitte versuche es später erneut.",
+    "invalid_modrinth_input": "Diese Modrinth-Projekt- oder Versions-ID ist ungültig.",
+    "no_mod_support": "Vanilla-Server können keine Mods oder Plugins laden. Nutze Paper, Fabric, Forge oder NeoForge.",
+    "not_a_mod": "Dieses Modrinth-Projekt ist keine Mod und kein Plugin.",
+    "mod_already_installed": "Dieses Projekt ist bereits installiert. Nutze stattdessen die Aktualisierung.",
+    "mod_not_installed": "Dieses Projekt ist nicht installiert.",
+    "mod_up_to_date": "Die neueste kompatible Version ist bereits installiert.",
+    "incompatible_version": "Diese Version passt nicht zum Loader und zur Minecraft-Version des Servers.",
+    "no_compatible_version": "Keine Version dieses Projekts passt zum Loader und zur Minecraft-Version des Servers.",
+    "no_jar_file": "Diese Version hat keine herunterladbare Datei.",
+    "mod_too_large": "Die Datei ist größer als erlaubt.",
+    "mod_hash_mismatch": "Der Download stimmte nicht mit seiner Prüfsumme überein und wurde verworfen.",
+    "mod_url_not_allowed": "Die Download-Adresse liegt nicht im CDN von Modrinth und wurde abgelehnt.",
+    "unsafe_filename": "Der Dateiname ist nicht erlaubt, die Datei wurde nicht installiert.",
+    "mod_file_exists": "Im Ordner existiert bereits eine Datei mit diesem Namen.",
+    "minecraft_versions_unavailable": "Die Minecraft-Version des Servers konnte nicht ermittelt werden. Bitte versuche es später erneut.",
+    "not_a_modpack": "Dieses Modrinth-Projekt ist kein Modpack.",
+    "invalid_modpack_version": "Diese Version gehört nicht zum Modpack.",
+    "unsupported_modpack_loader": "Unterstützt werden nur Fabric-, Forge- und NeoForge-Modpacks.",
+    "unsupported_modpack_version": "Das Modpack nennt keine nutzbare Minecraft-Version."
   },
   "account": {
     "currentPassword": "Aktuelles Passwort",
@@ -358,14 +383,17 @@
       "autopause": "Schlafen, wenn niemand online ist",
       "autopauseHint": "Hält den Server an, solange er leer ist, und spart so Strom. Der nächste Spieler weckt ihn auf.",
       "eula": "Ich akzeptiere die Minecraft-EULA.",
-      "eulaLink": "EULA lesen"
+      "eulaLink": "EULA lesen",
+      "modpack": "Modrinth-Modpack verwenden",
+      "modpackHint": "Das Modpack bestimmt Server-Software und Minecraft-Version. Es wird beim ersten Start des Servers installiert."
     },
     "validation": {
       "name": "Der Name muss 1–{{max}} Zeichen lang sein: Buchstaben, Ziffern, Leerzeichen, _ . - (beginnend mit Buchstabe oder Ziffer).",
       "version": "Bitte wähle eine gültige Minecraft-Version.",
       "port": "Der Port muss zwischen {{portMin}} und {{portMax}} liegen.",
       "memory": "Der Arbeitsspeicher muss zwischen {{memoryMin}} und {{memoryMax}} MiB liegen.",
-      "eula": "Du musst die Minecraft-EULA akzeptieren."
+      "eula": "Du musst die Minecraft-EULA akzeptieren.",
+      "modpack": "Suche ein Modpack und wähle eine Version. Unterstützt werden nur Fabric-, Forge- und NeoForge-Packs."
     },
     "access": {
       "menu": "Zugriff verwalten",
@@ -391,7 +419,8 @@
     "filesPage": "Dateien",
     "backupsPage": "Backups",
     "crashedHint": "Der Server ist abgestürzt. Starte ihn erneut, sobald die Ursache behoben ist.",
-    "schedulesPage": "Zeitpläne"
+    "schedulesPage": "Zeitpläne",
+    "modsPage": "Mods"
   },
   "console": {
     "title": "Konsole: {{name}}",
@@ -921,5 +950,56 @@
       "saved": "Absturzbehandlung gespeichert.",
       "invalid": "Versuche: 1–20. Zeitfenster: 1–1440 Minuten."
     }
+  },
+  "mods": {
+    "back": "Zurück zu den Servern",
+    "title": "Mods und Plugins: {{name}}",
+    "unsupported": "Vanilla-Server können keine Mods oder Plugins laden. Erstelle einen Paper-Server für Plugins oder einen Fabric-, Forge- oder NeoForge-Server für Mods.",
+    "modpack": {
+      "placeholder": "Modpacks suchen",
+      "search": "Suchtext für Modpacks",
+      "version": "Version von {{title}}",
+      "noVersions": "Dieses Modpack hat keine Version, die craftd ausführen kann."
+    },
+    "done": "{{title}} {{version}} ist bereit. Starte den Server neu, um es zu laden.",
+    "dependencies": "Benötigte Abhängigkeiten (separat installieren):",
+    "dependencyInstalled": "{{title}} (installiert)",
+    "installed": {
+      "title": {
+        "mods": "Installierte Mods",
+        "plugins": "Installierte Plugins"
+      },
+      "description": "Dateien im Ordner {{folder}}, die über craftd installiert wurden.",
+      "empty": "Über craftd ist noch nichts installiert."
+    },
+    "checkUpdates": "Nach Updates suchen",
+    "allUpToDate": "Alles ist auf dem neuesten Stand.",
+    "updatesAvailable_one": "{{count}} Update verfügbar.",
+    "updatesAvailable_other": "{{count}} Updates verfügbar.",
+    "newVersion": "{{version}} verfügbar",
+    "update": "Aktualisieren",
+    "install": "Installieren",
+    "installedBadge": "Installiert",
+    "restartHint": "Starte den Server neu, damit die Änderungen wirksam werden.",
+    "remove": {
+      "label": "{{title}} entfernen",
+      "title": "{{title}} entfernen?",
+      "description": "Die Datei {{file}} wird vom Server gelöscht. Daten dieser Mod auf dem Server bleiben erhalten.",
+      "action": "Entfernen"
+    },
+    "search": {
+      "title": "Auf Modrinth suchen",
+      "description": "Es werden nur Projekte für {{loader}} und Minecraft {{version}} angezeigt.",
+      "placeholder": "Mods und Plugins suchen",
+      "label": "Suchtext",
+      "submit": "Suchen",
+      "empty": "Nichts gefunden.",
+      "by": "von {{author}}",
+      "downloads": "{{count}} Downloads",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "page": "Seite {{page}} von {{pages}}"
+    },
+    "attribution": "Mods und Plugins stammen von Modrinth. Jeder Download wird mit seiner SHA-512-Prüfsumme geprüft."
   }
 }

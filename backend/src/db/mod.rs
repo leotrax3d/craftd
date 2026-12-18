@@ -2,6 +2,7 @@
 
 pub mod audit;
 pub mod backups;
+pub mod mods;
 pub mod schedules;
 pub mod servers;
 pub mod settings;

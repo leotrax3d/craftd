@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ServerType } from '@/api/types/ServerType'
 import { FormDialog } from '@/components/FormDialog'
+import { modpackServerType } from '@/features/mods/format'
+import { ModpackPicker, type ModpackChoice } from '@/features/mods/ModpackPicker'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -34,6 +36,8 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
   const [port, setPort] = useState(String(suggestPort(props.usedPorts)))
   const [autopause, setAutopause] = useState(true)
   const [eula, setEula] = useState(false)
+  const [useModpack, setUseModpack] = useState(false)
+  const [modpack, setModpack] = useState<ModpackChoice>()
   const [invalid, setInvalid] = useState<string>()
 
   const typeItems = Object.fromEntries(SERVER_TYPES.map((s) => [s, t(`servers.types.${s}`)]))
@@ -45,7 +49,14 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
   const versionValue = version in versionItems ? version : LATEST
 
   const submit = () => {
-    const form = { name, version: versionValue, port: Number(port), memoryMb: Number(memory) }
+    const packType = modpack && modpackServerType(modpack.version.loaders)
+    const packVersion = modpack?.version.game_versions[0]
+    const form = {
+      name,
+      version: useModpack ? (packVersion ?? versionValue) : versionValue,
+      port: Number(port),
+      memoryMb: Number(memory),
+    }
     const field = validateCreateForm(form)
     const problem = field
       ? t(`servers.validation.${field}`, {
@@ -63,8 +74,13 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
     create.mutate(
       {
         name: name.trim(),
-        type,
-        version: versionValue,
+        // With a modpack the backend takes type and version from the pack.
+        type: useModpack ? (packType ?? type) : type,
+        version: form.version,
+        modpack:
+          useModpack && modpack
+            ? { project_id: modpack.project.project_id, version_id: modpack.version.id }
+            : undefined,
         port: form.port,
         memory_mb: form.memoryMb,
         autopause,
@@ -98,6 +114,17 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
         hint={t('servers.create.nameHint', { max: NAME_MAX })}
         autoFocus
       />
+      <label className="flex items-start gap-2 text-sm">
+        <Checkbox checked={useModpack} onCheckedChange={setUseModpack} className="mt-0.5" />
+        <span>
+          {t('servers.create.modpack')}
+          <span className="block text-muted-foreground">{t('servers.create.modpackHint')}</span>
+        </span>
+      </label>
+      {useModpack ? (
+        <ModpackPicker onChange={setModpack} />
+      ) : (
+        <>
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor="server-type">{t('servers.create.type')}</Label>
@@ -138,6 +165,8 @@ export function CreateServerDialog(props: { usedPorts: readonly number[]; onClos
         <Checkbox checked={snapshots} onCheckedChange={setSnapshots} />
         {t('servers.create.snapshots')}
       </label>
+        </>
+      )}
       <div className="grid grid-cols-2 gap-4">
         <NumberField
           id="server-memory"

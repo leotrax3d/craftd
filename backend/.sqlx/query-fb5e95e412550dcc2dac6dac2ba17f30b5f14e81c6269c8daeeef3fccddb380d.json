@@ -1,0 +1,122 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT project_id, slug, title, version_id, version_number, folder, filename, sha512,\n                  installed_at\n           FROM server_mods WHERE server_id = ?1\n           ORDER BY title COLLATE NOCASE, project_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "project_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "server_mods",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "name": "slug",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "server_mods",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "name": "title",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "server_mods",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "name": "version_id",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "server_mods",
+            "name": "version_id"
+          }
+        }
+      },
+      {
+        "name": "version_number",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "server_mods",
+            "name": "version_number"
+          }
+        }
+      },
+      {
+        "name": "folder",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "server_mods",
+            "name": "folder"
+          }
+        }
+      },
+      {
+        "name": "filename",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "server_mods",
+            "name": "filename"
+          }
+        }
+      },
+      {
+        "name": "sha512",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "server_mods",
+            "name": "sha512"
+          }
+        }
+      },
+      {
+        "name": "installed_at",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "server_mods",
+            "name": "installed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "fb5e95e412550dcc2dac6dac2ba17f30b5f14e81c6269c8daeeef3fccddb380d"
+}

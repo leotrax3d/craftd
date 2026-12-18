@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE server_mods\n           SET version_id = ?3, version_number = ?4, filename = ?5, sha512 = ?6, installed_at = ?7\n           WHERE server_id = ?1 AND project_id = ?2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "d51ca6bcc0a80c623eb1a6096a023a26be57d18593bc6993efecd208577e329e"
+}

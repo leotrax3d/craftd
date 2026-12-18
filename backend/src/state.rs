@@ -12,6 +12,7 @@ use crate::{
     docker::DockerApi,
     live::{CpuTracker, Provisioning},
     minecraft::versions::{ManifestSource, VersionCache, CACHE_TTL},
+    modrinth::{http::Transport, Client as ModrinthClient},
     players::mojang::{ProfileCache, ProfileSource},
     scheduler::{crash::CrashState, Wake},
 };
@@ -49,6 +50,8 @@ pub struct AppState {
     pub scheduler: Wake,
     /// Stops craftd requested and restart attempts, for crash handling.
     pub crash: CrashState,
+    /// Modrinth API client with its caches.
+    pub modrinth: ModrinthClient,
 }
 
 impl AppState {
@@ -63,6 +66,7 @@ impl AppState {
         profiles: Arc<dyn ProfileSource>,
         max_upload_bytes: u64,
         trusted_proxies: TrustedProxies,
+        modrinth: Arc<dyn Transport>,
     ) -> anyhow::Result<SharedState> {
         Ok(Arc::new(Self {
             db,
@@ -83,6 +87,7 @@ impl AppState {
             backups: BackupManager::default(),
             scheduler: Wake::default(),
             crash: CrashState::default(),
+            modrinth: ModrinthClient::new(modrinth),
         }))
     }
 }

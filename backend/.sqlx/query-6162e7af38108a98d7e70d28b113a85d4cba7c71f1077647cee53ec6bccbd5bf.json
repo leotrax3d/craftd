@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO server_modpacks (server_id, project_id, version_id, title)\n         VALUES (?1, ?2, ?3, ?4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "6162e7af38108a98d7e70d28b113a85d4cba7c71f1077647cee53ec6bccbd5bf"
+}

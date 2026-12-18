@@ -12,6 +12,7 @@ mod files;
 mod frontend;
 mod live;
 mod minecraft;
+mod modrinth;
 mod players;
 mod properties;
 mod rcon;
@@ -98,6 +99,7 @@ async fn main() -> anyhow::Result<()> {
         std::sync::Arc::new(players::mojang::MojangProfiles::new()),
         config.max_upload_bytes,
         config.trusted_proxies.clone(),
+        std::sync::Arc::new(modrinth::http::UreqTransport::new()),
     )?;
 
     backups::job::recover(&state)

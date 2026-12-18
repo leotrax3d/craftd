@@ -39,10 +39,10 @@ stay out of the way on anything from a Raspberry Pi to a small hosting box.
 
 **Backups and schedules**
 - Manual and scheduled `.tar.zst` backups with retention and one-click restore ([docs](docs/backups.md))
-- Per-server schedules for restarts, backups and RCON commands, with in-game announcements before restarts
+- Per-server schedules for restarts, backups and RCON commands, with in-game announcements before restarts and automatic restarts after crashes ([docs](docs/scheduling.md))
 
 **Modrinth**
-- Search and install mods, plugins and modpacks filtered by loader and version (coming in this release)
+- Search and install mods, plugins and modpacks filtered by loader and version, with one-click updates ([docs](docs/mods.md))
 
 **Users and security**
 - First-run setup wizard, roles (Administrator, Moderator, Viewer) and per-server permissions
@@ -324,7 +324,10 @@ server):
   manifest (`GET /api/v1/minecraft/versions`, releases only unless
   `?snapshots=true`), cached in memory for one hour; if Mojang cannot be
   reached the last list is served. This is the only outgoing connection craftd
-  makes by itself.
+  makes by itself (Modrinth is contacted only when you use it).
+- **Modrinth** (mods, plugins, modpacks): see [docs/mods.md](docs/mods.md). craftd
+  also connects to `api.modrinth.com` and `cdn.modrinth.com` when you use the
+  Mods page or pick a modpack.
 
 ### Login, cookies and `CRAFTD_PUBLIC_URL`
 
