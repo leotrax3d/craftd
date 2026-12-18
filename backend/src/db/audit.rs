@@ -1,0 +1,163 @@
+//! Audit log: who did what, when, from where.
+//!
+//! Entries are written for authentication and user-management actions.
+//! They must never contain secrets (passwords, hashes, tokens).
+
+use std::net::IpAddr;
+
+use serde::Serialize;
+use sqlx::{SqliteExecutor, SqlitePool};
+use ts_rs::TS;
+
+use super::users::User;
+
+/// Entries older than this are deleted by the hourly cleanup.
+pub const RETENTION_DAYS: i64 = 365;
+
+/// Stable action codes (translated in the UI under `audit.actions.*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Setup,
+    Login,
+    LoginFailed,
+    Logout,
+    UserCreate,
+    UserRoleChange,
+    UserPasswordReset,
+    UserDelete,
+}
+
+impl Action {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Setup => "auth.setup",
+            Self::Login => "auth.login",
+            Self::LoginFailed => "auth.login_failed",
+            Self::Logout => "auth.logout",
+            Self::UserCreate => "user.create",
+            Self::UserRoleChange => "user.role_change",
+            Self::UserPasswordReset => "user.password_reset",
+            Self::UserDelete => "user.delete",
+        }
+    }
+}
+
+/// A new audit log entry.
+pub struct NewEntry<'a> {
+    pub action: Action,
+    pub actor: Option<&'a User>,
+    /// Target user of the action (id, username), if any.
+    pub target: Option<(i64, &'a str)>,
+    /// Short non-secret detail, e.g. `viewer -> admin`.
+    pub details: Option<String>,
+    pub ip: Option<IpAddr>,
+}
+
+impl<'a> NewEntry<'a> {
+    pub fn new(action: Action, ip: Option<IpAddr>) -> Self {
+        Self {
+            action,
+            actor: None,
+            target: None,
+            details: None,
+            ip,
+        }
+    }
+
+    pub fn actor(mut self, actor: &'a User) -> Self {
+        self.actor = Some(actor);
+        self
+    }
+
+    pub fn target_user(mut self, id: i64, username: &'a str) -> Self {
+        self.target = Some((id, username));
+        self
+    }
+
+    pub fn details(mut self, details: impl Into<String>) -> Self {
+        self.details = Some(details.into());
+        self
+    }
+}
+
+/// An audit log entry as exposed by the API.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct AuditEntry {
+    pub id: i64,
+    /// Unix seconds.
+    pub created_at: i64,
+    pub actor_user_id: Option<i64>,
+    pub actor_username: Option<String>,
+    pub action: String,
+    pub target_type: Option<String>,
+    pub target_id: Option<String>,
+    pub target_name: Option<String>,
+    pub details: Option<String>,
+    pub ip: Option<String>,
+}
+
+/// Writes an entry. Accepts a pool or a transaction, so user changes and
+/// their audit entry can be committed atomically.
+pub async fn record(
+    db: impl SqliteExecutor<'_>,
+    entry: NewEntry<'_>,
+    now: i64,
+) -> sqlx::Result<()> {
+    let action = entry.action.as_str();
+    let actor_id = entry.actor.map(|u| u.id);
+    let actor_name = entry.actor.map(|u| u.username.as_str());
+    let (target_type, target_id, target_name) = match entry.target {
+        Some((id, name)) => (Some("user"), Some(id.to_string()), Some(name)),
+        None => (None, None, None),
+    };
+    let ip = entry.ip.map(|ip| ip.to_canonical().to_string());
+    sqlx::query!(
+        r#"INSERT INTO audit_log (created_at, actor_user_id, actor_username, action,
+                                  target_type, target_id, target_name, details, ip)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"#,
+        now,
+        actor_id,
+        actor_name,
+        action,
+        target_type,
+        target_id,
+        target_name,
+        entry.details,
+        ip,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// One page of entries, newest first, plus the total number of entries.
+pub async fn page(
+    db: &SqlitePool,
+    limit: i64,
+    offset: i64,
+) -> sqlx::Result<(Vec<AuditEntry>, i64)> {
+    let entries = sqlx::query_as!(
+        AuditEntry,
+        r#"SELECT id AS "id!", created_at, actor_user_id, actor_username, action,
+                  target_type, target_id, target_name, details, ip
+           FROM audit_log ORDER BY id DESC LIMIT ?1 OFFSET ?2"#,
+        limit,
+        offset,
+    )
+    .fetch_all(db)
+    .await?;
+    let total = sqlx::query_scalar!(r#"SELECT COUNT(*) AS "count!: i64" FROM audit_log"#)
+        .fetch_one(db)
+        .await?;
+    Ok((entries, total))
+}
+
+/// Deletes entries older than [`RETENTION_DAYS`].
+pub async fn delete_expired(db: &SqlitePool, now: i64) -> sqlx::Result<u64> {
+    let cutoff = now - RETENTION_DAYS * 86_400;
+    let res = sqlx::query!("DELETE FROM audit_log WHERE created_at < ?1", cutoff)
+        .execute(db)
+        .await?;
+    Ok(res.rows_affected())
+}

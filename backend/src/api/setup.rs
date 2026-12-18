@@ -4,13 +4,17 @@ use axum::{extract::State, http::StatusCode, Json};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::ApiJson;
+use super::{ApiJson, ClientIp};
 use crate::{
     auth::{
         self,
         backend::{AuthSession, SessionUser},
     },
-    db::{self, users::User},
+    db::{
+        self,
+        audit::{self, Action, NewEntry},
+        users::User,
+    },
     error::ApiError,
     state::SharedState,
 };
@@ -46,6 +50,7 @@ fn already_done() -> ApiError {
 /// Creates the first admin and logs them in. Refused once any user exists.
 pub async fn create_admin(
     State(state): State<SharedState>,
+    ClientIp(ip): ClientIp,
     auth_session: AuthSession,
     ApiJson(req): ApiJson<SetupRequest>,
 ) -> Result<Json<User>, ApiError> {
@@ -62,6 +67,14 @@ pub async fn create_admin(
         .await?
         .ok_or_else(already_done)?;
     tracing::info!(user = %user.username, "initial admin created");
+    audit::record(
+        &state.db,
+        NewEntry::new(Action::Setup, ip)
+            .actor(&user)
+            .target_user(user.id, &user.username),
+        db::now(),
+    )
+    .await?;
 
     auth_session
         .login(&SessionUser::new(user.clone(), &hash))

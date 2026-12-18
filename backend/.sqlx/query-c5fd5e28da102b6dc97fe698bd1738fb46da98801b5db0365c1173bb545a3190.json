@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT s.owner_user_id, p.permissions AS granted\n           FROM servers s\n           LEFT JOIN server_permissions p ON p.server_id = s.id AND p.user_id = ?2\n           WHERE s.id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "owner_user_id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "servers",
+            "name": "owner_user_id"
+          }
+        }
+      },
+      {
+        "name": "granted",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "server_permissions",
+            "name": "permissions"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "c5fd5e28da102b6dc97fe698bd1738fb46da98801b5db0365c1173bb545a3190"
+}

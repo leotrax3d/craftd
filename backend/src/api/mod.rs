@@ -1,14 +1,22 @@
 //! REST API routes under `/api/v1`.
 
+mod audit;
 mod auth;
 mod setup;
 #[cfg(test)]
 mod tests;
+mod users;
+
+use std::{
+    convert::Infallible,
+    net::{IpAddr, SocketAddr},
+};
 
 use axum::{
-    extract::FromRequest,
+    extract::{ConnectInfo, FromRequest, FromRequestParts},
+    http::request::Parts,
     middleware::{from_fn, from_fn_with_state},
-    routing::{get, post},
+    routing::{delete, get, post, put},
     Json, Router,
 };
 use axum_login::AuthManagerLayerBuilder;
@@ -29,11 +37,43 @@ use crate::{
 #[from_request(via(axum::Json), rejection(ApiError))]
 pub struct ApiJson<T>(pub T);
 
+/// Path extractor whose rejections use the API error format.
+#[derive(FromRequestParts)]
+#[from_request(via(axum::extract::Path), rejection(ApiError))]
+pub struct ApiPath<T>(pub T);
+
+/// Query extractor whose rejections use the API error format.
+#[derive(FromRequestParts)]
+#[from_request(via(axum::extract::Query), rejection(ApiError))]
+pub struct ApiQuery<T>(pub T);
+
+/// Peer address of the TCP connection. Behind a reverse proxy this is the
+/// proxy's address; forwarded headers are not trusted.
+pub struct ClientIp(pub Option<IpAddr>);
+
+impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Infallible> {
+        let ip = parts
+            .extensions
+            .get::<ConnectInfo<SocketAddr>>()
+            .map(|c| c.0.ip());
+        Ok(Self(ip))
+    }
+}
+
 pub fn router(state: SharedState, store: HashedStore) -> Router {
     // Everything except health, setup and login requires a session.
     let protected = Router::new()
         .route("/api/v1/auth/me", get(auth::me))
         .route("/api/v1/auth/logout", post(auth::logout))
+        // Admin only (enforced by the `AdminUser` extractor in each handler).
+        .route("/api/v1/users", get(users::list).post(users::create))
+        .route("/api/v1/users/{id}", delete(users::remove))
+        .route("/api/v1/users/{id}/role", put(users::set_role))
+        .route("/api/v1/users/{id}/password", put(users::reset_password))
+        .route("/api/v1/audit", get(audit::list))
         .route_layer(from_fn(require_auth));
 
     let public = Router::new()

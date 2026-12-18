@@ -1,4 +1,5 @@
-//! Integration tests for setup, login, sessions and CSRF protection.
+//! Integration tests for setup, login, sessions, CSRF protection, user
+//! management and the audit log.
 
 use std::net::SocketAddr;
 
@@ -35,7 +36,7 @@ async fn test_app() -> Router {
 
 struct Req {
     method: &'static str,
-    path: &'static str,
+    path: String,
     body: Option<Value>,
     cookie: Option<String>,
     origin: Option<&'static str>,
@@ -43,10 +44,10 @@ struct Req {
 }
 
 impl Req {
-    fn get(path: &'static str) -> Self {
+    fn get(path: impl Into<String>) -> Self {
         Self {
             method: "GET",
-            path,
+            path: path.into(),
             body: None,
             cookie: None,
             origin: None,
@@ -54,12 +55,26 @@ impl Req {
         }
     }
 
-    fn post(path: &'static str, body: Option<Value>) -> Self {
+    fn post(path: impl Into<String>, body: Option<Value>) -> Self {
         Self {
             method: "POST",
             body,
             origin: Some(ORIGIN),
             ..Self::get(path)
+        }
+    }
+
+    fn put(path: impl Into<String>, body: Option<Value>) -> Self {
+        Self {
+            method: "PUT",
+            ..Self::post(path, body)
+        }
+    }
+
+    fn delete(path: impl Into<String>) -> Self {
+        Self {
+            method: "DELETE",
+            ..Self::post(path, None)
         }
     }
 
@@ -76,7 +91,7 @@ impl Req {
     async fn send(self, app: &Router) -> Response {
         let mut b = Request::builder()
             .method(self.method)
-            .uri(self.path)
+            .uri(&self.path)
             .header(header::HOST, HOST)
             .extension(ConnectInfo(SocketAddr::from((self.ip, 40000))));
         if let Some(origin) = self.origin {
@@ -346,4 +361,394 @@ async fn state_changing_requests_require_matching_origin() {
     // The session survived the forged logout.
     let res = Req::get("/api/v1/auth/me").cookie(&cookie).send(&app).await;
     assert_eq!(res.status(), StatusCode::OK);
+}
+
+// --- User management and audit log ---------------------------------------
+
+/// Creates a user as admin and returns its id.
+async fn create_user(app: &Router, admin: &str, username: &str, role: &str) -> i64 {
+    let res = Req::post(
+        "/api/v1/users",
+        Some(json!({ "username": username, "password": PASSWORD, "role": role })),
+    )
+    .cookie(admin)
+    .send(app)
+    .await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    json_body(res).await["id"].as_i64().expect("id")
+}
+
+async fn login_cookie(app: &Router, username: &str) -> String {
+    let res = login(app, username, PASSWORD, [10, 0, 9, 1]).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    session_cookie(&res)
+}
+
+async fn audit_actions(app: &Router, admin: &str) -> Vec<Value> {
+    let res = Req::get("/api/v1/audit?per_page=200")
+        .cookie(admin)
+        .send(app)
+        .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    json_body(res).await["entries"]
+        .as_array()
+        .expect("entries")
+        .clone()
+}
+
+#[tokio::test]
+async fn admin_manages_users() {
+    let app = test_app().await;
+    let admin = setup_admin(&app).await;
+    let bob = create_user(&app, &admin, "bob", "viewer").await;
+
+    // Usernames are unique, case-insensitively.
+    let res = Req::post(
+        "/api/v1/users",
+        Some(json!({ "username": "BOB", "password": PASSWORD, "role": "viewer" })),
+    )
+    .cookie(&admin)
+    .send(&app)
+    .await;
+    assert_eq!(res.status(), StatusCode::CONFLICT);
+    assert_eq!(error_code(res).await, "username_taken");
+
+    let res = Req::post(
+        "/api/v1/users",
+        Some(json!({ "username": "eve", "password": PASSWORD, "role": "root" })),
+    )
+    .cookie(&admin)
+    .send(&app)
+    .await;
+    assert_eq!(error_code(res).await, "invalid_body");
+
+    let res = Req::get("/api/v1/users").cookie(&admin).send(&app).await;
+    let users = json_body(res).await;
+    let names: Vec<_> = users
+        .as_array()
+        .expect("list")
+        .iter()
+        .map(|u| u["username"].as_str().expect("name").to_string())
+        .collect();
+    assert_eq!(names, ["admin", "bob"]);
+    assert!(users[1].get("password_hash").is_none());
+
+    let res = Req::put(
+        format!("/api/v1/users/{bob}/role"),
+        Some(json!({ "role": "moderator" })),
+    )
+    .cookie(&admin)
+    .send(&app)
+    .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(json_body(res).await["role"], "moderator");
+
+    let res = Req::delete(format!("/api/v1/users/{bob}"))
+        .cookie(&admin)
+        .send(&app)
+        .await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let res = Req::delete(format!("/api/v1/users/{bob}"))
+        .cookie(&admin)
+        .send(&app)
+        .await;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(error_code(res).await, "user_not_found");
+
+    let res = Req::delete("/api/v1/users/abc")
+        .cookie(&admin)
+        .send(&app)
+        .await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(error_code(res).await, "invalid_path");
+}
+
+#[tokio::test]
+async fn non_admins_are_denied_user_management() {
+    let app = test_app().await;
+    let admin = setup_admin(&app).await;
+    let target = create_user(&app, &admin, "target", "viewer").await;
+    for (name, role) in [("mod", "moderator"), ("view", "viewer")] {
+        create_user(&app, &admin, name, role).await;
+        let cookie = login_cookie(&app, name).await;
+        let requests = [
+            Req::get("/api/v1/users"),
+            Req::get("/api/v1/audit"),
+            Req::post(
+                "/api/v1/users",
+                Some(json!({ "username": "new", "password": PASSWORD, "role": "admin" })),
+            ),
+            Req::put(
+                format!("/api/v1/users/{target}/role"),
+                Some(json!({ "role": "admin" })),
+            ),
+            Req::put(
+                format!("/api/v1/users/{target}/password"),
+                Some(json!({ "password": PASSWORD })),
+            ),
+            Req::delete(format!("/api/v1/users/{target}")),
+        ];
+        for req in requests {
+            let what = format!("{role} {} {}", req.method, req.path);
+            let res = req.cookie(&cookie).send(&app).await;
+            assert_eq!(res.status(), StatusCode::FORBIDDEN, "{what}");
+            assert_eq!(error_code(res).await, "forbidden", "{what}");
+        }
+        // Not even a moderator can promote themselves.
+        let res = Req::get("/api/v1/auth/me").cookie(&cookie).send(&app).await;
+        assert_eq!(json_body(res).await["role"], role);
+    }
+    // Without a session: 401.
+    let res = Req::get("/api/v1/users").send(&app).await;
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn last_admin_and_self_protection() {
+    let app = test_app().await;
+    let admin = setup_admin(&app).await;
+    let res = Req::get("/api/v1/auth/me").cookie(&admin).send(&app).await;
+    let admin_id = json_body(res).await["id"].as_i64().expect("id");
+
+    let res = Req::delete(format!("/api/v1/users/{admin_id}"))
+        .cookie(&admin)
+        .send(&app)
+        .await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(error_code(res).await, "cannot_delete_self");
+    let res = Req::put(
+        format!("/api/v1/users/{admin_id}/role"),
+        Some(json!({ "role": "viewer" })),
+    )
+    .cookie(&admin)
+    .send(&app)
+    .await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(error_code(res).await, "cannot_change_own_role");
+
+    // A second admin can demote and delete the first one, but then the
+    // remaining admin is protected by the last-admin guard itself.
+    let second = create_user(&app, &admin, "second", "admin").await;
+    let second_cookie = login_cookie(&app, "second").await;
+    let res = Req::put(
+        format!("/api/v1/users/{admin_id}/role"),
+        Some(json!({ "role": "moderator" })),
+    )
+    .cookie(&second_cookie)
+    .send(&app)
+    .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    // The demoted admin lost admin rights immediately.
+    let res = Req::get("/api/v1/users").cookie(&admin).send(&app).await;
+    assert_eq!(res.status(), StatusCode::FORBIDDEN);
+
+    let res = Req::delete(format!("/api/v1/users/{admin_id}"))
+        .cookie(&second_cookie)
+        .send(&app)
+        .await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let res = Req::put(
+        format!("/api/v1/users/{second}/role"),
+        Some(json!({ "role": "viewer" })),
+    )
+    .cookie(&second_cookie)
+    .send(&app)
+    .await;
+    assert_eq!(error_code(res).await, "cannot_change_own_role");
+}
+
+#[tokio::test]
+async fn password_reset_invalidates_sessions() {
+    let app = test_app().await;
+    let admin = setup_admin(&app).await;
+    let bob = create_user(&app, &admin, "bob", "moderator").await;
+    let bob_cookie = login_cookie(&app, "bob").await;
+    let new_password = "a brand new password";
+
+    let res = Req::put(
+        format!("/api/v1/users/{bob}/password"),
+        Some(json!({ "password": "short" })),
+    )
+    .cookie(&admin)
+    .send(&app)
+    .await;
+    assert_eq!(error_code(res).await, "invalid_password");
+
+    let res = Req::put(
+        format!("/api/v1/users/{bob}/password"),
+        Some(json!({ "password": new_password })),
+    )
+    .cookie(&admin)
+    .send(&app)
+    .await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+
+    let res = Req::get("/api/v1/auth/me")
+        .cookie(&bob_cookie)
+        .send(&app)
+        .await;
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    let res = login(&app, "bob", PASSWORD, [10, 0, 9, 2]).await;
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    let res = login(&app, "bob", new_password, [10, 0, 9, 2]).await;
+    assert_eq!(res.status(), StatusCode::OK);
+
+    // Admins resetting their own password keep their current session.
+    let res = Req::get("/api/v1/auth/me").cookie(&admin).send(&app).await;
+    let admin_id = json_body(res).await["id"].as_i64().expect("id");
+    let res = Req::put(
+        format!("/api/v1/users/{admin_id}/password"),
+        Some(json!({ "password": new_password })),
+    )
+    .cookie(&admin)
+    .send(&app)
+    .await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let res = Req::get("/api/v1/auth/me").cookie(&admin).send(&app).await;
+    assert_eq!(res.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn deleted_user_loses_session() {
+    let app = test_app().await;
+    let admin = setup_admin(&app).await;
+    let bob = create_user(&app, &admin, "bob", "viewer").await;
+    let bob_cookie = login_cookie(&app, "bob").await;
+    Req::delete(format!("/api/v1/users/{bob}"))
+        .cookie(&admin)
+        .send(&app)
+        .await;
+    let res = Req::get("/api/v1/auth/me")
+        .cookie(&bob_cookie)
+        .send(&app)
+        .await;
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn audit_log_records_actions_without_secrets() {
+    let app = test_app().await;
+    let admin = setup_admin(&app).await;
+    let bob = create_user(&app, &admin, "bob", "viewer").await;
+    login(&app, "bob", "wrong password!", [10, 0, 9, 3]).await;
+    login(&app, "nobody", PASSWORD, [10, 0, 9, 3]).await;
+    let bob_cookie = login_cookie(&app, "bob").await;
+    Req::post("/api/v1/auth/logout", None)
+        .cookie(&bob_cookie)
+        .send(&app)
+        .await;
+    Req::put(
+        format!("/api/v1/users/{bob}/role"),
+        Some(json!({ "role": "moderator" })),
+    )
+    .cookie(&admin)
+    .send(&app)
+    .await;
+    Req::put(
+        format!("/api/v1/users/{bob}/password"),
+        Some(json!({ "password": "another secret pw" })),
+    )
+    .cookie(&admin)
+    .send(&app)
+    .await;
+    Req::delete(format!("/api/v1/users/{bob}"))
+        .cookie(&admin)
+        .send(&app)
+        .await;
+
+    let entries = audit_actions(&app, &admin).await;
+    let summary: Vec<(String, String, String)> = entries
+        .iter()
+        .rev()
+        .map(|e| {
+            let s = |k: &str| e[k].as_str().unwrap_or("-").to_string();
+            (s("action"), s("actor_username"), s("target_name"))
+        })
+        .collect();
+    let expected = [
+        ("auth.setup", "admin", "admin"),
+        ("user.create", "admin", "bob"),
+        ("auth.login_failed", "-", "bob"),
+        ("auth.login_failed", "-", "-"),
+        ("auth.login", "bob", "-"),
+        ("auth.logout", "bob", "-"),
+        ("user.role_change", "admin", "bob"),
+        ("user.password_reset", "admin", "bob"),
+        ("user.delete", "admin", "bob"),
+    ];
+    let expected: Vec<_> = expected
+        .iter()
+        .map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string()))
+        .collect();
+    assert_eq!(summary, expected);
+
+    let role_change = entries
+        .iter()
+        .find(|e| e["action"] == "user.role_change")
+        .expect("role change");
+    assert_eq!(role_change["details"], "viewer -> moderator");
+    assert_eq!(role_change["ip"], "10.0.0.1");
+    assert!(entries.iter().all(|e| e["created_at"].as_i64() > Some(0)));
+
+    // No password, hash or attempted unknown username ends up in the log.
+    let raw = serde_json::to_string(&entries).expect("json");
+    for secret in [
+        PASSWORD,
+        "wrong password!",
+        "another secret pw",
+        "argon2",
+        "nobody",
+    ] {
+        assert!(!raw.contains(secret), "audit log contains {secret:?}");
+    }
+
+    let res = Req::get("/api/v1/audit?page=2&per_page=4")
+        .cookie(&admin)
+        .send(&app)
+        .await;
+    let page = json_body(res).await;
+    assert_eq!(page["total"], 9);
+    assert_eq!(page["page"], 2);
+    assert_eq!(page["entries"].as_array().expect("entries").len(), 4);
+    assert_eq!(page["entries"][0]["action"], "auth.login");
+
+    let res = Req::get("/api/v1/audit?page=-1")
+        .cookie(&admin)
+        .send(&app)
+        .await;
+    assert_eq!(error_code(res).await, "invalid_query");
+}
+
+#[tokio::test]
+async fn last_admin_guard_in_database() {
+    // The guard in the database layer refuses to remove the last admin,
+    // even if a handler forgot the self checks.
+    let db = db::connect_memory().await.expect("db");
+    let now = db::now();
+    let mut conn = db.acquire().await.expect("conn");
+    let only = db::users::create(&mut conn, "only", "x", db::users::Role::Admin, now)
+        .await
+        .expect("create");
+    let other = db::users::create(&mut conn, "other", "x", db::users::Role::Viewer, now)
+        .await
+        .expect("create");
+    assert!(matches!(
+        db::users::set_role(&mut conn, only.id, db::users::Role::Viewer, now).await,
+        Err(db::users::ChangeError::LastAdmin)
+    ));
+    assert!(matches!(
+        db::users::delete(&mut conn, only.id).await,
+        Err(db::users::ChangeError::LastAdmin)
+    ));
+    assert!(matches!(
+        db::users::set_role(&mut conn, 999, db::users::Role::Viewer, now).await,
+        Err(db::users::ChangeError::NotFound)
+    ));
+    // Promoting someone else makes demotion possible again.
+    db::users::set_role(&mut conn, other.id, db::users::Role::Admin, now)
+        .await
+        .expect("promote");
+    db::users::set_role(&mut conn, only.id, db::users::Role::Viewer, now)
+        .await
+        .expect("demote");
 }

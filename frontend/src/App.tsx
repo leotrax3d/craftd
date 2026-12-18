@@ -2,8 +2,10 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import AppLayout from '@/app/AppLayout'
+import AuditPage from '@/features/audit/AuditPage'
 import { meKey } from '@/features/auth/api'
 import LoginPage from '@/features/auth/LoginPage'
+import RequireAdmin from '@/features/auth/RequireAdmin'
 import RequireAuth from '@/features/auth/RequireAuth'
 import SetupPage from '@/features/auth/SetupPage'
 import BackupsPage from '@/features/backups/BackupsPage'
@@ -41,7 +43,10 @@ function App() {
               <Route index element={<Navigate to="/servers" replace />} />
               <Route path="servers" element={<ServersPage />} />
               <Route path="backups" element={<BackupsPage />} />
-              <Route path="users" element={<UsersPage />} />
+              <Route element={<RequireAdmin />}>
+                <Route path="users" element={<UsersPage />} />
+                <Route path="audit" element={<AuditPage />} />
+              </Route>
               <Route path="settings" element={<SettingsPage />} />
             </Route>
           </Route>

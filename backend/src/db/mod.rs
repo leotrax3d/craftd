@@ -1,5 +1,7 @@
 //! SQLite connection, migrations and queries.
 
+pub mod audit;
+pub mod servers;
 pub mod users;
 
 use std::{path::Path, time::Duration};
@@ -51,6 +53,15 @@ async fn migrate(pool: &SqlitePool) -> anyhow::Result<()> {
         .run(pool)
         .await
         .context("failed to run database migrations")
+}
+
+/// Starts a write transaction. `BEGIN IMMEDIATE` takes the write lock up
+/// front, so a transaction that reads before writing cannot fail with
+/// `SQLITE_BUSY` when another connection writes in between.
+pub async fn begin_write(
+    pool: &SqlitePool,
+) -> sqlx::Result<sqlx::Transaction<'static, sqlx::Sqlite>> {
+    pool.begin_with("BEGIN IMMEDIATE").await
 }
 
 /// Current time as unix seconds.

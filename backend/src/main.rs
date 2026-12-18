@@ -47,6 +47,19 @@ async fn main() -> anyhow::Result<()> {
             }
         }
     });
+    // Purge audit log entries past their retention daily.
+    tokio::spawn({
+        let db = db.clone();
+        async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_secs(86_400));
+            loop {
+                interval.tick().await;
+                if let Err(e) = db::audit::delete_expired(&db, db::now()).await {
+                    tracing::error!("audit log cleanup failed: {e}");
+                }
+            }
+        }
+    });
     let state = state::AppState::new(db, config.public_url.as_ref())?;
 
     let listener = tokio::net::TcpListener::bind(config.bind)

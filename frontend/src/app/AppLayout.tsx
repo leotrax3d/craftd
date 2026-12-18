@@ -1,4 +1,13 @@
-import { Boxes, Archive, Users, Settings, Languages, CircleUser, LogOut } from 'lucide-react'
+import {
+  Archive,
+  Boxes,
+  CircleUser,
+  Languages,
+  LogOut,
+  ScrollText,
+  Settings,
+  Users,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -30,7 +39,8 @@ import { languages } from '@/i18n'
 const navItems = [
   { to: '/servers', key: 'nav.servers', icon: Boxes },
   { to: '/backups', key: 'nav.backups', icon: Archive },
-  { to: '/users', key: 'nav.users', icon: Users },
+  { to: '/users', key: 'nav.users', icon: Users, adminOnly: true },
+  { to: '/audit', key: 'nav.audit', icon: ScrollText, adminOnly: true },
   { to: '/settings', key: 'nav.settings', icon: Settings },
 ]
 
@@ -53,7 +63,9 @@ export default function AppLayout() {
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {navItems.map(({ to, key, icon: Icon }) => (
+                {navItems
+                  .filter((item) => !item.adminOnly || me?.role === 'admin')
+                  .map(({ to, key, icon: Icon }) => (
                   <SidebarMenuItem key={to}>
                     <SidebarMenuButton render={<NavLink to={to} />}>
                       <Icon />

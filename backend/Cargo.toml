@@ -26,6 +26,7 @@ tower-sessions-sqlx-store = { version = "0.16", default-features = false, featur
 axum-login = "0.19"
 async-trait = "0.1"
 governor = { version = "0.10", default-features = false, features = ["std"] }
+uuid = { version = "1", default-features = false, features = ["std", "serde"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

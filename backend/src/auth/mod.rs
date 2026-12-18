@@ -5,9 +5,11 @@
 //! This module only holds the glue around them.
 
 pub mod backend;
+pub mod extract;
 pub mod limiter;
 pub mod middleware;
 pub mod password;
+pub mod permissions;
 pub mod store;
 
 use anyhow::anyhow;

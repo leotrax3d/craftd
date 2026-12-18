@@ -6,7 +6,8 @@
     "servers": "Servers",
     "backups": "Backups",
     "users": "Users",
-    "settings": "Settings"
+    "settings": "Settings",
+    "audit": "Audit log"
   },
   "topbar": {
     "language": "Language",
@@ -25,6 +26,10 @@
     "users": {
       "title": "Users",
       "description": "Manage users and roles."
+    },
+    "audit": {
+      "title": "Audit log",
+      "description": "Who did what and when."
     },
     "settings": {
       "title": "Settings",
@@ -61,6 +66,49 @@
       "passwordMismatch": "Passwords do not match."
     }
   },
+  "common": {
+    "cancel": "Cancel"
+  },
+  "users": {
+    "create": "Create user",
+    "createTitle": "Create user",
+    "createDescription": "The new user can sign in right away with this password.",
+    "role": "Role",
+    "roleOf": "Role of {{username}}",
+    "created": "Created",
+    "actions": "Actions",
+    "you": "you",
+    "resetPassword": "Reset password",
+    "resetPasswordTitle": "Reset password for {{username}}",
+    "resetPasswordDescription": "All sessions of this user are signed out. Share the new password with them securely.",
+    "delete": "Delete user",
+    "deleteTitle": "Delete {{username}}?",
+    "deleteDescription": "The user is signed out and loses all access. This cannot be undone.",
+    "rolesHelp": "Administrators manage everything, including users. Moderators and viewers only see servers they own or were given access to; viewers are always read-only."
+  },
+  "audit": {
+    "time": "Time",
+    "actor": "User",
+    "action": "Action",
+    "target": "Target",
+    "details": "Details",
+    "ip": "IP address",
+    "empty": "No entries yet.",
+    "page": "Page {{page}} of {{pages}}",
+    "previous": "Previous page",
+    "next": "Next page",
+    "unknownUser": "unknown user",
+    "actions": {
+      "auth_setup": "Initial setup",
+      "auth_login": "Signed in",
+      "auth_login_failed": "Failed sign-in",
+      "auth_logout": "Signed out",
+      "user_create": "Created user",
+      "user_role_change": "Changed role",
+      "user_password_reset": "Reset password",
+      "user_delete": "Deleted user"
+    }
+  },
   "errors": {
     "invalid_credentials": "Invalid username or password.",
     "too_many_attempts": "Too many login attempts. Please try again in {{minutes}} min.",
@@ -72,6 +120,15 @@
     "unauthorized": "Your session has expired. Please sign in again.",
     "internal": "Internal server error. Please check the craftd logs.",
     "network": "Cannot reach the craftd server.",
-    "unknown": "Something went wrong. Please try again."
+    "unknown": "Something went wrong. Please try again.",
+    "forbidden": "You do not have permission to do this.",
+    "user_not_found": "This user no longer exists.",
+    "username_taken": "This username is already taken.",
+    "last_admin": "The last administrator cannot be removed or demoted.",
+    "cannot_delete_self": "You cannot delete your own account.",
+    "cannot_change_own_role": "You cannot change your own role.",
+    "server_not_found": "Server not found.",
+    "invalid_path": "The request was invalid.",
+    "invalid_query": "The request was invalid."
   }
 }

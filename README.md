@@ -33,6 +33,21 @@ create the first administrator account; afterwards the wizard is disabled.
   locked for 15 minutes; each client IP may try 10 logins, then one every 30 s.
   Behind a reverse proxy all clients share the proxy's IP for this limit.
 
+### Users, roles and audit log
+
+- **Administrator:** full access to everything, including user management
+  (Users page) and the audit log. The last administrator cannot be deleted or
+  demoted, and nobody can delete their own account or change their own role.
+- **Moderator:** only sees servers they own or were given access to; per
+  server it can be granted any of: view, console, control, files, players,
+  backups, settings.
+- **Viewer:** like a moderator, but always read-only (view only).
+- Resetting a user's password signs out all of that user's sessions; deleting
+  a user signs them out immediately.
+- The audit log records sign-ins (including failed ones), sign-outs and user
+  management actions with user, time and client IP (never passwords). Entries
+  are kept for 365 days.
+
 ## Development
 
 See `CLAUDE.md` for commands. Two generated artifacts are committed:

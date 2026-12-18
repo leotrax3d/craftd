@@ -6,7 +6,8 @@
     "servers": "Server",
     "backups": "Backups",
     "users": "Benutzer",
-    "settings": "Einstellungen"
+    "settings": "Einstellungen",
+    "audit": "Audit-Log"
   },
   "topbar": {
     "language": "Sprache",
@@ -25,6 +26,10 @@
     "users": {
       "title": "Benutzer",
       "description": "Benutzer und Rollen verwalten."
+    },
+    "audit": {
+      "title": "Audit-Log",
+      "description": "Wer hat wann was gemacht."
     },
     "settings": {
       "title": "Einstellungen",
@@ -61,6 +66,49 @@
       "passwordMismatch": "Die Passwörter stimmen nicht überein."
     }
   },
+  "common": {
+    "cancel": "Abbrechen"
+  },
+  "users": {
+    "create": "Benutzer anlegen",
+    "createTitle": "Benutzer anlegen",
+    "createDescription": "Der neue Benutzer kann sich sofort mit diesem Passwort anmelden.",
+    "role": "Rolle",
+    "roleOf": "Rolle von {{username}}",
+    "created": "Angelegt",
+    "actions": "Aktionen",
+    "you": "du",
+    "resetPassword": "Passwort zurücksetzen",
+    "resetPasswordTitle": "Passwort für {{username}} zurücksetzen",
+    "resetPasswordDescription": "Alle Sitzungen dieses Benutzers werden abgemeldet. Teile ihm das neue Passwort auf sicherem Weg mit.",
+    "delete": "Benutzer löschen",
+    "deleteTitle": "{{username}} löschen?",
+    "deleteDescription": "Der Benutzer wird abgemeldet und verliert jeden Zugriff. Das kann nicht rückgängig gemacht werden.",
+    "rolesHelp": "Administratoren verwalten alles, auch Benutzer. Moderatoren und Betrachter sehen nur Server, die ihnen gehören oder für die sie freigeschaltet wurden; Betrachter haben immer nur Lesezugriff."
+  },
+  "audit": {
+    "time": "Zeit",
+    "actor": "Benutzer",
+    "action": "Aktion",
+    "target": "Ziel",
+    "details": "Details",
+    "ip": "IP-Adresse",
+    "empty": "Noch keine Einträge.",
+    "page": "Seite {{page}} von {{pages}}",
+    "previous": "Vorherige Seite",
+    "next": "Nächste Seite",
+    "unknownUser": "unbekannter Benutzer",
+    "actions": {
+      "auth_setup": "Ersteinrichtung",
+      "auth_login": "Angemeldet",
+      "auth_login_failed": "Fehlgeschlagene Anmeldung",
+      "auth_logout": "Abgemeldet",
+      "user_create": "Benutzer angelegt",
+      "user_role_change": "Rolle geändert",
+      "user_password_reset": "Passwort zurückgesetzt",
+      "user_delete": "Benutzer gelöscht"
+    }
+  },
   "errors": {
     "invalid_credentials": "Benutzername oder Passwort ist falsch.",
     "too_many_attempts": "Zu viele Anmeldeversuche. Bitte versuche es in {{minutes}} Min. erneut.",
@@ -72,6 +120,15 @@
     "unauthorized": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
     "internal": "Interner Serverfehler. Bitte prüfe die craftd-Logs.",
     "network": "Der craftd-Server ist nicht erreichbar.",
-    "unknown": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
+    "unknown": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+    "forbidden": "Dazu fehlt dir die Berechtigung.",
+    "user_not_found": "Dieser Benutzer existiert nicht mehr.",
+    "username_taken": "Dieser Benutzername ist bereits vergeben.",
+    "last_admin": "Der letzte Administrator kann nicht entfernt oder herabgestuft werden.",
+    "cannot_delete_self": "Du kannst dein eigenes Konto nicht löschen.",
+    "cannot_change_own_role": "Du kannst deine eigene Rolle nicht ändern.",
+    "server_not_found": "Server nicht gefunden.",
+    "invalid_path": "Die Anfrage war ungültig.",
+    "invalid_query": "Die Anfrage war ungültig."
   }
 }
