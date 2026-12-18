@@ -18,6 +18,7 @@ mod console;
 mod files;
 mod live;
 mod mods;
+mod onboarding;
 mod permissions;
 mod players;
 mod properties;

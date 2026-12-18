@@ -6,6 +6,8 @@ mod auth;
 mod backups;
 mod console;
 mod files;
+mod icon;
+mod initial;
 mod minecraft;
 pub(crate) mod mods;
 mod operations;
@@ -139,6 +141,13 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
             "/api/v1/servers/{id}/permissions/{user_id}",
             put(server_permissions::set).delete(server_permissions::revoke),
         )
+        .route(
+            "/api/v1/servers/{id}/icon",
+            get(icon::get)
+                .put(icon::put)
+                .delete(icon::remove)
+                .layer(DefaultBodyLimit::max(crate::icon::MAX_INPUT_BYTES + 1024)),
+        )
         .route("/api/v1/servers/{id}/stats", get(stats::get))
         .route("/api/v1/servers/{id}/stats/players", get(stats::players))
         .route("/api/v1/servers/{id}/players", get(players::list))
@@ -227,6 +236,7 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         // WebSocket: the handler checks Origin, then View/Console permissions.
         .route("/api/v1/ws/servers/{id}/console", get(console::connect))
         .route("/api/v1/minecraft/versions", get(minecraft::versions))
+        .route("/api/v1/minecraft/players/{name}", get(minecraft::player))
         .route("/api/v1/modrinth/modpacks", get(mods::modpack_search))
         .route(
             "/api/v1/modrinth/modpacks/{project_id}/versions",

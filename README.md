@@ -30,7 +30,7 @@ stay out of the way on anything from a Raspberry Pi to a small hosting box.
 ## Features
 
 **Servers and console**
-- Create servers (Vanilla, Paper, Fabric, Forge, NeoForge) with a chosen version, memory and port
+- Create servers (Vanilla, Paper, Fabric, Forge, NeoForge, Modrinth modpacks) in a step-by-step wizard: description, icon, world, gameplay, operators, whitelist, resources and automation ([docs](docs/onboarding.md))
 - Start, stop, restart and kill; live status, players, CPU and RAM in the server list
 - Live console over WebSocket with log history and command input (RCON)
 - Autopause by default: idle servers are suspended and use almost no resources

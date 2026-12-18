@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -7,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/api'
 import { errorMessage } from '@/features/auth/errors'
 import { useServers, useServersLive } from './api'
-import { CreateServerDialog } from './CreateServerDialog'
 import { ServerCard } from './ServerCard'
 
 export default function ServersPage() {
@@ -16,7 +14,8 @@ export default function ServersPage() {
   const { data: me } = useMe()
   const servers = useServers()
   const live = useServersLive()
-  const [creating, setCreating] = useState(false)
+  // Set by the create wizard: what to tell while the new server comes up.
+  const onboarding = (useLocation().state as { onboarding?: { autostart: boolean; at: number } } | null)?.onboarding
   const isAdmin = me?.role === 'admin'
   const liveById = new Map(live.data?.map((l) => [l.id, l]))
 
@@ -28,7 +27,7 @@ export default function ServersPage() {
           <ArrowLeft className="size-4" /> {t('pages.servers.title')}
         </Link>
         {server ? (
-          <ServerCard key={id} detail server={server} live={liveById.get(id)} isAdmin={isAdmin} />
+          <ServerCard key={id} detail server={server} live={liveById.get(id)} isAdmin={isAdmin} onboarding={onboarding} />
         ) : (
           <p>{servers.isPending ? t('auth.loading') : servers.isError ? errorMessage(t, servers.error) : t('serverUi.missing')}</p>
         )}
@@ -43,7 +42,7 @@ export default function ServersPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{t('pages.servers.title')}</h1>
         </div>
         {isAdmin && (
-          <Button onClick={() => setCreating(true)}>
+          <Button render={<Link to="/servers/new" />}>
             <Plus />
             {t('servers.create.open')}
           </Button>
@@ -75,12 +74,6 @@ export default function ServersPage() {
         </div>
       )}
 
-      {creating && (
-        <CreateServerDialog
-          usedPorts={servers.data?.map((s) => s.port) ?? []}
-          onClose={() => setCreating(false)}
-        />
-      )}
     </div>
   )
 }

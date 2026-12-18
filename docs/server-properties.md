@@ -7,6 +7,8 @@ Open a server's **Settings** page (needs the `settings` permission on that serve
 - **Managed by craftd:** `server-port`, `rcon.port`, `rcon.password`, `enable-rcon` and `query.port` are locked. They are never shown (the RCON password is never sent to the browser) and the API refuses to change them, because the panel and the container's port mapping depend on them.
 - Saving shows a "restart required" notice: the server reads the file only at start. Every save is written to the audit log with the names of the changed keys (never values).
 
+The [new server wizard](onboarding.md) pre-fills many of these keys (and `ops.json`, `whitelist.json`, `server-icon.png`) before the first start.
+
 ## How the file is edited
 
 craftd edits `server.properties` directly (atomic write, symlinks are refused, owner and mode are kept). Comments, blank lines, key order and every line you did not change stay exactly as they are. Changed entries are written as `key=value` with non-ASCII characters as `\uXXXX`, which all Minecraft versions read. Edit a stopped server when possible: a running server can rewrite the file itself (for example when `/whitelist on` is used) and would overwrite a change made in between.

@@ -184,7 +184,9 @@
       "server_mod_install": "Mod or plugin installed",
       "server_mod_automatic": "Changed automatic mod updates",
       "server_mod_update": "Mod or plugin updated",
-      "server_mod_remove": "Mod or plugin removed"
+      "server_mod_remove": "Mod or plugin removed",
+      "server_icon_update": "Changed server icon",
+      "server_icon_remove": "Removed server icon"
     }
   },
   "errors": {
@@ -303,7 +305,15 @@
     "not_a_modpack": "This Modrinth project is not a modpack.",
     "invalid_modpack_version": "This version does not belong to the modpack.",
     "unsupported_modpack_loader": "Only Fabric, Forge and NeoForge modpacks are supported.",
-    "unsupported_modpack_version": "The modpack does not name a usable Minecraft version."
+    "unsupported_modpack_version": "The modpack does not name a usable Minecraft version.",
+    "icon_too_large": "The image is larger than 1 MB.",
+    "icon_unsupported": "Only PNG, JPEG and WebP images work.",
+    "icon_dimensions": "The image must be at least 16×16 pixels.",
+    "icon_invalid": "The image could not be read.",
+    "icon_not_found": "No icon.",
+    "icon_file_invalid": "The icon file cannot be used.",
+    "too_many_players": "Too many players in a list.",
+    "world_invalid": "No world found in the ZIP (level.dat missing)."
   },
   "account": {
     "currentPassword": "Current password",
@@ -424,7 +434,12 @@
     "crashedHint": "Crashed.",
     "schedulesPage": "Schedules",
     "modsPage": "Mods",
-    "statsPage": "Statistics"
+    "statsPage": "Statistics",
+    "progress": {
+      "created": "Created",
+      "image": "Pulling image",
+      "start": "First start"
+    }
   },
   "console": {
     "title": "Console: {{name}}",
@@ -510,6 +525,7 @@
     "save": "Save changes",
     "saving": "Saving…",
     "fixErrors": "Fix the highlighted fields first.",
+    "noFile": "Not created yet. Start the server once.",
     "restartRequired_zero": "No changes to save.",
     "restartRequired_one": "Saved {{count}} change. Restart the server for it to take effect.",
     "restartRequired_other": "Saved {{count}} changes. Restart the server for them to take effect.",
@@ -649,6 +665,11 @@
         "label": "Idle timeout (minutes)",
         "description": "Kick players that are idle for this many minutes. 0 disables it."
       }
+    },
+    "icon": {
+      "title": "Icon",
+      "remove": "Remove",
+      "restart": "Applies after restart"
     }
   },
   "files": {
@@ -984,6 +1005,157 @@
       "previous": "Previous",
       "next": "Next",
       "page": "Page {{page}} of {{pages}}"
+    }
+  },
+  "wizard": {
+    "title": "New server",
+    "stepOf": "Step {{n}} of {{total}}",
+    "back": "Back",
+    "next": "Next",
+    "skip": "Skip to summary",
+    "create": "Create server",
+    "edit": "Edit",
+    "open": "Open server",
+    "creating": "Creating…",
+    "taskFailed": "{{task}} failed.",
+    "on": "On",
+    "off": "Off",
+    "steps": {
+      "basics": "Basics",
+      "software": "Software",
+      "world": "World",
+      "gameplay": "Gameplay",
+      "access": "Access",
+      "resources": "Resources",
+      "automation": "Automation",
+      "summary": "Summary"
+    },
+    "tasks": {
+      "server": "Create server",
+      "world": "Import world",
+      "schedules": "Set up schedules",
+      "start": "Start server"
+    },
+    "basics": {
+      "icon": "Icon",
+      "iconUpload": "Upload image",
+      "iconNone": "No icon",
+      "description": "Description",
+      "motdDefault": "A Minecraft Server",
+      "nameDefault": "Server name",
+      "preview": "Preview",
+      "color": "Color {{code}}",
+      "format": {
+        "bold": "Bold",
+        "italic": "Italic",
+        "underline": "Underline",
+        "reset": "Reset"
+      }
+    },
+    "icons": {
+      "sword": "Sword",
+      "pickaxe": "Pickaxe",
+      "tree": "Tree",
+      "house": "House",
+      "monster": "Monster",
+      "gem": "Gem",
+      "castle": "Castle",
+      "rocket": "Rocket",
+      "heart": "Heart",
+      "flame": "Flame",
+      "map": "Map",
+      "potion": "Potion"
+    },
+    "world": {
+      "levelName": "World name",
+      "seed": "Seed",
+      "seedPlaceholder": "Random",
+      "worldType": "World type",
+      "structures": "Generate structures",
+      "upload": "World upload",
+      "choose": "Choose ZIP",
+      "remove": "Remove world",
+      "uploadHint": "ZIP with level.dat",
+      "types": {
+        "normal": "Normal",
+        "flat": "Flat",
+        "large_biomes": "Large biomes",
+        "amplified": "Amplified"
+      }
+    },
+    "gameplay": {
+      "gamemode": "Game mode",
+      "difficulty": "Difficulty",
+      "hardcore": "Hardcore",
+      "pvp": "PvP",
+      "commandBlocks": "Command blocks",
+      "allowFlight": "Allow flight",
+      "maxPlayers": "Max players",
+      "viewDistance": "View distance",
+      "simulationDistance": "Simulation distance",
+      "spawnProtection": "Spawn protection",
+      "modes": {
+        "survival": "Survival",
+        "creative": "Creative",
+        "adventure": "Adventure",
+        "spectator": "Spectator"
+      },
+      "difficulties": {
+        "peaceful": "Peaceful",
+        "easy": "Easy",
+        "normal": "Normal",
+        "hard": "Hard"
+      }
+    },
+    "access": {
+      "onlineMode": "Online mode",
+      "onlineModeHint": "Checks accounts at Mojang",
+      "whitelist": "Whitelist",
+      "ops": "Operators",
+      "opsWhitelisted": "Operators are whitelisted too.",
+      "whitelistPlayers": "Whitelisted players",
+      "playerPlaceholder": "Player name",
+      "add": "Add",
+      "remove": "Remove {{name}}"
+    },
+    "resources": {
+      "autostart": "Start after creation"
+    },
+    "automation": {
+      "backup": "Daily backup",
+      "restart": "Daily restart",
+      "time": "Time",
+      "keep": "Keep",
+      "keepN_one": "keep {{count}}",
+      "keepN_other": "keep {{count}}",
+      "announce": "Announce",
+      "zone": "Time zone: {{zone}}"
+    },
+    "summary": {
+      "latest": "latest",
+      "random": "Random"
+    },
+    "problems": {
+      "name": "1–{{max}} characters: letters, digits, space, _ . -",
+      "description": "At most {{max}} characters.",
+      "icon": "PNG, JPEG or WebP up to 1 MB.",
+      "version": "Choose a version.",
+      "modpack": "Choose a Fabric, Forge or NeoForge pack.",
+      "levelName": "Up to 64 characters: letters, digits, space, _ . -",
+      "seed": "At most {{max}} characters.",
+      "worldZip": "ZIP files only.",
+      "maxPlayers": "1–100000.",
+      "viewDistance": "3–32.",
+      "simulationDistance": "3–32.",
+      "spawnProtection": "0–1000.",
+      "tooManyPlayers": "At most {{players}} players.",
+      "playerName": "3–16 characters: letters, digits, _",
+      "memory": "{{memoryMin}}–{{memoryMax}} GB.",
+      "port": "{{portMin}}–{{portMax}}.",
+      "portTaken": "Port in use.",
+      "time": "Use a time like 04:00.",
+      "keep": "1–1000.",
+      "eula": "Accept the EULA to continue."
     }
   }
 }

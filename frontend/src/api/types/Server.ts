@@ -18,7 +18,12 @@ memory_mb: number, autopause: boolean, owner_user_id: number | null,
 /**
  * Unix seconds.
  */
-created_at: number, status: ServerStatus, 
+created_at: number, 
+/**
+ * Unix seconds the icon was last changed (also a cache key for
+ * `/servers/{id}/icon`); `None` without an icon.
+ */
+icon: number | null, status: ServerStatus, 
 /**
  * What the current user may do with this server. The UI uses it to hide
  * actions; the backend enforces the same rules on every request.

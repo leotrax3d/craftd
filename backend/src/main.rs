@@ -10,6 +10,7 @@ mod docker;
 mod error;
 mod files;
 mod frontend;
+mod icon;
 mod live;
 mod minecraft;
 mod modrinth;

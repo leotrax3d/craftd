@@ -149,7 +149,7 @@ fn files_error(e: FileError) -> ApiError {
     }
 }
 
-fn profile_error(e: ProfileError) -> ApiError {
+pub(super) fn profile_error(e: ProfileError) -> ApiError {
     match e {
         ProfileError::InvalidName => invalid_name(),
         ProfileError::Unavailable(msg) => {

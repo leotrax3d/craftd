@@ -35,6 +35,17 @@ pub fn validate_name(name: &str) -> bool {
         && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
+/// UUID a server in offline mode (`online-mode=false`) gives a player: the
+/// version 3 UUID of `OfflinePlayer:<name>`. Mojang's UUIDs do not match
+/// there, so lists written ahead of time must use this one.
+pub fn offline_uuid(name: &str) -> uuid::Uuid {
+    use md5::{Digest, Md5};
+    let digest = Md5::digest(format!("OfflinePlayer:{name}").as_bytes());
+    let mut bytes = [0u8; 16];
+    bytes.copy_from_slice(&digest);
+    uuid::Builder::from_md5_bytes(bytes).into_uuid()
+}
+
 /// Reasons end up in an RCON command line and in a JSON file: no control
 /// characters, limited length. Surrounding whitespace is trimmed.
 pub fn validate_reason(reason: &str) -> Option<&str> {
@@ -169,6 +180,17 @@ mod tests {
         ] {
             assert!(!validate_name(bad), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn offline_uuids_match_minecraft() {
+        // Known values of `UUID.nameUUIDFromBytes("OfflinePlayer:<name>")`.
+        assert_eq!(
+            offline_uuid("Notch").to_string(),
+            "b50ad385-829d-3141-a216-7e7d7539ba7f"
+        );
+        assert_eq!(offline_uuid("Notch"), offline_uuid("Notch"));
+        assert_ne!(offline_uuid("Notch"), offline_uuid("notch"));
     }
 
     #[test]

@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { errorMessage } from '@/features/auth/errors'
 import { useServers, useServersLive } from './api'
+import { ServerIconCard } from './ServerIconCard'
 import { StatusBadge } from './StatusBadge'
 import {
   buildUpdate,
@@ -70,6 +71,7 @@ function ServerSettings({ id }: { id: string }) {
           <AlertDescription>{t('serverSettings.restartRequired', { count: saved })}</AlertDescription>
         </Alert>
       )}
+      {server && <ServerIconCard server={server} />}
       {props.isPending && <p className="text-muted-foreground">{t('auth.loading')}</p>}
       {props.data && (
         <SettingsForm

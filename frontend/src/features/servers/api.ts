@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { apiFetch } from '@/api/client'
 import type { CreateServerRequest } from '@/api/types/CreateServerRequest'
 import type { MinecraftVersions } from '@/api/types/MinecraftVersions'
+import type { PlayerProfile } from '@/api/types/PlayerProfile'
 import type { Permission } from '@/api/types/Permission'
 import type { Server } from '@/api/types/Server'
 import type { ServerGrant } from '@/api/types/ServerGrant'
@@ -115,5 +116,32 @@ export function useSetGrant(id: string) {
             body: { permissions },
           }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: grantsKey(id) }),
+  })
+}
+
+/** Looks a player name up at Mojang (through craftd). */
+export function lookupPlayer(name: string): Promise<PlayerProfile> {
+  return apiFetch<PlayerProfile>(`/api/v1/minecraft/players/${encodeURIComponent(name)}`)
+}
+
+/** URL of a server's icon; `version` (`Server.icon`) changes with the file. */
+export function iconUrl(id: string, version: number): string {
+  return `/api/v1/servers/${id}/icon?v=${version}`
+}
+
+/** Replaces the icon with an image; the backend converts it to a 64x64 PNG. */
+export function useSetIcon(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (image: Blob) => apiFetch<void>(`/api/v1/servers/${id}/icon`, { method: 'PUT', blob: image }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: serversKey }),
+  })
+}
+
+export function useRemoveIcon(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<void>(`/api/v1/servers/${id}/icon`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: serversKey }),
   })
 }

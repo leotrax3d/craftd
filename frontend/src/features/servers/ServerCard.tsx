@@ -41,15 +41,24 @@ import { errorMessage } from '@/features/auth/errors'
 import { type ServerAction, useServerAction } from './api'
 import { DeleteServerDialog } from './DeleteServerDialog'
 import { formatMb } from './format'
+import { CreationProgressPanel } from './create/CreationProgressPanel'
 import { PermissionsDialog } from './PermissionsDialog'
+import { ServerIcon } from './ServerIcon'
 import { StatusBadge } from './StatusBadge'
 
 type DialogState = 'kill' | 'delete' | 'permissions' | null
 
 const RUNNING: readonly ServerStatus[] = ['running', 'sleeping', 'starting', 'restarting']
 
-export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: boolean; detail?: boolean }) {
-  const { server, live, isAdmin, detail } = props
+export function ServerCard(props: {
+  server: Server
+  live?: ServerLive
+  isAdmin: boolean
+  detail?: boolean
+  /** Set right after the create wizard. */
+  onboarding?: { autostart: boolean; at: number }
+}) {
+  const { server, live, isAdmin, detail, onboarding } = props
   const { t } = useTranslation()
   const action = useServerAction()
   const [dialog, setDialog] = useState<DialogState>(null)
@@ -92,6 +101,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
     <Card className={detail ? undefined : 'group relative transition-colors hover:bg-muted/70 focus-within:ring-2 focus-within:ring-ring'}>
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
+          <ServerIcon server={server} className={detail ? 'size-12' : undefined} />
           {detail ? (
             <h1 className="truncate text-xl">{server.name}</h1>
           ) : (
@@ -177,6 +187,7 @@ export function ServerCard(props: { server: Server; live?: ServerLive; isAdmin: 
             />
           </div>
         )}
+        {detail && <CreationProgressPanel status={status} onboarding={onboarding} />}
         {status === 'crashed' && <p className="text-sm text-muted-foreground">{t('servers.crashedHint')}</p>}
         {status === 'failed' && (
           <p className="text-sm text-muted-foreground">{t('servers.failedHint')}</p>

@@ -11,6 +11,7 @@ use ts_rs::TS;
 use uuid::Uuid;
 
 use super::{
+    initial::{AccessSettings, GameplaySettings, Initial, WorldSettings},
     mods::{resolve_modpack, ModpackSelection},
     ApiJson, ApiPath, ClientIp,
 };
@@ -56,6 +57,9 @@ pub struct Server {
     pub owner_user_id: Option<i64>,
     /// Unix seconds.
     pub created_at: i64,
+    /// Unix seconds the icon was last changed (also a cache key for
+    /// `/servers/{id}/icon`); `None` without an icon.
+    pub icon: Option<i64>,
     pub status: ServerStatus,
     /// What the current user may do with this server. The UI uses it to hide
     /// actions; the backend enforces the same rules on every request.
@@ -88,6 +92,28 @@ pub struct CreateServerRequest {
     #[serde(default)]
     #[ts(optional)]
     pub modpack: Option<ModpackSelection>,
+    /// MOTD shown in the server list; `&a` style color codes are allowed.
+    #[serde(default)]
+    #[ts(optional)]
+    pub description: Option<String>,
+    /// Base64 of a PNG, JPEG or WebP image up to 1 MiB. It is converted to
+    /// a 64x64 PNG.
+    #[serde(default)]
+    #[ts(optional)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub world: Option<WorldSettings>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub gameplay: Option<GameplaySettings>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub access: Option<AccessSettings>,
+    /// Start the server as soon as its container exists.
+    #[serde(default)]
+    #[ts(optional)]
+    pub start_after_create: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -245,7 +271,18 @@ fn can_delete(user: &User, rec: &ServerRecord, perms: Permissions) -> bool {
         && (user.role == Role::Admin || rec.owner_user_id == Some(user.id))
 }
 
-fn to_api(rec: ServerRecord, status: ServerStatus, perms: Permissions, can_delete: bool) -> Server {
+/// Change time of the server's icon file, if it has one.
+fn icon_version(state: &SharedState, id: Uuid) -> Option<i64> {
+    crate::icon::modified(&state.paths.server_dir(id))
+}
+
+fn to_api(
+    rec: ServerRecord,
+    status: ServerStatus,
+    perms: Permissions,
+    can_delete: bool,
+    icon: Option<i64>,
+) -> Server {
     Server {
         id: rec.id,
         name: rec.name,
@@ -256,6 +293,7 @@ fn to_api(rec: ServerRecord, status: ServerStatus, perms: Permissions, can_delet
         autopause: rec.autopause,
         owner_user_id: rec.owner_user_id,
         created_at: rec.created_at,
+        icon,
         status,
         permissions: perms.list(),
         can_delete,
@@ -335,7 +373,8 @@ pub async fn list(
     for v in visible {
         let status = status(&state, v.id, &v.rec).await;
         let deletable = can_delete(&user, &v.rec, v.perms);
-        servers.push(to_api(v.rec, status, v.perms, deletable));
+        let icon = icon_version(&state, v.id);
+        servers.push(to_api(v.rec, status, v.perms, deletable, icon));
     }
     Ok(Json(servers))
 }
@@ -376,7 +415,8 @@ pub async fn get(
     let rec = find(&state, id).await?;
     let status = status(&state, id, &rec).await;
     let deletable = can_delete(&user, &rec, perms);
-    Ok(Json(to_api(rec, status, perms, deletable)))
+    let icon = icon_version(&state, id);
+    Ok(Json(to_api(rec, status, perms, deletable, icon)))
 }
 
 /// Creates the server record and starts setting up its (stopped) container
@@ -387,7 +427,7 @@ pub async fn create(
     State(state): State<SharedState>,
     AdminUser(actor): AdminUser,
     ClientIp(ip): ClientIp,
-    ApiJson(req): ApiJson<CreateServerRequest>,
+    ApiJson(mut req): ApiJson<CreateServerRequest>,
 ) -> Result<(StatusCode, Json<Server>), ApiError> {
     let name = validate_name(&req.name)?;
     let mut version = validate_version(&req.version)?;
@@ -401,6 +441,19 @@ pub async fn create(
             "the Minecraft EULA must be accepted",
         ));
     }
+
+    let start_after_create = req.start_after_create.unwrap_or(false);
+    // Everything that needs checking or a lookup happens before the record
+    // exists, so a bad request leaves nothing behind.
+    let prepared = Initial {
+        description: req.description.take(),
+        icon: req.icon.take(),
+        world: req.world.take(),
+        gameplay: req.gameplay.take(),
+        access: req.access.take(),
+    }
+    .prepare(&state)
+    .await?;
 
     let modpack = match &req.modpack {
         Some(sel) => {
@@ -447,14 +500,22 @@ pub async fn create(
     drop(conn);
 
     let dir = state.paths.server_dir(id);
-    if let Err(e) = tokio::fs::create_dir_all(&dir).await {
+    let written = match tokio::fs::create_dir_all(&dir).await {
+        Ok(()) => {
+            let (dir, prepared) = (dir.clone(), prepared.clone());
+            tokio::task::spawn_blocking(move || prepared.write(&dir, now))
+                .await
+                .map_err(|e| anyhow::anyhow!(e))
+                .and_then(|r| r)
+        }
+        Err(e) => Err(anyhow::anyhow!("failed to create {}: {e}", dir.display())),
+    };
+    if let Err(e) = written {
         // Roll back so the name and port can be used again.
         let mut conn = state.db.acquire().await?;
         db::servers::delete(&mut conn, id).await?;
-        return Err(ApiError::Internal(anyhow::anyhow!(
-            "failed to create {}: {e}",
-            dir.display()
-        )));
+        let _ = tokio::fs::remove_dir_all(&dir).await;
+        return Err(ApiError::Internal(e));
     }
     let spec = docker::container_spec(&docker::ServerSettings {
         server_id: id,
@@ -472,7 +533,7 @@ pub async fn create(
         }),
     });
     state.provisioning.set(id, Provision::Pending);
-    tokio::spawn(provision(state.clone(), id, spec));
+    tokio::spawn(provision(state.clone(), id, spec, start_after_create));
 
     let mut details = format!(
         "{} {} port {} {} MiB",
@@ -483,6 +544,13 @@ pub async fn create(
     );
     if let Some(pack) = &modpack {
         details.push_str(&format!(" modpack {} ({})", pack.title, pack.version_id));
+    }
+    let summary = prepared.summary();
+    if !summary.is_empty() {
+        details.push_str(&format!("; {summary}"));
+    }
+    if start_after_create {
+        details.push_str("; start after create");
     }
     record(
         &state,
@@ -498,21 +566,47 @@ pub async fn create(
 
     let rec = find(&state, id).await?;
     let status = status(&state, id, &rec).await;
-    let server = to_api(rec, status, Permissions::ALL, true);
+    let icon = icon_version(&state, id);
+    let server = to_api(rec, status, Permissions::ALL, true, icon);
     Ok((StatusCode::CREATED, Json(server)))
 }
 
 /// Background task of [`create`]: pulls the image if needed and creates the
 /// container. On failure the server stays in the list as `failed`, so the
 /// user sees what happened and can delete it.
-async fn provision(state: SharedState, id: Uuid, spec: docker::ContainerSpec) {
+async fn provision(state: SharedState, id: Uuid, spec: docker::ContainerSpec, start: bool) {
     match create_container(&state, id, &spec).await {
-        Ok(()) => state.provisioning.clear(id),
+        Ok(()) => {
+            state.provisioning.clear(id);
+            if start {
+                if let Err(e) = start_new(&state, id).await {
+                    tracing::warn!(server = %id, "automatic first start failed: {e:#}");
+                }
+            }
+        }
         Err(e) => {
             tracing::error!(server = %id, "failed to create the server container: {e:#}");
             state.provisioning.set(id, Provision::Failed);
         }
     }
+}
+
+/// The first start requested at creation.
+async fn start_new(state: &SharedState, id: Uuid) -> anyhow::Result<()> {
+    let _operation = state.operation(id).await;
+    let Some(rec) = db::servers::find(&state.db, id).await? else {
+        return Ok(());
+    };
+    let Some(container) = rec.container_id.as_deref() else {
+        return Ok(());
+    };
+    let managed = docker::guard(&*state.docker, container, id).await?;
+    state.docker.start(&managed).await?;
+    let entry = NewEntry::new(Action::ServerStart, None)
+        .target_server(id, &rec.name)
+        .details("after create");
+    audit::record(&state.db, entry, db::now()).await?;
+    Ok(())
 }
 
 async fn create_container(
@@ -586,7 +680,8 @@ async fn lifecycle(
     record(&state, action, &user, ip, id, &rec.name, None).await?;
     let status = status(&state, id, &rec).await;
     let deletable = can_delete(&user, &rec, perms);
-    Ok(Json(to_api(rec, status, perms, deletable)))
+    let icon = icon_version(&state, id);
+    Ok(Json(to_api(rec, status, perms, deletable, icon)))
 }
 
 pub async fn start(

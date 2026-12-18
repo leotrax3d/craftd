@@ -69,6 +69,8 @@ pub enum Action {
     ServerModUpdate,
     ServerModAutomatic,
     ServerModRemove,
+    ServerIconUpdate,
+    ServerIconRemove,
 }
 
 impl Action {
@@ -123,6 +125,8 @@ impl Action {
             Self::ServerModUpdate => "server.mod_update",
             Self::ServerModAutomatic => "server.mod_automatic",
             Self::ServerModRemove => "server.mod_remove",
+            Self::ServerIconUpdate => "server.icon_update",
+            Self::ServerIconRemove => "server.icon_remove",
         }
     }
 }

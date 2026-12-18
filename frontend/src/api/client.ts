@@ -22,16 +22,21 @@ function isErrorResponse(value: unknown): value is ErrorResponse {
   return typeof error === 'object' && error !== null && 'code' in error
 }
 
-/** JSON request against the same-origin API; the session cookie is sent automatically. */
+/** JSON request (or, with `blob`, a raw body) against the same-origin API; the session cookie is sent automatically. */
 export async function apiFetch<T>(
   path: string,
-  options: { method?: string; body?: unknown } = {},
+  options: { method?: string; body?: unknown; blob?: Blob } = {},
 ): Promise<T> {
+  const { blob } = options
   const res = await fetch(path, {
     method: options.method ?? 'GET',
     credentials: 'same-origin',
-    headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    headers: blob
+      ? { 'Content-Type': blob.type || 'application/octet-stream' }
+      : options.body === undefined
+        ? undefined
+        : { 'Content-Type': 'application/json' },
+    body: blob ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
   })
   if (res.status === 204) return undefined as T
   const data: unknown = await res.json().catch(() => null)

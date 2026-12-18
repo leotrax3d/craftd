@@ -12,6 +12,7 @@ import SetupPage from '@/features/auth/SetupPage'
 import ServersPage from '@/features/servers/ServersPage'
 
 const AccountPage = lazy(() => import('@/features/account/AccountPage'))
+const CreateServerPage = lazy(() => import('@/features/servers/create/CreateServerPage'))
 const AuditPage = lazy(() => import('@/features/audit/AuditPage'))
 const BackupsPage = lazy(() => import('@/features/backups/BackupsPage'))
 const PlayersPage = lazy(() => import('@/features/players/PlayersPage'))
@@ -117,6 +118,7 @@ function App() {
               <Route path="servers/:id/settings" element={<Suspense fallback={<PageLoading />}><ServerSettingsPage /></Suspense>} />
               <Route path="backups" element={<Suspense fallback={<PageLoading />}><BackupsPage /></Suspense>} />
               <Route element={<RequireAdmin />}>
+                <Route path="servers/new" element={<Suspense fallback={<PageLoading />}><CreateServerPage /></Suspense>} />
                 <Route path="users" element={<Suspense fallback={<PageLoading />}><UsersPage /></Suspense>} />
                 <Route path="audit" element={<Suspense fallback={<PageLoading />}><AuditPage /></Suspense>} />
               </Route>
