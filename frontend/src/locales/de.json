@@ -1,0 +1,12 @@
+{
+  "app": { "name": "craftd" },
+  "nav": { "servers": "Server", "backups": "Backups", "users": "Benutzer", "settings": "Einstellungen" },
+  "topbar": { "language": "Sprache", "userMenu": "Benutzermenü", "profile": "Profil", "logout": "Abmelden" },
+  "pages": {
+    "servers": { "title": "Server", "description": "Verwalte deine Minecraft-Server." },
+    "backups": { "title": "Backups", "description": "Backups erstellen und wiederherstellen." },
+    "users": { "title": "Benutzer", "description": "Benutzer und Rollen verwalten." },
+    "settings": { "title": "Einstellungen", "description": "craftd konfigurieren." },
+    "placeholder": "Hier ist noch nichts."
+  }
+}

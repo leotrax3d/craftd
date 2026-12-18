@@ -1,0 +1,103 @@
+import { Boxes, Archive, Users, Settings, Languages, CircleUser } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { NavLink, Outlet } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from '@/components/ui/sidebar'
+import { languages } from '@/i18n'
+
+const navItems = [
+  { to: '/servers', key: 'nav.servers', icon: Boxes },
+  { to: '/backups', key: 'nav.backups', icon: Archive },
+  { to: '/users', key: 'nav.users', icon: Users },
+  { to: '/settings', key: 'nav.settings', icon: Settings },
+]
+
+export default function AppLayout() {
+  const { t, i18n } = useTranslation()
+  const current = i18n.resolvedLanguage ?? 'en'
+
+  return (
+    <SidebarProvider>
+      <Sidebar>
+        <SidebarHeader className="px-4 py-3 text-lg font-semibold tracking-tight">
+          {t('app.name')}
+        </SidebarHeader>
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {navItems.map(({ to, key, icon: Icon }) => (
+                  <SidebarMenuItem key={to}>
+                    <SidebarMenuButton render={<NavLink to={to} />}>
+                      <Icon />
+                      <span>{t(key)}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
+      </Sidebar>
+      <SidebarInset>
+        <header className="flex h-14 items-center gap-2 border-b px-4">
+          <SidebarTrigger />
+          <div className="ml-auto flex items-center gap-1">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<Button variant="ghost" size="icon" aria-label={t('topbar.language')} />}
+              >
+                <Languages />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {languages.map((lng) => (
+                  <DropdownMenuItem
+                    key={lng}
+                    onClick={() => void i18n.changeLanguage(lng)}
+                    className={lng === current ? 'font-semibold' : undefined}
+                  >
+                    {lng === 'en' ? 'English' : 'Deutsch'}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<Button variant="ghost" size="icon" aria-label={t('topbar.userMenu')} />}
+              >
+                <CircleUser />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem>{t('topbar.profile')}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem>{t('topbar.logout')}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+        <main className="p-4 md:p-6">
+          <Outlet />
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
+  )
+}
