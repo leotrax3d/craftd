@@ -24,6 +24,26 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - /srv/craftd:/data
 
+  # BEGIN DOCKER UPDATER
+  craftd-updater:
+    build:
+      context: .
+      target: updater
+    restart: unless-stopped
+    depends_on:
+      - craftd
+    environment:
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /srv/craftd:/data
+      - .:/compose:ro
+      - updater-state:/updater-state
+  # END DOCKER UPDATER
+
+volumes:
+  updater-state:
+
 networks:
   default:
     name: craftd

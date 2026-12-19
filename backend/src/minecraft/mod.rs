@@ -32,3 +32,6 @@ pub fn http_agent_with(user_agent: &str, timeout: Duration) -> ureq::Agent {
         .build()
         .into()
 }
+
+pub mod nbt;
+pub mod terrain;

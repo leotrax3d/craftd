@@ -23,7 +23,19 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs && mkdir -p ../frontend/dist 
     && cargo build --release; rm -rf src
 COPY backend/ ./
 COPY --from=frontend /frontend/dist /src/frontend/dist
-RUN touch src/main.rs build.rs && cargo build --release
+ARG VITE_CRAFTD_VERSION=dev
+RUN touch src/main.rs build.rs && CRAFTD_BUILD_VERSION="$VITE_CRAFTD_VERSION" cargo build --release
+
+# Compose update worker, built separately from the panel.
+FROM ghcr.io/sigstore/cosign/cosign:v2.6.1 AS cosign
+FROM docker:28-cli AS docker-cli
+FROM python:3.13-slim AS updater
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+COPY --from=cosign /ko-app/cosign /usr/local/bin/cosign
+WORKDIR /app
+COPY install.py docker_updater.py ./
+ENTRYPOINT ["python3", "/app/docker_updater.py"]
 
 # --- Stage 3: minimal runtime ---
 FROM scratch

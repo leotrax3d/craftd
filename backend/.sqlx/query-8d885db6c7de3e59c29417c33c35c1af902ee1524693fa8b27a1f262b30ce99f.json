@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, server_id, kind AS \"kind: ScheduleKind\", enabled AS \"enabled: bool\",\n                  frequency AS \"frequency: Frequency\", minute_of_day, weekday, interval_hours,\n                  cron_expr, timezone, keep_last, command, announce AS \"announce: bool\",\n                  msg_10m, msg_1m, msg_10s, next_run_at, last_run_at\n           FROM schedules WHERE server_id = ?1 AND kind = 'backup'",
+  "query": "SELECT id, server_id, kind AS \"kind: ScheduleKind\", enabled AS \"enabled: bool\",\n                  frequency AS \"frequency: Frequency\", minute_of_day, weekday, interval_hours,\n                  cron_expr, timezone, keep_last, restart_after_backup AS \"restart_after_backup: bool\",\n                  command, announce AS \"announce: bool\",\n                  msg_10m, msg_1m, msg_10s, next_run_at, last_run_at\n           FROM schedules WHERE server_id = ?1 AND id = ?2",
   "describe": {
     "columns": [
       {
@@ -125,8 +125,19 @@
         }
       },
       {
-        "name": "command",
+        "name": "restart_after_backup: bool",
         "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "schedules",
+            "name": "restart_after_backup"
+          }
+        }
+      },
+      {
+        "name": "command",
+        "ordinal": 12,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -137,7 +148,7 @@
       },
       {
         "name": "announce: bool",
-        "ordinal": 12,
+        "ordinal": 13,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -148,7 +159,7 @@
       },
       {
         "name": "msg_10m",
-        "ordinal": 13,
+        "ordinal": 14,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -159,7 +170,7 @@
       },
       {
         "name": "msg_1m",
-        "ordinal": 14,
+        "ordinal": 15,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -170,7 +181,7 @@
       },
       {
         "name": "msg_10s",
-        "ordinal": 15,
+        "ordinal": 16,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -181,7 +192,7 @@
       },
       {
         "name": "next_run_at",
-        "ordinal": 16,
+        "ordinal": 17,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -192,7 +203,7 @@
       },
       {
         "name": "last_run_at",
-        "ordinal": 17,
+        "ordinal": 18,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -203,7 +214,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
@@ -217,6 +228,7 @@
       true,
       false,
       false,
+      false,
       true,
       false,
       true,
@@ -226,5 +238,5 @@
       true
     ]
   },
-  "hash": "62ee253ee90ab4ecc2062928d6495a4d09b6a8d40561358ed34fe013838bd889"
+  "hash": "8d885db6c7de3e59c29417c33c35c1af902ee1524693fa8b27a1f262b30ce99f"
 }

@@ -252,6 +252,21 @@ function Charts({ data }: { data: StatsSeries }) {
       <Card>
         <CardContent>
           <UptimeBar segments={data.uptime} from={first} to={last} percent={data.uptime_percent} />
+          <details className="mt-4 border-t pt-3 text-sm" open>
+            <summary className="cursor-pointer font-medium">{t('stats.sleepEvents.title')}</summary>
+            {data.sleep_events.length ? (
+              <ol className="mt-2 max-h-56 divide-y overflow-auto">
+                {data.sleep_events.map(event => (
+                  <li key={event.ts} className="flex flex-wrap justify-between gap-2 py-2">
+                    <span>{t(event.sleeping ? 'stats.sleepEvents.sleeping' : 'stats.sleepEvents.awake')}</span>
+                    <time className="text-muted-foreground" dateTime={new Date(event.ts * 1000).toISOString()}>
+                      {new Date(event.ts * 1000).toLocaleString()}
+                    </time>
+                  </li>
+                ))}
+              </ol>
+            ) : <p className="mt-2 text-muted-foreground">{t('stats.sleepEvents.empty')}</p>}
+          </details>
         </CardContent>
       </Card>
       {charts.length === 0 ? (

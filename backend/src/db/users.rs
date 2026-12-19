@@ -46,6 +46,7 @@ pub struct UserSummary {
     pub created_at: i64,
     /// Whether two-factor authentication is enabled.
     pub totp_enabled: bool,
+    pub custom_role_id: Option<i64>,
 }
 
 impl UserSummary {
@@ -75,6 +76,12 @@ pub enum ChangeError {
 pub struct UserWithHash {
     pub user: User,
     pub password_hash: String,
+}
+
+pub async fn role_cap(db: &SqlitePool, user_id: i64) -> sqlx::Result<Option<i64>> {
+    sqlx::query_scalar(
+        "SELECT r.permissions FROM users u JOIN custom_roles r ON r.id = u.custom_role_id WHERE u.id = ?",
+    ).bind(user_id).fetch_optional(db).await
 }
 
 pub async fn any_exist(db: &SqlitePool) -> sqlx::Result<bool> {
@@ -165,7 +172,7 @@ pub async fn find_public_by_username(
 pub async fn list(db: &SqlitePool) -> sqlx::Result<Vec<UserSummary>> {
     sqlx::query_as!(
         UserSummary,
-        r#"SELECT id AS "id!", username, role AS "role: Role", created_at,
+        r#"SELECT id AS "id!", username, role AS "role: Role", created_at, custom_role_id,
                   EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS "totp_enabled!: bool"
            FROM users ORDER BY username"#,
     )
@@ -186,7 +193,7 @@ pub async fn create(
         r#"INSERT INTO users (username, password_hash, role, created_at, updated_at)
            VALUES (?1, ?2, ?3, ?4, ?4)
            RETURNING id AS "id!", username AS "username!", role AS "role!: Role",
-                     created_at AS "created_at!",
+                     created_at AS "created_at!", custom_role_id,
                      EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS "totp_enabled!: bool""#,
         username,
         password_hash,
@@ -229,12 +236,12 @@ pub async fn set_role(
     let role = role.as_str();
     let updated = sqlx::query_as!(
         UserSummary,
-        r#"UPDATE users SET role = ?2, updated_at = ?3
+        r#"UPDATE users SET role = ?2, updated_at = ?3, custom_role_id = NULL
            WHERE id = ?1
              AND (?2 = 'admin' OR role != 'admin'
                   OR (SELECT COUNT(*) FROM users WHERE role = 'admin') > 1)
            RETURNING id AS "id!", username AS "username!", role AS "role!: Role",
-                     created_at AS "created_at!",
+                     created_at AS "created_at!", custom_role_id,
                      EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS "totp_enabled!: bool""#,
         id,
         role,
@@ -258,7 +265,7 @@ pub async fn delete(conn: &mut SqliteConnection, id: i64) -> Result<UserSummary,
            WHERE id = ?1
              AND (role != 'admin' OR (SELECT COUNT(*) FROM users WHERE role = 'admin') > 1)
            RETURNING id AS "id!", username AS "username!", role AS "role!: Role",
-                     created_at AS "created_at!",
+                     created_at AS "created_at!", custom_role_id,
                      EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS "totp_enabled!: bool""#,
         id,
     )
@@ -283,7 +290,7 @@ pub async fn set_password(
         UserSummary,
         r#"UPDATE users SET password_hash = ?2, updated_at = ?3 WHERE id = ?1
            RETURNING id AS "id!", username AS "username!", role AS "role!: Role",
-                     created_at AS "created_at!",
+                     created_at AS "created_at!", custom_role_id,
                      EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS "totp_enabled!: bool""#,
         id,
         password_hash,

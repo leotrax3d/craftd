@@ -28,6 +28,7 @@ export interface ScheduleForm {
   /** IANA name such as `Europe/Berlin`. */
   timezone: string
   keepLast: string
+  restartAfterBackup: boolean
   command: string
   announce: boolean
   tenMin: string
@@ -83,6 +84,7 @@ export function newForm(
     cron: kind === 'command' ? '*/30 * * * *' : '0 4 * * *',
     timezone,
     keepLast: '7',
+    restartAfterBackup: false,
     command: '',
     announce: kind === 'restart',
     tenMin: texts[0],
@@ -103,6 +105,7 @@ export function toForm(view: ScheduleView, texts: readonly [string, string, stri
     cron: view.cron ?? '',
     timezone: view.timezone,
     keepLast: String(view.keep_last),
+    restartAfterBackup: view.restart_after_backup,
     command: view.command ?? '',
     announce: view.announce,
     tenMin: view.messages.ten_min ?? texts[0],
@@ -123,6 +126,7 @@ export function viewToRequest(view: ScheduleView, enabled: boolean): ScheduleReq
     cron: view.cron ?? undefined,
     timezone: view.timezone,
     keep_last: view.keep_last,
+    restart_after_backup: view.restart_after_backup,
     command: view.command ?? undefined,
     announce: view.announce,
     messages: view.kind === 'restart' ? view.messages : undefined,
@@ -181,6 +185,7 @@ export function toRequest(form: ScheduleForm): { request: ScheduleRequest } | { 
       cron: form.frequency === 'cron' ? cron.join(' ') : undefined,
       timezone,
       keep_last: keep ?? 7,
+      restart_after_backup: form.kind === 'backup' && form.restartAfterBackup,
       command: form.kind === 'command' ? command : undefined,
       announce: form.kind === 'restart' && form.announce,
       messages,

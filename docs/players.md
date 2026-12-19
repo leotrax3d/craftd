@@ -19,3 +19,5 @@ Use the backpack next to an online player to inspect 27 storage slots and nine h
 On Java servers supporting the vanilla `data get entity` and `item replace` commands, enter an item ID and a quantity from 1 to 64 within the item's stack limit. Replacing a stack creates a fresh item and removes enchantments, names and other custom data. Clearing or replacing occupied slots requires confirmation. No offline files, armor or ender chests are edited.
 
 craftd checks the slot revision before sending the command, logs the attempted change and reads the inventory again to check the result. These are separate RCON calls. Ask the player to pause inventory changes while editing. If the connection drops or the server rejects an edit, refresh before retrying.
+
+For saved inventories and time-limited sanctions, see [World and player tools](world-tools.md).

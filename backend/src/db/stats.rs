@@ -202,6 +202,11 @@ pub async fn delete_expired(db: &SqlitePool, now: i64) -> sqlx::Result<u64> {
         .await?
         .rows_affected();
     }
+    removed += sqlx::query("DELETE FROM server_sleep_events WHERE ts < ?")
+        .bind(now - H1_KEEP_SECS)
+        .execute(db)
+        .await?
+        .rows_affected();
     let cutoff = now - SESSION_KEEP_SECS;
     removed += sqlx::query!("DELETE FROM player_sessions WHERE left_at < ?1", cutoff)
         .execute(db)

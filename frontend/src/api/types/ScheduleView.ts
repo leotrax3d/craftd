@@ -44,4 +44,4 @@ next_run_at: number | null, last_run_at: number | null,
 /**
  * The last few executions, newest first.
  */
-runs: Array<RunView>, };
+runs: Array<RunView>, restart_after_backup: boolean, };

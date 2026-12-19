@@ -8,7 +8,7 @@ import { FormDialog } from '@/components/FormDialog'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { errorMessage } from '@/features/auth/errors'
-import { useUsers } from '@/features/users/api'
+import { useCustomRoles, useUsers } from '@/features/users/api'
 import { PERMISSIONS, useServerGrants, useSetGrant } from './api'
 
 /** What a user of this role can effectively be allowed (viewers are read-only). */
@@ -20,6 +20,7 @@ function allowedFor(role: Role): readonly Permission[] {
 export function PermissionsDialog({ server, onClose }: { server: Server; onClose: () => void }) {
   const { t } = useTranslation()
   const users = useUsers()
+  const roles = useCustomRoles()
   const grants = useServerGrants(server.id)
   const setGrant = useSetGrant(server.id)
 
@@ -29,7 +30,9 @@ export function PermissionsDialog({ server, onClose }: { server: Server; onClose
     grants.data?.find((g) => g.user_id === userId)
 
   const toggle = (user: UserSummary, permission: Permission, on: boolean) => {
-    const current = new Set(grantOf(user.id)?.permissions ?? [])
+    const role = roles.data?.find(r => r.id === user.custom_role_id)
+    const allowed = role?.permissions ?? allowedFor(user.role)
+    const current = new Set(grantOf(user.id)?.permissions.filter(p => allowed.includes(p)) ?? [])
     if (on) current.add(permission)
     else current.delete(permission)
     // `view` is implied by every other permission.
@@ -38,7 +41,7 @@ export function PermissionsDialog({ server, onClose }: { server: Server; onClose
     setGrant.mutate({ userId: user.id, permissions })
   }
 
-  const error = users.error ?? grants.error ?? setGrant.error
+  const error = users.error ?? roles.error ?? grants.error ?? setGrant.error
   return (
     <FormDialog
       title={t('servers.access.title', { name: server.name })}
@@ -58,12 +61,13 @@ export function PermissionsDialog({ server, onClose }: { server: Server; onClose
           candidates.map((user) => {
             const isOwner = user.id === server.owner_user_id
             const granted = grantOf(user.id)?.permissions ?? []
-            const allowed = allowedFor(user.role)
+            const role = roles.data?.find(r => r.id === user.custom_role_id)
+            const allowed = role?.permissions ?? allowedFor(user.role)
             return (
               <fieldset key={user.id} className="flex flex-col gap-2 rounded-lg border p-3">
                 <legend className="flex items-center gap-2 px-1 text-sm font-medium">
                   {user.username}
-                  <Badge variant="outline">{t(`roles.${user.role}`)}</Badge>
+                  <Badge variant="outline">{role?.name ?? t(`roles.${user.role}`)}</Badge>
                   {isOwner && <Badge variant="secondary">{t('servers.access.owner')}</Badge>}
                 </legend>
                 {isOwner ? (

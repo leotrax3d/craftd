@@ -37,7 +37,7 @@ fn bad() -> ApiError {
 fn path(v: &str) -> Result<RelPath, ApiError> {
     RelPath::parse(v).map_err(file_error)
 }
-fn world(dir: &Path) -> Result<(String, String), ApiError> {
+pub(super) fn world(dir: &Path) -> Result<(String, String), ApiError> {
     let doc = properties::read(dir).map_err(|_| bad())?;
     let get = |key: &str, default: &str| {
         doc.as_ref()
@@ -60,7 +60,7 @@ async fn blocking<T: Send + 'static>(
         .await
         .map_err(anyhow::Error::from)?
 }
-async fn stopped(s: &SharedState, id: Uuid) -> Result<(), ApiError> {
+pub(super) async fn stopped(s: &SharedState, id: Uuid) -> Result<(), ApiError> {
     let rec = find(s, id).await?;
     let m = docker::guard(&*s.docker, rec.container_id.as_deref().ok_or_else(bad)?, id).await?;
     if m.status() != ServerStatus::Stopped || s.backups.job(id).is_some() {
@@ -388,4 +388,53 @@ pub async fn map(
 fn positions() {
     assert_eq!(pos("Alex: [-2.5d, 70.0d, 4d]"), Some([-2.5, 70., 4.]));
     assert!(pos("no entity").is_none());
+}
+
+#[derive(Deserialize)]
+pub struct TerrainQuery {
+    x: i32,
+    z: i32,
+    span: i32,
+}
+
+pub async fn terrain(
+    State(state): State<SharedState>,
+    CurrentUser(user): CurrentUser,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiQuery(query): ApiQuery<TerrainQuery>,
+) -> Result<impl IntoResponse, ApiError> {
+    require_server_permission(&state.db, &user, id, Permission::Players).await?;
+    if ![128, 256, 512, 1024].contains(&query.span) {
+        return Err(bad());
+    }
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+    let permit = SLOTS.try_acquire().map_err(|_| {
+        ApiError::new(
+            axum::http::StatusCode::TOO_MANY_REQUESTS,
+            "terrain_busy",
+            "terrain renderer is busy",
+        )
+    })?;
+    let dir = state.paths.server_dir(id);
+    let data = blocking(move || {
+        let _permit = permit;
+        let (world, _) = world(&dir)?;
+        let root = Root::open(&dir).map_err(file_error)?;
+        crate::minecraft::terrain::render(
+            &root,
+            &world,
+            query.x.clamp(-30_000_000, 30_000_000),
+            query.z.clamp(-30_000_000, 30_000_000),
+            query.span,
+        )
+        .map_err(|e| ApiError::Internal(e.into()))
+    })
+    .await?;
+    Ok((
+        [
+            ("content-type", "image/png"),
+            ("cache-control", "private, max-age=60"),
+        ],
+        data,
+    ))
 }

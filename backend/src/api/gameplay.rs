@@ -26,7 +26,7 @@ const RULES: &[(&str, &str, &str)] = &[
     ("fire", "fireDamage", "fire_damage"),
 ];
 
-async fn running(
+pub(super) async fn running(
     state: &SharedState,
     id: Uuid,
     record: &db::servers::ServerRecord,

@@ -48,6 +48,8 @@ export function StepAutomation({ s, set, problem }: StepProps) {
               step={1}
               invalid={problem === 'keep'}
             />
+            <CheckField checked={s.restartAfterBackup} label={t('schedules.dialog.restartAfterBackup')}
+              onChange={(restartAfterBackup) => set({ restartAfterBackup })} />
           </div>
         )}
       </div>

@@ -15,4 +15,4 @@ timezone: string, keep_last: number,
 /**
  * Required for the `command` kind; validated like console commands.
  */
-command?: string, announce: boolean, messages?: AnnounceTexts, };
+command?: string, announce: boolean, messages?: AnnounceTexts, restart_after_backup?: boolean | null, };

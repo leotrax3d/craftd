@@ -58,11 +58,8 @@ export function SchedulesPanel(props: { serverId: string; kinds: readonly Schedu
     timeStyle: 'short',
   })
   const schedules = (query.data?.schedules ?? []).filter((s) => kinds.includes(s.kind))
-  // A server has one backup schedule.
-  const addable = kinds.filter(
-    (k) =>
-      query.data?.manageable.includes(k) && !(k === 'backup' && schedules.some((s) => s.kind === 'backup')),
-  )
+  const addable = kinds.filter((k) => query.data?.manageable.includes(k))
+  const canChain = query.data?.manageable.includes('restart') ?? false
   const canManage = (kind: ScheduleKind) => query.data?.manageable.includes(kind) ?? false
 
   return (
@@ -96,6 +93,12 @@ export function SchedulesPanel(props: { serverId: string; kinds: readonly Schedu
                     <span className="font-medium">{summary(t, schedule)}</span>
                     {!schedule.enabled && <Badge variant="outline">{t('schedules.paused')}</Badge>}
                   </div>
+                  {schedule.kind === 'backup' && (
+                    <p className="text-sm text-muted-foreground">
+                      {t('schedules.retention', { count: schedule.keep_last })}
+                      {schedule.restart_after_backup && ' · ' + t('schedules.dialog.restartAfterBackup')}
+                    </p>
+                  )}
                   {schedule.command && (
                     <code className="truncate text-sm text-muted-foreground">/{schedule.command}</code>
                   )}
@@ -121,7 +124,7 @@ export function SchedulesPanel(props: { serverId: string; kinds: readonly Schedu
                     <Button
                       variant="ghost"
                       size="icon"
-                      disabled={update.isPending}
+                      disabled={update.isPending || (schedule.restart_after_backup && !canChain)}
                       aria-label={t(schedule.enabled ? 'schedules.pause' : 'schedules.resume')}
                       onClick={() =>
                         update.mutate({
@@ -135,6 +138,7 @@ export function SchedulesPanel(props: { serverId: string; kinds: readonly Schedu
                     <Button
                       variant="ghost"
                       size="icon"
+                      disabled={schedule.restart_after_backup && !canChain}
                       aria-label={t('schedules.edit')}
                       onClick={() => setDialog({ type: 'edit', schedule })}
                     >
@@ -177,6 +181,7 @@ export function SchedulesPanel(props: { serverId: string; kinds: readonly Schedu
         <ScheduleDialog
           initial={newForm(dialog.kind, browserTimeZone(), defaultTexts(t))}
           editing={false}
+          canChain={canChain}
           pending={create.isPending}
           error={create.isError ? errorMessage(t, create.error) : undefined}
           onSubmit={(request) => create.mutate(request, { onSuccess: close })}
@@ -187,6 +192,7 @@ export function SchedulesPanel(props: { serverId: string; kinds: readonly Schedu
         <ScheduleDialog
           initial={toForm(dialog.schedule, defaultTexts(t))}
           editing
+          canChain={canChain}
           pending={update.isPending}
           error={update.isError ? errorMessage(t, update.error) : undefined}
           onSubmit={(request) => update.mutate({ id: dialog.schedule.id, request }, { onSuccess: close })}

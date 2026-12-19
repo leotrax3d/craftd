@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", username, role AS \"role: Role\", created_at,\n                  EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS \"totp_enabled!: bool\"\n           FROM users ORDER BY username",
+  "query": "DELETE FROM users\n           WHERE id = ?1\n             AND (role != 'admin' OR (SELECT COUNT(*) FROM users WHERE role = 'admin') > 1)\n           RETURNING id AS \"id!\", username AS \"username!\", role AS \"role!: Role\",\n                     created_at AS \"created_at!\", custom_role_id,\n                     EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS \"totp_enabled!: bool\"",
   "describe": {
     "columns": [
       {
@@ -15,7 +15,7 @@
         }
       },
       {
-        "name": "username",
+        "name": "username!",
         "ordinal": 1,
         "type_info": "Text",
         "origin": {
@@ -26,7 +26,7 @@
         }
       },
       {
-        "name": "role: Role",
+        "name": "role!: Role",
         "ordinal": 2,
         "type_info": "Text",
         "origin": {
@@ -37,7 +37,7 @@
         }
       },
       {
-        "name": "created_at",
+        "name": "created_at!",
         "ordinal": 3,
         "type_info": "Integer",
         "origin": {
@@ -48,22 +48,34 @@
         }
       },
       {
-        "name": "totp_enabled!: bool",
+        "name": "custom_role_id",
         "ordinal": 4,
         "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "custom_role_id"
+          }
+        }
+      },
+      {
+        "name": "totp_enabled!: bool",
+        "ordinal": 5,
+        "type_info": "Null",
         "origin": "Expression"
       }
     ],
     "parameters": {
-      "Right": 0
+      "Right": 1
     },
     "nullable": [
+      null,
       false,
       false,
       false,
-      false,
-      false
+      true,
+      null
     ]
   },
-  "hash": "68661cbe017124b7e62bf6fab540d89d96727cb082568123a4a0e5c15fbdeacd"
+  "hash": "2555798f3a30c848166506b6a7fffb016c7a4249178385156ecc59eac080c382"
 }

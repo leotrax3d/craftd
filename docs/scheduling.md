@@ -6,7 +6,7 @@ Open a server's **Settings → Schedules**. Each server can have up to 20 schedu
 |---|---|---|
 | Restart | Restarts the server, optionally announcing it in chat | `settings` |
 | Command | Sends an RCON command (validated like console commands, no leading `/`) | `settings` |
-| Backup | Creates a backup and applies the retention ("keep last N"); one per server | `backups` |
+| Backup | Creates a backup, applies its own retention and can restart a running server when the backup finishes successfully without a warning | `backups`, and `settings` for the restart option |
 
 Users only see and change the kinds their permission covers. Administrators can do everything. Creating, changing, deleting and running a schedule is written to the audit log (runs only when they did something: success or failure, not skipped or missed).
 

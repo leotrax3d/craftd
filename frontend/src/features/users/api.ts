@@ -2,6 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { apiFetch } from '@/api/client'
 import type { AuditPage } from '@/api/types/AuditPage'
 import type { CreateUserRequest } from '@/api/types/CreateUserRequest'
+import type { CustomRole } from '@/api/types/CustomRole'
+import type { UpdateRoleRequest } from '@/api/types/UpdateRoleRequest'
 import type { Role } from '@/api/types/Role'
 import type { UserSummary } from '@/api/types/UserSummary'
 
@@ -16,6 +18,10 @@ export function useUsers() {
     queryKey: usersKey,
     queryFn: () => apiFetch<UserSummary[]>('/api/v1/users'),
   })
+}
+
+export function useCustomRoles() {
+  return useQuery({ queryKey: ['roles'], queryFn: () => apiFetch<CustomRole[]>('/api/v1/roles') })
 }
 
 export function useAuditLog(page: number) {
@@ -47,8 +53,8 @@ export function useCreateUser() {
 }
 
 export function useUpdateRole() {
-  return useUserMutation(({ id, role }: { id: number; role: Role }) =>
-    apiFetch<UserSummary>(`/api/v1/users/${id}/role`, { method: 'PUT', body: { role } }),
+  return useUserMutation(({ id, ...body }: UpdateRoleRequest & { id: number }) =>
+    apiFetch<UserSummary>(`/api/v1/users/${id}/role`, { method: 'PUT', body }),
   )
 }
 

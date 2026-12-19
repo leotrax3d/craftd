@@ -143,17 +143,6 @@ impl Setup {
         panic!("the schedule did not record {count} runs");
     }
 
-    async fn wait_idle(&self) {
-        for _ in 0..500 {
-            let listing = json_body(self.get(&self.path("/backups")).await).await;
-            if listing["job"].is_null() {
-                return;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
-        panic!("the job did not finish");
-    }
-
     async fn audit(&self) -> Vec<String> {
         audit_actions(&self.env.app, &self.admin)
             .await
@@ -285,14 +274,12 @@ async fn schedule_is_validated_and_persisted() {
     let command = s.create(command_body("/say hello")).await;
     assert_eq!(command["command"], "say hello");
 
-    // One backup schedule per server.
-    s.create(backup_body()).await;
-    let res = Req::post(s.path("/schedules"), Some(backup_body()))
-        .cookie(&s.admin)
-        .send(&s.env.app)
-        .await;
-    assert_eq!(res.status(), StatusCode::CONFLICT);
-    assert_eq!(error_code(res).await, "schedule_exists");
+    let first = s.create(backup_body()).await;
+    let mut second = backup_body();
+    second["keep_last"] = json!(1);
+    let second = s.create(second).await;
+    assert_ne!(first["id"], second["id"]);
+    assert_eq!(second["keep_last"], 1);
 
     // Off: kept, but not scheduled.
     let mut off = restart_body();
@@ -579,6 +566,13 @@ async fn scheduler_runs_due_backups_and_applies_retention() {
     let s = setup().await;
     let backup_id = s.create(backup_body()).await["id"].as_i64().expect("id");
 
+    let mut second = backup_body();
+    second["keep_last"] = json!(1);
+    let second_id = s.create(second).await["id"].as_i64().expect("id");
+    s.make_due(second_id, 5).await;
+    s.tick(crate::db::now()).await;
+    s.runs(second_id, 1).await;
+
     // Nothing is due yet.
     let now = crate::db::now();
     s.tick(now).await;
@@ -591,7 +585,7 @@ async fn scheduler_runs_due_backups_and_applies_retention() {
         s.make_due(backup_id, 5).await;
         let now = crate::db::now();
         s.tick(now).await;
-        s.wait_idle().await;
+        s.runs(backup_id, round).await;
         // Pushed to the next interval right away, so it cannot fire twice.
         let schedule = s.schedule(backup_id).await;
         assert_eq!(schedule["next_run_at"], now + 3600);
@@ -609,7 +603,7 @@ async fn scheduler_runs_due_backups_and_applies_retention() {
     }
     let runs = s.schedule(backup_id).await["runs"].clone();
     assert_eq!(runs[0]["status"], "success");
-    assert_eq!(runs[0]["message"], "backup_started");
+    assert_eq!(runs[0]["message"], "backup_saved");
 
     let list = json_body(s.get(&s.path("/backups")).await).await;
     let scheduled: Vec<_> = list["backups"]
@@ -618,7 +612,11 @@ async fn scheduler_runs_due_backups_and_applies_retention() {
         .iter()
         .filter(|b| b["kind"] == "scheduled")
         .collect();
-    assert_eq!(scheduled.len(), 2, "keep_last = 2");
+    assert_eq!(
+        scheduled.len(),
+        3,
+        "the second schedule retains its own archive"
+    );
     assert!(scheduled
         .iter()
         .all(|b| b["status"] == "complete" && b["created_by"].is_null()));
@@ -1160,5 +1158,81 @@ async fn the_watcher_reacts_to_docker_events_and_turns_off_restart_policies() {
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     }
     assert_eq!(starts(&s), 2);
+    s.cleanup();
+}
+
+#[tokio::test]
+async fn backup_restarts_only_after_archive_and_saving_are_complete() {
+    use crate::rcon::{read_packet, Packet};
+    use tokio::io::AsyncWriteExt;
+
+    let s = setup().await;
+    s.run();
+    let endpoint = ([127, 0, 0, 21], crate::rcon::PORT);
+    let listener = tokio::net::TcpListener::bind(std::net::SocketAddr::from(endpoint))
+        .await
+        .expect("RCON listener");
+    s.env.docker.set_ip(&s.container, endpoint.0.into());
+    let rcon = tokio::spawn(async move {
+        let (mut client, _) = listener.accept().await.expect("connect");
+        let login = read_packet(&mut client).await.expect("login");
+        client
+            .write_all(
+                &Packet {
+                    id: login.id,
+                    kind: 2,
+                    body: vec![],
+                }
+                .encode()
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+        for (command, reply) in [
+            ("save-off", "Automatic saving is now disabled"),
+            ("save-all flush", "Saved the game"),
+            ("save-on", "Automatic saving is now enabled"),
+        ] {
+            let packet = read_packet(&mut client).await.expect("command");
+            assert_eq!(packet.body, command.as_bytes());
+            client
+                .write_all(
+                    &Packet {
+                        id: packet.id,
+                        kind: 0,
+                        body: reply.as_bytes().to_vec(),
+                    }
+                    .encode()
+                    .unwrap(),
+                )
+                .await
+                .unwrap();
+        }
+    });
+    let mut body = backup_body();
+    body["restart_after_backup"] = json!(true);
+    let id = s.create(body).await["id"].as_i64().unwrap();
+    s.make_due(id, 1).await;
+    s.tick(crate::db::now()).await;
+    let runs = s.runs(id, 1).await;
+    rcon.await.unwrap();
+    assert_eq!(runs[0]["message"], "backup_restarted");
+    assert!(s.calls().contains(&format!("restart {}", s.container)));
+    let listing = json_body(s.get(&s.path("/backups")).await).await;
+    assert_eq!(listing["backups"][0]["status"], "complete");
+    s.cleanup();
+}
+
+#[tokio::test]
+async fn unsuccessful_backup_never_restarts_the_server() {
+    let s = setup().await;
+    s.run(); // Fake Docker without an IP: the RCON flush will fail.
+    let mut body = backup_body();
+    body["restart_after_backup"] = json!(true);
+    let id = s.create(body).await["id"].as_i64().unwrap();
+    s.make_due(id, 1).await;
+    s.tick(crate::db::now()).await;
+    assert_eq!(s.runs(id, 1).await[0]["status"], "failed");
+    assert!(!s.calls().contains(&format!("restart {}", s.container)));
     s.cleanup();
 }

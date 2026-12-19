@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Map, Globe, Copy } from 'lucide-react'
+import { Map, Globe, Copy, Grid2X2 } from 'lucide-react'
 import type { Server } from '@/api/types/Server'
 import { apiFetch } from '@/api/client'
 import { Button } from '@/components/ui/button'
@@ -17,18 +17,21 @@ import { useProperties } from './properties'
 import { NumberField } from './NumberField'
 import { CheckField } from './create/fields'
 import { waitForContainer } from './create/submit'
+import { ChunkyPanel } from './ChunkyPanel'
 import { ChunkMap } from './ChunkMap'
 
 export function WorldTools({ server, admin }: { server: Server; admin: boolean }) {
   const { t } = useTranslation()
   const [tab, select] = useState('')
-  if (!admin && !server.permissions.includes('players')) return null
+  const canMap = server.permissions.includes('players')
+  const canChunky = server.permissions.includes('console')
+  if (!admin && !canMap && !canChunky) return null
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4 text-card-foreground">
       <div className="flex flex-wrap gap-2">
-        {(['map', 'world', 'copy'] as const).map((key) => {
-          if (key !== 'map' && !admin) return null
-          const Icon = { map: Map, world: Globe, copy: Copy }[key]
+        {(['map', 'world', 'copy', 'chunky'] as const).map((key) => {
+          if (!(key === 'map' ? canMap : key === 'chunky' ? canChunky : admin)) return null
+          const Icon = { map: Map, world: Globe, copy: Copy, chunky: Grid2X2 }[key]
           return (
             <Button
               key={key}
@@ -43,6 +46,7 @@ export function WorldTools({ server, admin }: { server: Server; admin: boolean }
           )
         })}
       </div>
+      {tab === 'chunky' && canChunky && <ChunkyPanel id={server.id} running={server.status === 'running'} admin={admin} />}
       {tab === 'map' && <ChunkMap id={server.id} />}
       {tab === 'world' && admin && <World server={server} />}
       {tab === 'copy' && admin && <Clone server={server} />}

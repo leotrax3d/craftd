@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, server_id, kind AS \"kind: BackupKind\", status AS \"status: BackupStatus\",\n                  path, size_bytes, raw_bytes, error, created_by, created_at, finished_at\n           FROM backups ORDER BY created_at DESC, id DESC LIMIT ?1",
+  "query": "SELECT id, server_id, kind AS \"kind: BackupKind\", status AS \"status: BackupStatus\",\n                  path, size_bytes, raw_bytes, error, created_by, created_at, finished_at, schedule_id\n           FROM backups WHERE id = ?1",
   "describe": {
     "columns": [
       {
@@ -123,6 +123,17 @@
             "name": "finished_at"
           }
         }
+      },
+      {
+        "name": "schedule_id",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "backups",
+            "name": "schedule_id"
+          }
+        }
       }
     ],
     "parameters": {
@@ -139,8 +150,9 @@
       true,
       true,
       false,
+      true,
       true
     ]
   },
-  "hash": "6477c599b08e083824ed44d8e5d184bacf5d4bfd5699d8b54c9f399b929ed62e"
+  "hash": "e3cc05d8549daa09bf98e8e5eeb15d72831f50306de7fc2848702eb5b5cd909f"
 }

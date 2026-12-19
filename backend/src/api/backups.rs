@@ -266,7 +266,7 @@ pub async fn create(
 ) -> Result<(StatusCode, Json<BackupItem>), ApiError> {
     require_server_permission(&state.db, &user, id, Permission::Backups).await?;
     let rec = find(&state, id).await?;
-    let row = job::start_backup(&state, id, &rec, BackupKind::Manual, requester(&user, ip)).await?;
+    let (row, _) = job::start_backup(&state, id, &rec, None, requester(&user, ip)).await?;
     Ok((StatusCode::ACCEPTED, Json(item(row, &rec.name))))
 }
 

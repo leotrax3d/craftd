@@ -24,12 +24,13 @@ use crate::{
         self,
         audit::{self, Action, NewEntry},
         backups::{BackupKind, BackupRow, BackupStatus, NewBackup},
-        schedules,
+        schedules::{self, ScheduleKind},
         servers::ServerRecord,
         users::User,
     },
     docker::{self, ServerStatus},
     live, rcon,
+    scheduler::runner::{self, Outcome},
     state::{AppState, SharedState},
 };
 
@@ -138,10 +139,15 @@ pub async fn start_backup(
     state: &SharedState,
     server_id: Uuid,
     rec: &ServerRecord,
-    kind: BackupKind,
+    schedule_id: Option<i64>,
     who: Requester,
-) -> Result<BackupRow, BackupError> {
+) -> Result<(BackupRow, tokio::task::JoinHandle<Outcome>), BackupError> {
     let _operation = state.operation(server_id).await;
+    let kind = if schedule_id.is_some() {
+        BackupKind::Scheduled
+    } else {
+        BackupKind::Manual
+    };
     // Refuse early; the task decides again once it has a slot.
     decide_mode(state, server_id, rec).await?;
     let backup_id = auth::random_uuid().map_err(|e| BackupError::Internal(e.to_string()))?;
@@ -168,6 +174,7 @@ pub async fn start_backup(
             id: backup_id,
             server_id,
             kind,
+            schedule_id,
             path: &path_text,
             created_by: created_by.as_deref(),
             now,
@@ -186,7 +193,7 @@ pub async fn start_backup(
     let row = db::backups::find(&state.db, backup_id)
         .await?
         .ok_or_else(|| BackupError::Internal("backup row vanished".to_string()))?;
-    tokio::spawn(run_backup(
+    let task = tokio::spawn(run_backup(
         state.clone(),
         guard,
         progress,
@@ -194,7 +201,7 @@ pub async fn start_backup(
         rec.name.clone(),
         who,
     ));
-    Ok(row)
+    Ok((row, task))
 }
 
 async fn run_backup(
@@ -204,7 +211,7 @@ async fn run_backup(
     row: BackupRow,
     server_name: String,
     who: Requester,
-) {
+) -> Outcome {
     let server_id = Uuid::parse_str(&row.server_id).unwrap_or_default();
     let backup_id = Uuid::parse_str(&row.id).unwrap_or_default();
     let path = PathBuf::from(&row.path);
@@ -212,23 +219,76 @@ async fn run_backup(
 
     let result = backup_inner(&state, server_id, &path, &progress, row.kind).await;
     match result {
-        Ok((stats, size, warn)) => {
+        Ok((stats, size, warn, was_awake)) => {
             let raw = i64::try_from(stats.bytes).unwrap_or(i64::MAX);
             let size = i64::try_from(size).unwrap_or(i64::MAX);
             if let Err(e) =
                 db::backups::mark_complete(&state.db, backup_id, size, raw, warn, db::now()).await
             {
                 tracing::error!(backup = %backup_id, "cannot record finished backup: {e}");
+                guard.finish(false, Some("internal"));
+                return Outcome::Failed("internal");
             }
             tracing::info!(
                 server = %server_id, backup = %backup_id, files = stats.files,
                 skipped = stats.skipped, size, "backup finished"
             );
-            // Still counts as running while old backups are removed.
-            if row.kind == BackupKind::Scheduled {
-                apply_retention(&state, server_id, &server_name).await;
+            let mut outcome = Outcome::Success(warn.unwrap_or("backup_saved"));
+            if let Some(schedule_id) = row.schedule_id {
+                let _operation = state.operation(server_id).await;
+                // Re-read the association because deleting a schedule detaches its archives.
+                let schedule = async {
+                    if db::backups::find(&state.db, backup_id)
+                        .await?
+                        .and_then(|b| b.schedule_id)
+                        != Some(schedule_id)
+                    {
+                        return Ok(None);
+                    }
+                    schedules::find(&state.db, server_id, schedule_id).await
+                }
+                .await;
+                match schedule {
+                    Ok(Some(schedule)) if schedule.kind == ScheduleKind::Backup => {
+                        apply_retention(
+                            &state,
+                            server_id,
+                            &server_name,
+                            schedule_id,
+                            schedule.keep_last,
+                        )
+                        .await;
+                        if warn.is_none() && schedule.enabled && schedule.restart_after_backup {
+                            outcome = if was_awake {
+                                match db::servers::find(&state.db, server_id).await {
+                                    Ok(Some(rec)) => {
+                                        match runner::restart_awake(&state, server_id, &rec).await {
+                                            Outcome::Success(_) => {
+                                                Outcome::Success("backup_restarted")
+                                            }
+                                            Outcome::Skipped(_) => {
+                                                Outcome::Success("backup_restart_skipped")
+                                            }
+                                            _ => Outcome::Failed("backup_restart_failed"),
+                                        }
+                                    }
+                                    _ => Outcome::Failed("backup_restart_failed"),
+                                }
+                            } else {
+                                Outcome::Success("backup_restart_skipped")
+                            };
+                        }
+                    }
+                    Err(e) => {
+                        tracing::error!(server = %server_id, "cannot read backup schedule: {e}")
+                    }
+                    _ => {}
+                }
+                guard.finish(true, warn);
+            } else {
+                guard.finish(true, warn);
             }
-            guard.finish(true, warn);
+            outcome
         }
         Err(e) => {
             tracing::warn!(server = %server_id, backup = %backup_id, "backup failed: {e}");
@@ -247,6 +307,7 @@ async fn run_backup(
             )
             .await;
             guard.finish(false, Some(e.code()));
+            Outcome::Failed(e.code())
         }
     }
 }
@@ -258,7 +319,7 @@ async fn backup_inner(
     dest: &Path,
     progress: &Arc<Progress>,
     kind: BackupKind,
-) -> Result<(ArchiveStats, u64, Option<&'static str>), BackupError> {
+) -> Result<(ArchiveStats, u64, Option<&'static str>, bool), BackupError> {
     let exclusions = if kind == BackupKind::Scheduled {
         db::backups::exclusions(&state.db, id).await?
     } else {
@@ -298,7 +359,7 @@ async fn backup_inner(
             warn = warn.or(Some(warning::WOKE_DURING_BACKUP));
         }
     }
-    Ok((stats, size, warn))
+    Ok((stats, size, warn, matches!(mode, Mode::Awake(_))))
 }
 
 /// Archives the server directory; with `rcon`, between `save-off` /
@@ -339,33 +400,41 @@ async fn remove_archive_files(path: &Path) {
     }
 }
 
-/// Deletes a regular file; never follows or removes anything else.
-pub async fn remove_file_if_regular(path: &Path) {
-    match tokio::fs::symlink_metadata(path).await {
-        Ok(m) if m.is_file() => {
-            if let Err(e) = tokio::fs::remove_file(path).await {
-                tracing::warn!("cannot delete {}: {e}", path.display());
-            }
+/// Deletes only regular archives. Missing files have already been cleaned up.
+pub async fn remove_file_if_regular(path: &Path) -> bool {
+    let result = match tokio::fs::symlink_metadata(path).await {
+        Ok(meta) if meta.is_file() => tokio::fs::remove_file(path).await,
+        Ok(_) => Err(std::io::Error::other("not a regular file")),
+        Err(e) => Err(e),
+    };
+    match result {
+        Ok(()) => true,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+        Err(e) => {
+            tracing::warn!("cannot delete {}: {e}", path.display());
+            false
         }
-        Ok(_) => tracing::warn!("not deleting {}: not a regular file", path.display()),
-        Err(_) => {}
     }
 }
 
 /// Deletes backups beyond the schedule's `keep_last`.
-async fn apply_retention(state: &SharedState, server_id: Uuid, server_name: &str) {
-    let result = async {
-        let Some(schedule) = schedules::find_backup(&state.db, server_id).await? else {
-            return Ok::<_, sqlx::Error>(());
-        };
-        let keep = usize::try_from(schedule.keep_last).unwrap_or(usize::MAX);
+async fn apply_retention(
+    state: &SharedState,
+    server_id: Uuid,
+    server_name: &str,
+    schedule_id: i64,
+    keep_last: i64,
+) {
+    let result: sqlx::Result<()> = async {
+        let keep = usize::try_from(keep_last).unwrap_or(usize::MAX);
         let rows = db::backups::list_for_server(&state.db, server_id).await?;
-        for id in retention::select_for_deletion(&rows, keep) {
+        for id in retention::select_for_deletion(&rows, schedule_id, keep) {
             let Some(row) = rows.iter().find(|r| r.id == id) else {
                 continue;
             };
-            if super::is_archive_path(Path::new(&row.path)) {
-                remove_file_if_regular(Path::new(&row.path)).await;
+            let path = Path::new(&row.path);
+            if !super::is_archive_path(path) || !remove_file_if_regular(path).await {
+                continue;
             }
             if let Ok(uuid) = Uuid::parse_str(&id) {
                 db::backups::delete(&state.db, uuid).await?;

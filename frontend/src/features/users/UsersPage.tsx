@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { KeyRound, ShieldOff, Trash2, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { CustomRoles } from './CustomRoles'
+import type { CustomRole } from '@/api/types/CustomRole'
 import type { Role } from '@/api/types/Role'
 import type { UserSummary } from '@/api/types/UserSummary'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -28,6 +30,7 @@ import {
   useResetTotp,
   useUpdateRole,
   useUsers,
+  useCustomRoles,
 } from './api'
 
 type DialogState =
@@ -41,6 +44,7 @@ export default function UsersPage() {
   const { t, i18n } = useTranslation()
   const { data: me } = useMe()
   const users = useUsers()
+  const roles = useCustomRoles()
   const updateRole = useUpdateRole()
   const [dialog, setDialog] = useState<DialogState>(null)
   const close = () => setDialog(null)
@@ -57,6 +61,8 @@ export default function UsersPage() {
           {t('users.create')}
         </Button>
       </div>
+
+      <CustomRoles />
 
       {updateRole.isError && (
         <Alert variant="destructive" role="alert">
@@ -99,9 +105,12 @@ export default function UsersPage() {
                       <RoleSelect
                         id={`role-${user.id}`}
                         label={t('users.roleOf', { username: user.username })}
-                        value={user.role}
+                        value={user.custom_role_id == null ? user.role : String(user.custom_role_id)}
+                        custom={roles.data}
                         disabled={self || updateRole.isPending}
-                        onChange={(role) => updateRole.mutate({ id: user.id, role })}
+                        onChange={(value) => updateRole.mutate(/^\d+$/.test(value)
+                          ? { id: user.id, role: 'viewer', custom_role_id: Number(value) }
+                          : { id: user.id, role: value as Role })}
                       />
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
@@ -164,26 +173,30 @@ export default function UsersPage() {
 function RoleSelect(props: {
   id: string
   label?: string
-  value: Role
+  value: string
+  custom?: CustomRole[]
   disabled?: boolean
-  onChange: (role: Role) => void
+  onChange: (role: string) => void
 }) {
   const { t } = useTranslation()
-  const items = Object.fromEntries(ROLES.map((r) => [r, t(`roles.${r}`)]))
+  const items = Object.fromEntries([
+    ...ROLES.map(r => [r, t(`roles.${r}`)]),
+    ...(props.custom ?? []).map(role => [String(role.id), role.name]),
+  ])
   return (
     <Select
       items={items}
       value={props.value}
       disabled={props.disabled}
       onValueChange={(v) => {
-        if (v && v !== props.value) props.onChange(v as Role)
+        if (v && v !== props.value) props.onChange(v)
       }}
     >
       <SelectTrigger id={props.id} aria-label={props.label} className="min-w-36">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {ROLES.map((r) => (
+        {Object.keys(items).sort((a, b) => Number(/^\d+$/.test(a)) - Number(/^\d+$/.test(b))).map((r) => (
           <SelectItem key={r} value={r}>
             {items[r]}
           </SelectItem>
@@ -242,7 +255,7 @@ function CreateUserDialog({ onClose }: { onClose: () => void }) {
       />
       <div className="flex flex-col gap-2">
         <Label htmlFor="new-role">{t('users.role')}</Label>
-        <RoleSelect id="new-role" value={role} onChange={setRole} />
+        <RoleSelect id="new-role" value={role} onChange={value => setRole(value as Role)} />
       </div>
       <Field
         id="new-password"

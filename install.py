@@ -154,6 +154,8 @@ def deploy(target, local=False, on_phase=lambda phase: None):
 
 def install():
     compose = Path(__file__).with_name('docker-compose.yml').read_text()
+    # The standalone installer owns its Compose project through systemd.
+    compose = re.sub(r"\n  # BEGIN DOCKER UPDATER\n.*?\nvolumes:\n  updater-state:\n", "\n", compose, flags=re.S)
     compose = compose.replace(IMAGE + ':latest', '${CRAFTD_IMAGE:?}').replace('    build: .\n', '')
     compose = compose.replace('# CRAFTD_PUBLIC_URL: https://craftd.example.com', 'CRAFTD_PUBLIC_URL: http://localhost:8080')
     compose = compose.replace('"8080:8080"', '"127.0.0.1:8080:8080"')

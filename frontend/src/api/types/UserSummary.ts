@@ -12,4 +12,4 @@ created_at: number,
 /**
  * Whether two-factor authentication is enabled.
  */
-totp_enabled: boolean, };
+totp_enabled: boolean, custom_role_id: number | null, };

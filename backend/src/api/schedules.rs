@@ -111,6 +111,7 @@ pub struct ScheduleView {
     pub last_run_at: Option<i64>,
     /// The last few executions, newest first.
     pub runs: Vec<RunView>,
+    pub restart_after_backup: bool,
 }
 
 fn view(row: ScheduleRow, runs: Vec<RunRow>) -> ScheduleView {
@@ -125,6 +126,7 @@ fn view(row: ScheduleRow, runs: Vec<RunRow>) -> ScheduleView {
         cron: row.cron_expr,
         timezone: row.timezone,
         keep_last: row.keep_last,
+        restart_after_backup: row.restart_after_backup,
         command: row.command,
         announce: row.announce,
         messages: AnnounceTexts {
@@ -187,6 +189,9 @@ pub struct ScheduleRequest {
     #[serde(default)]
     #[ts(optional)]
     pub messages: Option<AnnounceTexts>,
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub restart_after_backup: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, Serialize, TS)]
@@ -280,6 +285,8 @@ fn validate(req: &ScheduleRequest, now: i64) -> Result<ScheduleValues, ApiError>
         cron_expr: cron,
         timezone: req.timezone.clone(),
         keep_last: req.keep_last,
+        restart_after_backup: req.kind == ScheduleKind::Backup
+            && req.restart_after_backup.unwrap_or(false),
         command,
         announce: req.kind == ScheduleKind::Restart && req.announce,
         msg_10m: texts.0,
@@ -314,7 +321,10 @@ fn describe(v: &ScheduleValues) -> String {
     };
     let what = match (&v.kind, &v.command) {
         (ScheduleKind::Command, Some(command)) => format!("command: {command}"),
-        (ScheduleKind::Backup, _) => format!("backup keep {}", v.keep_last),
+        (ScheduleKind::Backup, _) => format!(
+            "backup keep {}, restart={}",
+            v.keep_last, v.restart_after_backup
+        ),
         (kind, _) => kind.as_str().to_string(),
     };
     let state = if v.enabled { "" } else { " (off)" };
@@ -339,11 +349,6 @@ async fn record(
 
 fn write_error(e: WriteError) -> ApiError {
     match e {
-        WriteError::Duplicate => ApiError::new(
-            StatusCode::CONFLICT,
-            "schedule_exists",
-            "the server already has a schedule of this kind",
-        ),
         WriteError::TooMany => ApiError::new(
             StatusCode::CONFLICT,
             "too_many_schedules",
@@ -405,6 +410,9 @@ pub async fn create(
     let rec = find(&state, id).await?;
     let now = db::now();
     let values = validate(&req, now)?;
+    if values.restart_after_backup {
+        require_server_permission(&state.db, &user, id, Permission::Settings).await?;
+    }
     let new_id = db::schedules::insert(&state.db, id, &values, now)
         .await
         .map_err(write_error)?;
@@ -452,6 +460,7 @@ pub async fn update(
     ApiPath((id, schedule_id)): ApiPath<(Uuid, i64)>,
     ApiJson(req): ApiJson<ScheduleRequest>,
 ) -> Result<Json<ScheduleView>, ApiError> {
+    let _operation = state.operation(id).await;
     let existing = managed(&state, &user, id, schedule_id).await?;
     // Checked again with the permission of the kind (a 403, not a 404, now
     // that the user knows the schedule).
@@ -465,6 +474,9 @@ pub async fn update(
     let rec = find(&state, id).await?;
     let now = db::now();
     let values = validate(&req, now)?;
+    if values.restart_after_backup || existing.restart_after_backup {
+        require_server_permission(&state.db, &user, id, Permission::Settings).await?;
+    }
     if !db::schedules::update(&state.db, id, schedule_id, &values, now).await? {
         return Err(schedule_not_found());
     }
@@ -495,6 +507,7 @@ pub async fn remove(
     ClientIp(ip): ClientIp,
     ApiPath((id, schedule_id)): ApiPath<(Uuid, i64)>,
 ) -> Result<StatusCode, ApiError> {
+    let _operation = state.operation(id).await;
     let existing = managed(&state, &user, id, schedule_id).await?;
     require_server_permission(&state.db, &user, id, existing.kind.permission()).await?;
     let rec = find(&state, id).await?;
@@ -608,6 +621,7 @@ mod tests {
             cron: None,
             timezone: "Europe/Berlin".to_string(),
             keep_last: 7,
+            restart_after_backup: None,
             command: None,
             announce: true,
             messages: None,

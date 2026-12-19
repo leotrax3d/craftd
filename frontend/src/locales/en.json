@@ -1,4 +1,8 @@
 {
+  "chunky": {"requirement": "Install Chunky on the Minecraft server. You can select it when creating a compatible server.", "progress": "Generation progress", "runServer": "The server must be running and awake to use Chunky.", "world": "World or dimension", "radius": "Radius in blocks", "start": "Start generation", "pause": "Pause", "resume": "Resume", "cancel": "Cancel generation", "trim": "Clean unused chunks", "cancelConfirm": "Cancel the saved generation task for {{world}}? Chunks already generated will stay in the world.", "trimConfirm": "Chunky will permanently remove chunks with zero inhabited ticks outside the square with radius {{radius}} around {{x}}, {{z}} in {{world}}. Zero ticks can include builds made by commands. Keep players off the server during cleanup. craftd saves a full backup first. Check the console for completion, then restart the server.", "submitted": "Chunky command submitted. Check the console for progress."},
+  "customRoles": {"title": "Custom roles", "hint": "A role limits the permissions an account can use on each server. Grant server access in the server’s permissions dialog.", "add": "Add role", "edit": "Edit role", "delete": "Delete role", "deleteHint": "Delete {{name}}? Assigned accounts revert to Viewer.", "name": "Role name"},
+  "serverImport": {"title": "Import server", "hint": "Upload a ZIP containing server.properties, world folders and any plugins, mods and configuration. Files may be at the root or in a single top-level folder. Import archives you trust.", "memory": "RAM in GiB", "archive": "Server ZIP", "invalid": "Select an archive, enter the original Minecraft version and valid server details, and accept the EULA."},
+  "discipline": {"title": "Temporary moderation", "plugin": "Live temporary bans and mutes require EssentialsX. Use the exact player name.", "native": "Temporary bans on a stopped server use Minecraft’s ban list.", "action": "Action", "ban": "Temporary ban", "mute": "Temporary mute", "unmute": "Remove mute", "minutes": "Duration in minutes", "reason": "Reason (optional)", "apply": "Apply", "applied": "Temporary ban saved.", "invalid": "Enter a valid player name, duration from 1 to 525,600 minutes, and an optional reason.", "expires": "Expires {{date}}"},
   "backupExclusions": {"title": "Scheduled backup exclusions", "hint": "Enter one relative file or folder path per line, such as logs or cache/index.json. Manual backups still archive the entire server directory.", "saved": "Exclusions saved.", "restore": "Scheduled backups may contain exclusions. Files omitted from the archive will be absent after the restore."},
   "liveGameplay": {"mobKills": "Mob kills", "playerKills": "Player kills", "walkedMeters": "Walked (m)", "jumps": "Jumps", "title": "Game rules", "running": "Start the server to change game rules.", "inventory": "Keep inventory on death", "mobGriefing": "Mobs can change blocks", "daylight": "Daylight cycle", "weather": "Weather cycle", "fire": "Fire damage", "spark": "Read tick metrics", "sparkHint": "Reads TPS and tick time via Spark. Spark must be available on the server."},
   "crashAdvice": {"memory": "The log reports a JVM memory error. Check heap usage and garbage collection before changing the RAM limit.", "port": "The server could not bind to a port. Check for duplicate port assignments.", "java": "The Java runtime cannot load this server or mod. Check the required Java version.", "mods": "Check the listed mods and dependencies against the Minecraft version and loader.", "disk": "Check free space on the server volume before restarting."},
@@ -17,6 +21,10 @@
     "all": "Show all"
   },
   "tools": {
+    "chunky": "Chunky",
+    "showChunks": "Show chunk grid",
+    "showTerrain": "Show terrain",
+    "terrainUnavailable": "Terrain could not be loaded. The chunk grid is shown.",
     "profile": "Profile of {{name}}",
     "profileHint": "Saved world statistics. Missing values are shown as a dash.",
     "recent": "Recently online",
@@ -99,11 +107,11 @@
     "available": "Update available · {{version}}",
     "latest": "Latest stable release · {{version}}",
     "unavailable": "No stable release available.",
-    "timer": "Enable automatic panel updates on the Docker host with craftd-update.timer.",
+    "timer": "Installer-managed hosts can schedule automatic updates with craftd-update.timer.",
     "update": "Update to {{version}}",
     "confirmTitle": "Update to {{version}}?",
     "confirmText": "craftd restarts for about a minute. Minecraft servers keep running. The signed image is verified, and the update is rolled back if the panel does not start.",
-    "manual": "No host updater found. Run on the Docker host:",
+    "manual": "Start the update worker for this installation to enable dashboard updates.",
     "restarting": "craftd is restarting…",
     "phase": {
       "queued": "Waiting for the host…",
@@ -226,6 +234,11 @@
     "next": "Next page",
     "unknownUser": "unknown user",
     "actions": {
+      "server.chunky": "Chunky command",
+      "server.discipline": "Temporary moderation",
+      "role.create": "Custom role created",
+      "role.update": "Custom role updated",
+      "role.delete": "Custom role deleted",
       "auth_setup": "Initial setup",
       "auth_login": "Signed in",
       "auth_login_failed": "Failed sign-in",
@@ -286,6 +299,18 @@
     }
   },
   "errors": {
+    "chunky_invalid": "Enter a valid world, center and radius.",
+    "chunky_unavailable": "Chunky did not respond. Check that it is installed on the server.",
+    "chunky_trim_unavailable": "Cleanup requires an English-language Chunky build with the inhabited-time filter and no active generation.",
+    "chunky_trim_backup_failed": "Cleanup was skipped because the safety backup failed or had a warning.",
+    "role_invalid": "Use a role name of 1–48 characters that differs from the built-in roles.",
+    "role_exists": "This role name is already in use.",
+    "role_not_found": "This custom role no longer exists.",
+    "server_import_invalid": "The ZIP needs server.properties and a world containing level.dat.",
+    "offline_inventory_unavailable": "Saved player data is missing or uses an unsupported format.",
+    "discipline_duration": "Enter a duration between 1 and 525,600 minutes.",
+    "discipline_already_banned": "This player already has an active ban.",
+    "discipline_plugin": "EssentialsX did not confirm the action. Check the plugin and server console.",
     "backup_exclusions_invalid": "Enter up to 64 relative file or folder paths.",
     "gamerule_unavailable": "The game rule is unavailable or could not be verified.",
     "discord_failed": "Cannot reach Discord. Check the webhook URL and connection.",
@@ -595,6 +620,13 @@
     }
   },
   "inventory": {
+    "offlineStop": "Stop the server to open saved inventories.",
+    "offlinePlayer": "Find saved inventory by player name",
+    "noRecent": "No recent players.",
+    "hotbar": "Hotbar",
+    "armor": "Armor",
+    "armorSlot": "Armor slot {{n}}",
+    "offhand": "Off hand",
     "title": "Inventory of {{name}}",
     "hint": "Select a slot to edit. Changes take effect immediately.",
     "readOnly": "Editing requires console access.",
@@ -970,6 +1002,7 @@
     }
   },
   "stats": {
+    "sleepEvents": {"title": "Sleep and wake history", "sleeping": "Fell asleep", "awake": "Woke up", "empty": "No sleep or wake transitions observed in this period."},
     "back": "Back to servers",
     "title": "Statistics: {{name}}",
     "range": "Time range",
@@ -1002,6 +1035,8 @@
     "empty": "No data yet"
   },
   "schedules": {
+    "retention_one": "Keep {{count}} backup",
+    "retention_other": "Keep {{count}} backups",
     "title": "Schedules",
     "empty": "No schedules yet.",
     "paused": "Paused",
@@ -1048,6 +1083,7 @@
       "tenSec": "Server restarts in 10 seconds"
     },
     "dialog": {
+      "restartAfterBackup": "Restart without announcement after a warning-free backup",
       "createTitle": "New schedule: {{kind}}",
       "editTitle": "Edit schedule: {{kind}}",
       "save": "Save",
@@ -1092,6 +1128,12 @@
       }
     },
     "messages": {
+      "backup_saved": "Backup saved.",
+      "backup_restarted": "Backup saved and server restarted.",
+      "backup_restart_skipped": "Backup saved. The server was not awake for a restart.",
+      "backup_restart_failed": "Backup saved. The restart failed.",
+      "autosave_not_restored": "Backup saved with a warning. Automatic saving could not be re-enabled.",
+      "woke_during_backup": "Backup saved with a warning. The server woke during archiving.",
       "backup_started": "Backup started.",
       "restarted": "Server restarted.",
       "command_sent": "Command sent.",
@@ -1183,6 +1225,7 @@
     }
   },
   "wizard": {
+    "optimization": {"title": "Optimization and diagnostics", "chunky": "Chunky · chunk generation", "lithium": "Lithium · game logic optimization", "ferrite_core": "FerriteCore · lower memory usage", "spark": "spark · performance profiling", "bundled": "Included with Paper", "unavailable": "No compatible release"},
     "title": "New server",
     "stepOf": "Step {{n}} of {{total}}",
     "back": "Back",
@@ -1206,6 +1249,7 @@
       "summary": "Summary"
     },
     "tasks": {
+      "optimization": "Install selected mods and plugins",
       "server": "Create server",
       "world": "Import world",
       "schedules": "Set up schedules",

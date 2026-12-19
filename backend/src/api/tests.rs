@@ -18,6 +18,7 @@ mod backups;
 mod console;
 mod files;
 mod live;
+mod management;
 mod mods;
 mod onboarding;
 mod permissions;

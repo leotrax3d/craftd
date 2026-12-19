@@ -21,7 +21,7 @@ pub const MAX_PER_SERVER: i64 = 20;
 #[sqlx(type_name = "TEXT", rename_all = "lowercase")]
 #[ts(export)]
 pub enum ScheduleKind {
-    /// Back the server up (at most one schedule per server).
+    /// Back the server up.
     Backup,
     /// Restart the server, announcing it in chat first.
     Restart,
@@ -88,6 +88,7 @@ pub struct ScheduleRow {
     pub cron_expr: Option<String>,
     pub timezone: String,
     pub keep_last: i64,
+    pub restart_after_backup: bool,
     pub command: Option<String>,
     pub announce: bool,
     pub msg_10m: Option<String>,
@@ -109,6 +110,7 @@ pub struct ScheduleValues {
     pub cron_expr: Option<String>,
     pub timezone: String,
     pub keep_last: i64,
+    pub restart_after_backup: bool,
     pub command: Option<String>,
     pub announce: bool,
     pub msg_10m: Option<String>,
@@ -119,9 +121,6 @@ pub struct ScheduleValues {
 
 #[derive(Debug, thiserror::Error)]
 pub enum WriteError {
-    /// A server has at most one backup schedule.
-    #[error("the server already has a schedule of this kind")]
-    Duplicate,
     #[error("too many schedules")]
     TooMany,
     #[error(transparent)]
@@ -134,7 +133,8 @@ pub async fn list_for_server(db: &SqlitePool, server_id: Uuid) -> sqlx::Result<V
         ScheduleRow,
         r#"SELECT id, server_id, kind AS "kind: ScheduleKind", enabled AS "enabled: bool",
                   frequency AS "frequency: Frequency", minute_of_day, weekday, interval_hours,
-                  cron_expr, timezone, keep_last, command, announce AS "announce: bool",
+                  cron_expr, timezone, keep_last, restart_after_backup AS "restart_after_backup: bool",
+                  command, announce AS "announce: bool",
                   msg_10m, msg_1m, msg_10s, next_run_at, last_run_at
            FROM schedules WHERE server_id = ?1 ORDER BY kind, id"#,
         server_id,
@@ -149,27 +149,12 @@ pub async fn find(db: &SqlitePool, server_id: Uuid, id: i64) -> sqlx::Result<Opt
         ScheduleRow,
         r#"SELECT id, server_id, kind AS "kind: ScheduleKind", enabled AS "enabled: bool",
                   frequency AS "frequency: Frequency", minute_of_day, weekday, interval_hours,
-                  cron_expr, timezone, keep_last, command, announce AS "announce: bool",
+                  cron_expr, timezone, keep_last, restart_after_backup AS "restart_after_backup: bool",
+                  command, announce AS "announce: bool",
                   msg_10m, msg_1m, msg_10s, next_run_at, last_run_at
            FROM schedules WHERE server_id = ?1 AND id = ?2"#,
         server_id,
         id,
-    )
-    .fetch_optional(db)
-    .await
-}
-
-/// The backup schedule of a server (its retention setting).
-pub async fn find_backup(db: &SqlitePool, server_id: Uuid) -> sqlx::Result<Option<ScheduleRow>> {
-    let server_id = server_id.to_string();
-    sqlx::query_as!(
-        ScheduleRow,
-        r#"SELECT id, server_id, kind AS "kind: ScheduleKind", enabled AS "enabled: bool",
-                  frequency AS "frequency: Frequency", minute_of_day, weekday, interval_hours,
-                  cron_expr, timezone, keep_last, command, announce AS "announce: bool",
-                  msg_10m, msg_1m, msg_10s, next_run_at, last_run_at
-           FROM schedules WHERE server_id = ?1 AND kind = 'backup'"#,
-        server_id,
     )
     .fetch_optional(db)
     .await
@@ -183,7 +168,8 @@ pub async fn upcoming(db: &SqlitePool, horizon: i64) -> sqlx::Result<Vec<Schedul
         ScheduleRow,
         r#"SELECT id, server_id, kind AS "kind: ScheduleKind", enabled AS "enabled: bool",
                   frequency AS "frequency: Frequency", minute_of_day, weekday, interval_hours,
-                  cron_expr, timezone, keep_last, command, announce AS "announce: bool",
+                  cron_expr, timezone, keep_last, restart_after_backup AS "restart_after_backup: bool",
+                  command, announce AS "announce: bool",
                   msg_10m, msg_1m, msg_10s, next_run_at, last_run_at
            FROM schedules WHERE enabled = 1 AND next_run_at <= ?1
            ORDER BY next_run_at, id"#,
@@ -200,23 +186,27 @@ pub async fn insert(
     now: i64,
 ) -> Result<i64, WriteError> {
     let server_id_text = server_id.to_string();
+    let mut tx = super::begin_write(db).await?;
     let count = sqlx::query_scalar!(
         r#"SELECT COUNT(*) AS "count!: i64" FROM schedules WHERE server_id = ?1"#,
         server_id_text,
     )
-    .fetch_one(db)
+    .fetch_one(&mut *tx)
     .await?;
     if count >= MAX_PER_SERVER {
         return Err(WriteError::TooMany);
     }
+    let id: i64 = sqlx::query_scalar(
+        "UPDATE schedule_id_sequence SET last_id = last_id + 1 WHERE singleton = 1 RETURNING last_id",
+    ).fetch_one(&mut *tx).await?;
     let kind = v.kind.as_str();
     let frequency = v.frequency.as_str();
-    let res = sqlx::query!(
+    sqlx::query!(
         r#"INSERT INTO schedules (server_id, kind, enabled, frequency, minute_of_day, weekday,
                                   interval_hours, cron_expr, timezone, keep_last, command,
                                   announce, msg_10m, msg_1m, msg_10s, next_run_at,
-                                  created_at, updated_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?17)"#,
+                                  created_at, updated_at, restart_after_backup, id)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?17, ?18, ?19)"#,
         server_id_text,
         kind,
         v.enabled,
@@ -234,14 +224,13 @@ pub async fn insert(
         v.msg_10s,
         v.next_run_at,
         now,
+        v.restart_after_backup,
+        id,
     )
-    .execute(db)
-    .await;
-    match res {
-        Ok(done) => Ok(done.last_insert_rowid()),
-        Err(sqlx::Error::Database(e)) if e.is_unique_violation() => Err(WriteError::Duplicate),
-        Err(e) => Err(e.into()),
-    }
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(id)
 }
 
 /// Replaces the settings of a schedule (its kind never changes). Returns
@@ -259,7 +248,7 @@ pub async fn update(
         r#"UPDATE schedules SET enabled = ?3, frequency = ?4, minute_of_day = ?5, weekday = ?6,
                   interval_hours = ?7, cron_expr = ?8, timezone = ?9, keep_last = ?10,
                   command = ?11, announce = ?12, msg_10m = ?13, msg_1m = ?14, msg_10s = ?15,
-                  next_run_at = ?16, updated_at = ?17
+                  next_run_at = ?16, updated_at = ?17, restart_after_backup = ?18
            WHERE server_id = ?1 AND id = ?2"#,
         server_id,
         id,
@@ -278,6 +267,7 @@ pub async fn update(
         v.msg_10s,
         v.next_run_at,
         now,
+        v.restart_after_backup,
     )
     .execute(db)
     .await?;

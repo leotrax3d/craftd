@@ -39,6 +39,7 @@ pub struct BackupRow {
     pub id: String,
     pub server_id: String,
     pub kind: BackupKind,
+    pub schedule_id: Option<i64>,
     pub status: BackupStatus,
     pub path: String,
     pub size_bytes: i64,
@@ -55,6 +56,7 @@ pub struct NewBackup<'a> {
     pub id: Uuid,
     pub server_id: Uuid,
     pub kind: BackupKind,
+    pub schedule_id: Option<i64>,
     pub path: &'a str,
     pub created_by: Option<&'a str>,
     pub now: i64,
@@ -65,14 +67,15 @@ pub async fn insert(db: impl SqliteExecutor<'_>, b: &NewBackup<'_>) -> sqlx::Res
     let server_id = b.server_id.to_string();
     let kind = b.kind.as_str();
     sqlx::query!(
-        r#"INSERT INTO backups (id, server_id, kind, status, path, created_by, created_at)
-           VALUES (?1, ?2, ?3, 'running', ?4, ?5, ?6)"#,
+        r#"INSERT INTO backups (id, server_id, kind, status, path, created_by, created_at, schedule_id)
+           VALUES (?1, ?2, ?3, 'running', ?4, ?5, ?6, ?7)"#,
         id,
         server_id,
         kind,
         b.path,
         b.created_by,
         b.now,
+        b.schedule_id,
     )
     .execute(db)
     .await?;
@@ -84,7 +87,7 @@ pub async fn find(db: &SqlitePool, id: Uuid) -> sqlx::Result<Option<BackupRow>> 
     sqlx::query_as!(
         BackupRow,
         r#"SELECT id, server_id, kind AS "kind: BackupKind", status AS "status: BackupStatus",
-                  path, size_bytes, raw_bytes, error, created_by, created_at, finished_at
+                  path, size_bytes, raw_bytes, error, created_by, created_at, finished_at, schedule_id
            FROM backups WHERE id = ?1"#,
         id,
     )
@@ -98,7 +101,7 @@ pub async fn list_for_server(db: &SqlitePool, server_id: Uuid) -> sqlx::Result<V
     sqlx::query_as!(
         BackupRow,
         r#"SELECT id, server_id, kind AS "kind: BackupKind", status AS "status: BackupStatus",
-                  path, size_bytes, raw_bytes, error, created_by, created_at, finished_at
+                  path, size_bytes, raw_bytes, error, created_by, created_at, finished_at, schedule_id
            FROM backups WHERE server_id = ?1
            ORDER BY created_at DESC, id DESC"#,
         server_id,
@@ -113,7 +116,7 @@ pub async fn list_all(db: &SqlitePool, limit: i64) -> sqlx::Result<Vec<BackupRow
     sqlx::query_as!(
         BackupRow,
         r#"SELECT id, server_id, kind AS "kind: BackupKind", status AS "status: BackupStatus",
-                  path, size_bytes, raw_bytes, error, created_by, created_at, finished_at
+                  path, size_bytes, raw_bytes, error, created_by, created_at, finished_at, schedule_id
            FROM backups ORDER BY created_at DESC, id DESC LIMIT ?1"#,
         limit,
     )

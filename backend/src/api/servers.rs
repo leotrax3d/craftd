@@ -19,7 +19,7 @@ use crate::{
     auth::{
         self,
         extract::{AdminUser, CurrentUser},
-        permissions::{effective, require_server_permission, Permission, Permissions},
+        permissions::{effective_with_cap, require_server_permission, Permission, Permissions},
     },
     db::{
         self,
@@ -320,13 +320,15 @@ pub(super) async fn visible_servers(
     user: &User,
 ) -> Result<Vec<Visible>, ApiError> {
     let rows = db::servers::list_candidates(&state.db, user.id, user.role == Role::Admin).await?;
+    let cap = db::users::role_cap(&state.db, user.id).await?;
     let mut servers = Vec::with_capacity(rows.len());
     for row in rows {
         let is_owner = row.server.owner_user_id == Some(user.id);
-        let perms = effective(
+        let perms = effective_with_cap(
             user.role,
             is_owner,
             Permissions::from_bits(row.granted.unwrap_or(0)),
+            cap,
         );
         if !perms.contains(Permission::View) {
             continue;
@@ -435,7 +437,17 @@ pub async fn create(
     State(state): State<SharedState>,
     AdminUser(actor): AdminUser,
     ClientIp(ip): ClientIp,
-    ApiJson(mut req): ApiJson<CreateServerRequest>,
+    ApiJson(req): ApiJson<CreateServerRequest>,
+) -> Result<(StatusCode, Json<Server>), ApiError> {
+    create_server(state, actor, ip, req, None).await
+}
+
+pub(super) async fn create_server(
+    state: SharedState,
+    actor: User,
+    ip: Option<std::net::IpAddr>,
+    mut req: CreateServerRequest,
+    imported_data: Option<std::path::PathBuf>,
 ) -> Result<(StatusCode, Json<Server>), ApiError> {
     let name = validate_name(&req.name)?;
     let mut version = validate_version(&req.version)?;
@@ -508,15 +520,37 @@ pub async fn create(
     drop(conn);
 
     let dir = state.paths.server_dir(id);
-    let written = match tokio::fs::create_dir_all(&dir).await {
-        Ok(()) => {
-            let (dir, prepared) = (dir.clone(), prepared.clone());
-            tokio::task::spawn_blocking(move || prepared.write(&dir, now))
-                .await
-                .map_err(|e| anyhow::anyhow!(e))
-                .and_then(|r| r)
+    let imported = imported_data.is_some();
+    let written = if let Some(source) = imported_data {
+        let dir = dir.clone();
+        let password = rcon_password.clone();
+        tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
+            crate::properties::edit(&source, |doc| {
+                doc.set("server-ip", "");
+                doc.set("server-port", "25565");
+                doc.set("enable-rcon", "true");
+                doc.set("rcon.port", &crate::rcon::PORT.to_string());
+                doc.set("rcon.password", &password);
+                doc.set("management-server-enabled", "false");
+                ((), true)
+            })?;
+            std::fs::rename(source, dir)?;
+            Ok(())
+        })
+        .await
+        .map_err(anyhow::Error::from)
+        .and_then(|r| r)
+    } else {
+        match tokio::fs::create_dir_all(&dir).await {
+            Ok(()) => {
+                let (dir, prepared) = (dir.clone(), prepared.clone());
+                tokio::task::spawn_blocking(move || prepared.write(&dir, now))
+                    .await
+                    .map_err(|e| anyhow::anyhow!(e))
+                    .and_then(|r| r)
+            }
+            Err(e) => Err(anyhow::anyhow!("failed to create {}: {e}", dir.display())),
         }
-        Err(e) => Err(anyhow::anyhow!("failed to create {}: {e}", dir.display())),
     };
     if let Err(e) = written {
         // Roll back so the name and port can be used again.
@@ -555,6 +589,9 @@ pub async fn create(
     );
     if let Some(pack) = &modpack {
         details.push_str(&format!(" modpack {} ({})", pack.title, pack.version_id));
+    }
+    if imported {
+        details.push_str(", imported server archive");
     }
     let summary = prepared.summary();
     if !summary.is_empty() {

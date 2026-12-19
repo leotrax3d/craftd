@@ -130,7 +130,7 @@ pub struct NewEntry<'a> {
     pub now: i64,
 }
 
-fn build_entry(list: PlayerList, e: &NewEntry<'_>) -> Value {
+fn build_entry(list: PlayerList, e: &NewEntry<'_>, expires: Option<i64>) -> Value {
     let uuid = e.uuid.hyphenated().to_string();
     match list {
         PlayerList::Whitelist => json!({ "uuid": uuid, "name": e.name }),
@@ -143,7 +143,7 @@ fn build_entry(list: PlayerList, e: &NewEntry<'_>) -> Value {
             "name": e.name,
             "created": format_ban_date(e.now),
             "source": "craftd",
-            "expires": "forever",
+            "expires": expires.map(format_ban_date).unwrap_or_else(|| "forever".into()),
             "reason": e.reason.filter(|r| !r.is_empty()).unwrap_or("Banned by an operator."),
         }),
     }
@@ -151,10 +151,33 @@ fn build_entry(list: PlayerList, e: &NewEntry<'_>) -> Value {
 
 /// Adds a player, unless one with the same UUID or name is there already.
 pub fn add(dir: &Path, list: PlayerList, entry: &NewEntry<'_>) -> Result<Change, FileError> {
+    add_with_expiry(dir, list, entry, None)
+}
+
+pub fn add_with_expiry(
+    dir: &Path,
+    list: PlayerList,
+    entry: &NewEntry<'_>,
+    expires: Option<i64>,
+) -> Result<Change, FileError> {
     let _guard = EDIT_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let path = check_target(dir, list.into())?;
     let mut entries = read_entries(&path)?;
     let uuid = entry.uuid.hyphenated().to_string();
+    if expires.is_some() && list == PlayerList::Bans {
+        entries.retain(|v| {
+            let time = v
+                .get("expires")
+                .and_then(Value::as_str)
+                .and_then(|value| jiff::Timestamp::strptime("%Y-%m-%d %H:%M:%S %z", value).ok());
+            let matches_player = entry_name(v)
+                .is_some_and(|name| name.eq_ignore_ascii_case(entry.name))
+                || v.get("uuid")
+                    .and_then(Value::as_str)
+                    .is_some_and(|id| id.eq_ignore_ascii_case(&uuid));
+            !(matches_player && time.is_some_and(|time| time.as_second() <= entry.now))
+        });
+    }
     let exists = entries.iter().any(|v| {
         v.get("uuid")
             .and_then(Value::as_str)
@@ -164,7 +187,7 @@ pub fn add(dir: &Path, list: PlayerList, entry: &NewEntry<'_>) -> Result<Change,
     if exists {
         return Ok(Change::Unchanged);
     }
-    entries.push(build_entry(list, entry));
+    entries.push(build_entry(list, entry, expires));
     write_atomic(dir, &path, &entries)?;
     Ok(Change::Added)
 }

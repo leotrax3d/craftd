@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { current, newer, releases, useRelease } from './releases'
 import { bare, busy, updateView, useRequestUpdate, useUpdateInfo } from './update'
 
-const MANUAL_COMMAND = 'sudo python3 /opt/craftd/install.py --update'
+
 
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -19,7 +19,7 @@ export default function SettingsPage() {
   const update = useUpdateInfo(admin)
   const request = useRequestUpdate()
   const [confirm, setConfirm] = useState(false)
-  const available = release.data && newer(release.data, current) ? bare(release.data) : null
+  const available = release.data && newer(release.data, update.data?.installed ?? current) ? bare(release.data) : null
   const view = updateView(update.data, current)
   const restarting = update.isError && busy(update.data)
   return (
@@ -38,7 +38,6 @@ export default function SettingsPage() {
             {available && update.data && !update.data.host_updater && (
               <div className="space-y-1">
                 <p className="text-muted-foreground">{t('release.manual')}</p>
-                <code className="block overflow-x-auto rounded bg-muted px-3 py-2 text-sm">{MANUAL_COMMAND}</code>
               </div>
             )}
             {view.kind === 'busy' && (

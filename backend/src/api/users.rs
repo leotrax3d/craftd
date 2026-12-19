@@ -33,6 +33,9 @@ pub struct CreateUserRequest {
 #[ts(export)]
 pub struct UpdateRoleRequest {
     pub role: Role,
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub custom_role_id: Option<i64>,
 }
 
 // No `Debug`: contains a plaintext password that must never be logged.
@@ -110,14 +113,35 @@ pub async fn set_role(
     let before = db::users::find_by_id(&mut *tx, id)
         .await?
         .ok_or(ChangeError::NotFound)?;
-    let user = db::users::set_role(&mut tx, id, req.role, now).await?;
+    let role = if req.custom_role_id.is_some() {
+        Role::Viewer
+    } else {
+        req.role
+    };
+    let mut user = db::users::set_role(&mut tx, id, role, now).await?;
+    let custom_name = if let Some(role_id) = req.custom_role_id {
+        let name: String = sqlx::query_scalar("SELECT name FROM custom_roles WHERE id=?")
+            .bind(role_id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(super::roles::missing)?;
+        sqlx::query("UPDATE users SET custom_role_id=? WHERE id=?")
+            .bind(role_id)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        user.custom_role_id = Some(role_id);
+        Some(name)
+    } else {
+        None
+    };
     let entry = NewEntry::new(Action::UserRoleChange, ip)
         .actor(&actor)
         .target_user(before.user.id, &before.user.username)
         .details(format!(
             "{} -> {}",
             before.user.role.as_str(),
-            user.role.as_str()
+            custom_name.as_deref().unwrap_or(user.role.as_str())
         ));
     audit::record(&mut *tx, entry, now).await?;
     tx.commit().await?;

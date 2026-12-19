@@ -23,6 +23,7 @@ const view = (patch: Partial<ScheduleView> = {}): ScheduleView => ({
   cron: null,
   timezone: 'Europe/Berlin',
   keep_last: 7,
+  restart_after_backup: false,
   command: null,
   announce: true,
   messages: { ten_min: 'custom', one_min: null, ten_sec: null },

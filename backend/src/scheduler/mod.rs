@@ -167,15 +167,26 @@ async fn due(state: &SharedState, row: ScheduleRow, run_at: i64, now: i64, start
     // Backups only start a background job, so they run right here. Restarts
     // wait for Docker and commands for RCON: those must not hold up the loop.
     if row.kind == ScheduleKind::Backup {
-        finish(state, row, next, now).await;
+        match runner::start_backup(state, &row).await {
+            Ok(task) => {
+                let state = state.clone();
+                tokio::spawn(async move {
+                    let outcome = task.await.unwrap_or(Outcome::Failed("internal"));
+                    finish(&state, row, next, now, outcome).await;
+                });
+            }
+            Err(outcome) => finish(state, row, next, now, outcome).await,
+        }
     } else {
         let state = state.clone();
-        tokio::spawn(async move { finish(&state, row, next, now).await });
+        tokio::spawn(async move {
+            let outcome = runner::execute(&state, &row).await;
+            finish(&state, row, next, now, outcome).await;
+        });
     }
 }
 
-async fn finish(state: &SharedState, row: ScheduleRow, next: i64, started: i64) {
-    let outcome = runner::execute(state, &row).await;
+async fn finish(state: &SharedState, row: ScheduleRow, next: i64, started: i64, outcome: Outcome) {
     if outcome == Outcome::Retry {
         tracing::info!(schedule = row.id, "server busy, trying again later");
         // Only if nobody changed the schedule in the meantime.

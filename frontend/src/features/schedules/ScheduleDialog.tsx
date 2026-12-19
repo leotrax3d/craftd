@@ -24,6 +24,7 @@ const ZONE_LIST_ID = 'schedule-zones'
 export function ScheduleDialog(props: {
   initial: ScheduleForm
   editing: boolean
+  canChain: boolean
   pending: boolean
   error?: string
   onSubmit: (request: ScheduleRequest) => void
@@ -194,6 +195,17 @@ export function ScheduleDialog(props: {
                 <option key={zone} value={zone} />
               ))}
             </datalist>
+          </div>
+        )}
+
+        {kind === 'backup' && props.canChain && (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="schedule-backup-restart"
+              checked={form.restartAfterBackup}
+              onCheckedChange={(checked) => change({ restartAfterBackup: checked === true })}
+            />
+            <Label htmlFor="schedule-backup-restart">{t('schedules.dialog.restartAfterBackup')}</Label>
           </div>
         )}
 

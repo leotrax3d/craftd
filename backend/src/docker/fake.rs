@@ -81,6 +81,12 @@ impl FakeDocker {
         }
     }
 
+    pub fn set_ip(&self, id: &str, ip: std::net::IpAddr) {
+        if let Some(info) = self.lock().containers.get_mut(id) {
+            info.ip = Some(ip);
+        }
+    }
+
     /// Gives the container a Docker restart policy (like an old craftd did).
     pub fn set_auto_restart(&self, id: &str) {
         if let Some(info) = self.lock().containers.get_mut(id) {

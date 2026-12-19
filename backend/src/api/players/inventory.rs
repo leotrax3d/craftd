@@ -4,19 +4,19 @@ use sha2::{Digest, Sha256};
 
 #[derive(Serialize, Debug)]
 pub struct Stack {
-    slot: u8,
-    item: String,
-    count: u8,
-    revision: String,
-    custom: bool,
+    pub(super) slot: u8,
+    pub(super) item: String,
+    pub(super) count: u8,
+    pub(super) revision: String,
+    pub(super) custom: bool,
 }
 
 #[derive(Deserialize)]
 pub struct Edit {
-    slot: u8,
-    expected: Option<String>,
-    item: Option<String>,
-    count: u8,
+    pub(super) slot: u8,
+    pub(super) expected: Option<String>,
+    pub(super) item: Option<String>,
+    pub(super) count: u8,
 }
 
 // Split only top-level commas. Component strings can contain quotes, commas,
@@ -63,7 +63,7 @@ fn parts(value: &str) -> Option<Vec<&str>> {
     Some(fields)
 }
 
-fn valid_item(id: &str) -> bool {
+pub(super) fn valid_item(id: &str) -> bool {
     let Some((ns, path)) = id.split_once(':') else {
         return false;
     };
@@ -73,6 +73,20 @@ fn valid_item(id: &str) -> bool {
         && !path.is_empty()
         && ns.bytes().all(allowed)
         && path.bytes().all(|b| allowed(b) || b == b'/')
+}
+
+pub(super) fn revision(bytes: &[u8]) -> String {
+    base64::Engine::encode(
+        &base64::engine::general_purpose::STANDARD,
+        Sha256::digest(bytes),
+    )
+}
+
+pub(super) fn valid_edit(edit: &Edit) -> bool {
+    match edit.item.as_deref() {
+        Some(item) => valid_item(item) && item != "minecraft:air" && (1..=64).contains(&edit.count),
+        None => edit.count == 0,
+    }
 }
 
 fn parse(output: &str) -> Option<Vec<Stack>> {
@@ -108,17 +122,14 @@ fn parse(output: &str) -> Option<Vec<Stack>> {
             slot,
             item: item.into(),
             count,
-            revision: base64::Engine::encode(
-                &base64::engine::general_purpose::STANDARD,
-                Sha256::digest(entry),
-            ),
+            revision: revision(entry.as_bytes()),
             custom,
         });
     }
     Some(result)
 }
 
-fn conflict() -> ApiError {
+pub(super) fn conflict() -> ApiError {
     ApiError::new(
         StatusCode::CONFLICT,
         "inventory_changed",

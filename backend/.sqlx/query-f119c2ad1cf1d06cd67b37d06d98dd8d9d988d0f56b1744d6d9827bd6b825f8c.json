@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "UPDATE users SET password_hash = ?2, updated_at = ?3 WHERE id = ?1\n           RETURNING id AS \"id!\", username AS \"username!\", role AS \"role!: Role\",\n                     created_at AS \"created_at!\",\n                     EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS \"totp_enabled!: bool\"",
+  "query": "INSERT INTO users (username, password_hash, role, created_at, updated_at)\n           VALUES (?1, ?2, ?3, ?4, ?4)\n           RETURNING id AS \"id!\", username AS \"username!\", role AS \"role!: Role\",\n                     created_at AS \"created_at!\", custom_role_id,\n                     EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = users.id AND t.enabled_at IS NOT NULL) AS \"totp_enabled!: bool\"",
   "describe": {
     "columns": [
       {
@@ -48,16 +48,28 @@
         }
       },
       {
-        "name": "totp_enabled!: bool",
+        "name": "custom_role_id",
         "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "custom_role_id"
+          }
+        }
+      },
+      {
+        "name": "totp_enabled!: bool",
+        "ordinal": 5,
         "type_info": "Integer",
         "origin": "Expression"
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 4
     },
     "nullable": [
+      false,
       false,
       false,
       false,
@@ -65,5 +77,5 @@
       false
     ]
   },
-  "hash": "39d018d5493798143387ba6a97550a9bc97421e9e0e6c992a7e63aeab8bb56c5"
+  "hash": "f119c2ad1cf1d06cd67b37d06d98dd8d9d988d0f56b1744d6d9827bd6b825f8c"
 }

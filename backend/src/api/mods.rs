@@ -9,6 +9,7 @@
 //! checks permissions before it talks to Modrinth or touches a file.
 
 pub(crate) mod deps;
+pub(super) mod optimization;
 
 use std::sync::Arc;
 

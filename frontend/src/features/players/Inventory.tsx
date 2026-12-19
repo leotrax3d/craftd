@@ -22,6 +22,7 @@ interface Props {
   name: string
   editable: boolean
   offline?: boolean
+  ready?: boolean
 }
 
 export function Inventory(props: Props) {
@@ -67,7 +68,8 @@ function Profile(props: Props) {
         </span>
         {counters.map(key => <span key={key}>{t('liveGameplay.' + key)} · {profile.data?.[key]?.toLocaleString() ?? '—'}</span>)}
       </div>
-      {!props.offline && (
+      {props.offline && !props.ready && <p className="text-sm text-muted-foreground">{t('inventory.offlineStop')}</p>}
+      {(!props.offline || props.ready) && (
         <>
           <div className="flex gap-2">
             <Button size="sm" variant={ender ? 'outline' : 'secondary'} onClick={() => setEnder(false)}>
@@ -82,18 +84,22 @@ function Profile(props: Props) {
               {t(props.editable ? 'inventory.hint' : 'inventory.readOnly')}
             </p>
           )}
-          <Contents key={String(ender)} {...props} editable={!ender && props.editable} ender={ender} />
+          <Contents key={String(ender)} {...props} editable={(!ender || !!props.offline) && props.editable} ender={ender} />
         </>
       )}
     </>
   )
 }
 
-function Contents({ id, name, editable, ender }: Props & { ender: boolean }) {
+function Contents({ id, name, editable, ender, offline }: Props & { ender: boolean }) {
   const { t } = useTranslation()
   const cache = useQueryClient()
-  const path = `/api/v1/servers/${id}/${ender ? 'ender' : 'inventory'}/${encodeURIComponent(name)}`
-  const queryKey = ['inventory', id, name, ender]
+  const view = offline ? 'offline-inventory' : ender ? 'ender' : 'inventory'
+  const path = `/api/v1/servers/${id}/${view}/${encodeURIComponent(name)}` + (offline ? `?ender=${ender}` : '')
+  const queryKey = ['inventory', id, name, view, ender]
+  const groups = ender ? [[0, 27]] : offline ? [[9, 27], [0, 9], [100, 4], [150, 1]] : [[9, 27], [0, 9]]
+  const slotLabel = (n: number) => n === 150 ? t('inventory.offhand')
+    : n >= 100 ? t('inventory.armorSlot', { n: n - 99 }) : t('inventory.slot', { n: n + 1 })
   const query = useQuery({
     queryKey,
     queryFn: () => apiFetch<Stack[]>(path),
@@ -130,15 +136,17 @@ function Contents({ id, name, editable, ender }: Props & { ender: boolean }) {
       {query.isPending && <p>{t('auth.loading')}</p>}
       {query.data && (
         <>
-          {(ender ? [0] : [9, 0]).map((start) => (
+          {groups.map(([start, length]) => (
             <div key={start}>
-              {!ender && start === 0 && <p className="mb-2 font-medium">Hotbar</p>}
+              {!ender && start === 0 && <p className="mb-2 font-medium">{t('inventory.hotbar')}</p>}
+              {start === 100 && <p className="mb-2 font-medium">{t('inventory.armor')}</p>}
+              {start === 150 && <p className="mb-2 font-medium">{t('inventory.offhand')}</p>}
               <div className="grid grid-cols-9 gap-1">
-                {Array.from({ length: ender || start ? 27 : 9 }, (_, i) => {
+                {Array.from({ length }, (_, i) => {
                   const n = start + i
                   const stack = query.data.find((s) => s.slot === n)
                   const title =
-                    t('inventory.slot', { n: n + 1 }) +
+                    slotLabel(n) +
                     ' · ' +
                     (stack ? stack.item + ' × ' + stack.count : t('inventory.empty'))
                   return (
@@ -162,7 +170,7 @@ function Contents({ id, name, editable, ender }: Props & { ender: boolean }) {
                           </strong>
                         </>
                       ) : (
-                        <span className="text-muted-foreground">{n + 1}</span>
+                        <span className="text-muted-foreground">{n >= 100 ? '—' : n + 1}</span>
                       )}
                     </button>
                   )
@@ -171,7 +179,7 @@ function Contents({ id, name, editable, ender }: Props & { ender: boolean }) {
             </div>
           ))}
           <p className="break-all font-medium">
-            {t('inventory.slot', { n: slot + 1 })} ·{' '}
+            {slotLabel(slot)} ·{' '}
             {current ? current.item + ' × ' + current.count : t('inventory.empty')}
           </p>
           {editable && (

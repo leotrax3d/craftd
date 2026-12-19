@@ -1,4 +1,8 @@
 {
+  "chunky": {"requirement": "Installiere Chunky auf dem Minecraft-Server. Du kannst es beim Erstellen eines kompatiblen Servers auswählen.", "progress": "Fortschritt der Vorgenerierung", "runServer": "Der Server muss laufen und wach sein, damit Chunky verfügbar ist.", "world": "Welt oder Dimension", "radius": "Radius in Blöcken", "start": "Vorgenerierung starten", "pause": "Pausieren", "resume": "Fortsetzen", "cancel": "Vorgenerierung abbrechen", "trim": "Ungenutzte Chunks bereinigen", "cancelConfirm": "Den gespeicherten Auftrag für {{world}} abbrechen? Bereits generierte Chunks bleiben in der Welt.", "trimConfirm": "Chunky löscht in {{world}} außerhalb des Quadrats mit Radius {{radius}} um {{x}}, {{z}} dauerhaft Chunks mit null Aufenthalts-Ticks. Dazu können auch per Befehl erzeugte Bauten gehören. Halte den Server während der Bereinigung frei von Spielern. craftd speichert zuerst ein vollständiges Backup. Prüfe den Abschluss in der Konsole und starte den Server danach neu.", "submitted": "Chunky-Befehl übermittelt. Den Fortschritt siehst du in der Konsole."},
+  "customRoles": {"title": "Benutzerdefinierte Rollen", "hint": "Eine Rolle begrenzt die Rechte, die ein Konto je Server nutzen kann. Den Zugriff vergibst du im Berechtigungsdialog des Servers.", "add": "Rolle hinzufügen", "edit": "Rolle bearbeiten", "delete": "Rolle löschen", "deleteHint": "{{name}} löschen? Zugewiesene Konten erhalten wieder die Rolle Betrachter.", "name": "Rollenname"},
+  "serverImport": {"title": "Server importieren", "hint": "Lade eine ZIP-Datei mit server.properties, Weltordnern und vorhandenen Plugins, Mods und Konfigurationen hoch. Die Dateien können direkt im Archiv oder in einem einzelnen Hauptordner liegen. Importiere nur Archive aus vertrauenswürdigen Quellen.", "memory": "RAM in GiB", "archive": "Server-ZIP", "invalid": "Wähle ein Archiv aus, gib die ursprüngliche Minecraft-Version und gültige Serverdaten an und akzeptiere die EULA."},
+  "discipline": {"title": "Temporäre Moderation", "plugin": "Temporäre Banns und Mutes am laufenden Server erfordern EssentialsX. Verwende den exakten Spielernamen.", "native": "Temporäre Banns bei gestopptem Server werden in Minecrafts Bannliste gespeichert.", "action": "Aktion", "ban": "Temporärer Bann", "mute": "Temporärer Mute", "unmute": "Mute aufheben", "minutes": "Dauer in Minuten", "reason": "Grund (optional)", "apply": "Anwenden", "applied": "Temporärer Bann gespeichert.", "invalid": "Gib einen gültigen Spielernamen, 1 bis 525.600 Minuten und optional einen Grund ein.", "expires": "Läuft ab am {{date}}"},
   "backupExclusions": {"title": "Ausschlüsse für geplante Backups", "hint": "Ein relativer Datei- oder Ordnerpfad pro Zeile, zum Beispiel logs oder cache/index.json. Manuelle Backups sichern weiterhin den gesamten Serverordner.", "saved": "Ausschlüsse gespeichert.", "restore": "Geplante Backups können Ausschlüsse enthalten. Beim Wiederherstellen fehlen alle Dateien, die im Archiv ausgelassen wurden."},
   "liveGameplay": {"mobKills": "Getötete Kreaturen", "playerKills": "Getötete Spieler", "walkedMeters": "Gegangen (m)", "jumps": "Sprünge", "title": "Spielregeln", "running": "Starte den Server, um Spielregeln zu ändern.", "inventory": "Inventar beim Tod behalten", "mobGriefing": "Kreaturen dürfen Blöcke verändern", "daylight": "Tageszeit läuft weiter", "weather": "Wetter wechselt", "fire": "Feuerschaden", "spark": "Tickdaten abrufen", "sparkHint": "Liest TPS und Tickdauer über Spark. Spark muss auf dem Server verfügbar sein."},
   "crashAdvice": {"memory": "Das Log meldet einen JVM-Speicherfehler. Prüfe Heap und Garbage Collection vor einer RAM-Erhöhung.", "port": "Der Server konnte den Port nicht belegen. Prüfe, ob die Portzuweisung doppelt ist.", "java": "Die Java-Laufzeit kann den Server oder einen Mod nicht laden. Prüfe die erforderliche Java-Version.", "mods": "Prüfe, ob die genannten Mods und Abhängigkeiten zur Minecraft-Version und zum Loader passen.", "disk": "Prüfe vor dem Neustart den freien Platz auf dem Serverlaufwerk."},
@@ -17,6 +21,10 @@
     "all": "Alles anzeigen"
   },
   "tools": {
+    "chunky": "Chunky",
+    "showChunks": "Chunk-Raster anzeigen",
+    "showTerrain": "Gelände anzeigen",
+    "terrainUnavailable": "Das Gelände konnte nicht geladen werden. Das Chunk-Raster wird angezeigt.",
     "profile": "Profil von {{name}}",
     "profileHint": "Gespeicherte Weltstatistik. Fehlende Werte werden als Strich angezeigt.",
     "recent": "Zuletzt online",
@@ -99,11 +107,11 @@
     "available": "Update verfügbar · {{version}}",
     "latest": "Neueste stabile Version · {{version}}",
     "unavailable": "Keine stabile Version abrufbar.",
-    "timer": "Automatische Panel-Updates lassen sich auf dem Docker-Host mit dem craftd-update.timer aktivieren.",
+    "timer": "Mit dem Installer eingerichtete Hosts können automatische Updates über craftd-update.timer planen.",
     "update": "Auf {{version}} aktualisieren",
     "confirmTitle": "Auf {{version}} aktualisieren?",
     "confirmText": "craftd startet etwa eine Minute neu. Minecraft-Server laufen weiter. Das signierte Image wird geprüft; startet das Panel nicht, wird das Update zurückgerollt.",
-    "manual": "Kein Host-Updater gefunden. Auf dem Docker-Host ausführen:",
+    "manual": "Starte den Update-Dienst dieser Installation, um Updates im Dashboard zu aktivieren.",
     "restarting": "craftd startet neu…",
     "phase": {
       "queued": "Warte auf den Host…",
@@ -226,6 +234,11 @@
     "next": "Nächste Seite",
     "unknownUser": "unbekannter Benutzer",
     "actions": {
+      "server.chunky": "Chunky-Befehl",
+      "server.discipline": "Temporäre Moderation",
+      "role.create": "Benutzerdefinierte Rolle erstellt",
+      "role.update": "Benutzerdefinierte Rolle geändert",
+      "role.delete": "Benutzerdefinierte Rolle gelöscht",
       "auth_setup": "Ersteinrichtung",
       "auth_login": "Angemeldet",
       "auth_login_failed": "Fehlgeschlagene Anmeldung",
@@ -286,6 +299,18 @@
     }
   },
   "errors": {
+    "chunky_invalid": "Gib eine gültige Welt, einen gültigen Mittelpunkt und Radius ein.",
+    "chunky_unavailable": "Chunky hat nicht geantwortet. Prüfe, ob es auf dem Server installiert ist.",
+    "chunky_trim_unavailable": "Die Bereinigung benötigt Chunky auf Englisch mit Aufenthaltszeitfilter und ohne aktive Vorgenerierung.",
+    "chunky_trim_backup_failed": "Die Bereinigung wurde übersprungen, weil das Sicherheitsbackup fehlschlug oder eine Warnung meldete.",
+    "role_invalid": "Verwende einen Rollennamen mit 1–48 Zeichen, der sich von den Standardrollen unterscheidet.",
+    "role_exists": "Dieser Rollenname ist bereits vergeben.",
+    "role_not_found": "Diese benutzerdefinierte Rolle existiert nicht mehr.",
+    "server_import_invalid": "Die ZIP-Datei muss server.properties und eine Welt mit level.dat enthalten.",
+    "offline_inventory_unavailable": "Die gespeicherten Spielerdaten fehlen oder haben ein nicht unterstütztes Format.",
+    "discipline_duration": "Gib eine Dauer zwischen 1 und 525.600 Minuten ein.",
+    "discipline_already_banned": "Für diesen Spieler ist bereits ein Bann aktiv.",
+    "discipline_plugin": "EssentialsX hat die Aktion nicht bestätigt. Prüfe das Plugin und die Serverkonsole.",
     "backup_exclusions_invalid": "Gib bis zu 64 relative Datei- oder Ordnerpfade an.",
     "gamerule_unavailable": "Die Spielregel ist auf diesem Server nicht verfügbar oder konnte nicht geprüft werden.",
     "discord_failed": "Discord konnte nicht erreicht werden. Prüfe die Webhook-URL und die Verbindung.",
@@ -595,6 +620,13 @@
     }
   },
   "inventory": {
+    "offlineStop": "Stoppe den Server, um gespeicherte Inventare zu öffnen.",
+    "offlinePlayer": "Gespeichertes Inventar per Spielername finden",
+    "noRecent": "Keine Spieler zuletzt online.",
+    "hotbar": "Schnellleiste",
+    "armor": "Rüstung",
+    "armorSlot": "Rüstungsplatz {{n}}",
+    "offhand": "Nebenhand",
     "title": "Inventar von {{name}}",
     "hint": "Wähle einen Platz zum Bearbeiten. Änderungen gelten sofort.",
     "readOnly": "Zum Bearbeiten brauchst du Konsolenrechte.",
@@ -970,6 +1002,7 @@
     }
   },
   "stats": {
+    "sleepEvents": {"title": "Schlaf- und Aufwachverlauf", "sleeping": "Eingeschlafen", "awake": "Aufgewacht", "empty": "In diesem Zeitraum wurden keine Schlaf- oder Aufwachereignisse erfasst."},
     "back": "Zurück zu den Servern",
     "title": "Statistiken: {{name}}",
     "range": "Zeitraum",
@@ -1002,6 +1035,8 @@
     "empty": "Noch keine Daten"
   },
   "schedules": {
+    "retention_one": "{{count}} Backup behalten",
+    "retention_other": "{{count}} Backups behalten",
     "title": "Zeitpläne",
     "empty": "Noch keine Zeitpläne.",
     "paused": "Pausiert",
@@ -1048,6 +1083,7 @@
       "tenSec": "Server startet in 10 Sekunden neu"
     },
     "dialog": {
+      "restartAfterBackup": "Nach erfolgreichem Backup ohne Warnung unangekündigt neu starten",
       "createTitle": "Neuer Zeitplan: {{kind}}",
       "editTitle": "Zeitplan bearbeiten: {{kind}}",
       "save": "Speichern",
@@ -1092,6 +1128,12 @@
       }
     },
     "messages": {
+      "backup_saved": "Backup gespeichert.",
+      "backup_restarted": "Backup gespeichert und Server neu gestartet.",
+      "backup_restart_skipped": "Backup gespeichert. Der Server war für den Neustart nicht aktiv.",
+      "backup_restart_failed": "Backup gespeichert. Der Neustart ist fehlgeschlagen.",
+      "autosave_not_restored": "Backup mit Warnung gespeichert. Automatisches Speichern konnte nicht wieder aktiviert werden.",
+      "woke_during_backup": "Backup mit Warnung gespeichert. Der Server ist während der Archivierung aufgewacht.",
       "backup_started": "Backup gestartet.",
       "restarted": "Server neu gestartet.",
       "command_sent": "Befehl gesendet.",
@@ -1183,6 +1225,7 @@
     }
   },
   "wizard": {
+    "optimization": {"title": "Optimierung und Diagnose", "chunky": "Chunky · Chunk-Vorgenerierung", "lithium": "Lithium · Optimierung der Spiellogik", "ferrite_core": "FerriteCore · geringerer Speicherverbrauch", "spark": "spark · Leistungsanalyse", "bundled": "In Paper enthalten", "unavailable": "Keine kompatible Version"},
     "title": "Neuer Server",
     "stepOf": "Schritt {{n}} von {{total}}",
     "back": "Zurück",
@@ -1206,6 +1249,7 @@
       "summary": "Übersicht"
     },
     "tasks": {
+      "optimization": "Ausgewählte Mods und Plugins installieren",
       "server": "Server anlegen",
       "world": "Welt importieren",
       "schedules": "Zeitpläne einrichten",

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useMe } from '@/features/auth/api'
 import { errorMessage } from '@/features/auth/errors'
 import { useServers, useServersLive } from './api'
+import { ImportServerDialog } from './ImportServerDialog'
 import { ServerCard } from './ServerCard'
 
 export default function ServersPage() {
@@ -24,6 +25,7 @@ export default function ServersPage() {
   const orderKey = 'craftd-server-order-' + me?.id
   const [orders, setOrders] = useState<Record<string, string[]>>({})
   const [dragged, setDragged] = useState<string>()
+  const [importOpen, setImportOpen] = useState(false)
   const order = orders[orderKey] ?? (localStorage.getItem(orderKey) ?? '').split(',').filter(Boolean)
   const rank = (id: string) => {
     const index = order.indexOf(id)
@@ -87,13 +89,17 @@ export default function ServersPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{t('pages.servers.title')}</h1>
         </div>
         {isAdmin && (
-          <Button render={<Link to="/servers/new" />}>
-            <Plus />
-            {t('servers.create.open')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setImportOpen(true)}>{t('serverImport.title')}</Button>
+            <Button render={<Link to="/servers/new" />}>
+              <Plus />
+              {t('servers.create.open')}
+            </Button>
+          </div>
         )}
       </div>
 
+      {isAdmin && importOpen && <ImportServerDialog ports={sorted.map(s => s.port)} onClose={() => setImportOpen(false)} />}
       {servers.isError && (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{errorMessage(t, servers.error)}</AlertDescription>

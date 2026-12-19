@@ -4,6 +4,7 @@ mod account;
 mod audit;
 mod auth;
 mod backups;
+mod chunky;
 mod console;
 pub(crate) mod discord;
 mod files;
@@ -17,7 +18,9 @@ mod passkeys;
 mod players;
 mod properties;
 mod public_status;
+mod roles;
 mod schedules;
+mod server_import;
 mod server_permissions;
 mod servers;
 mod setup;
@@ -124,6 +127,12 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
             post(account::regenerate_backup_codes),
         )
         // Admin only (enforced by the `AdminUser` extractor in each handler).
+        .route("/api/v1/servers/import", post(server_import::import))
+        .route("/api/v1/roles", get(roles::list).post(roles::create))
+        .route(
+            "/api/v1/roles/{id}",
+            put(roles::update).delete(roles::remove),
+        )
         .route("/api/v1/users", get(users::list).post(users::create))
         .route("/api/v1/users/{id}", delete(users::remove))
         .route("/api/v1/users/{id}/role", put(users::set_role))
@@ -139,6 +148,11 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
             "/api/v1/servers/{id}/gamerules",
             get(gameplay::read).put(gameplay::write),
         )
+        .route(
+            "/api/v1/servers/{id}/chunky",
+            get(chunky::progress).post(chunky::control),
+        )
+        .route("/api/v1/servers/{id}/chunky/trim", post(chunky::trim))
         .route("/api/v1/servers/{id}/spark", get(gameplay::spark))
         .route(
             "/api/v1/servers/{id}/world",
@@ -146,6 +160,7 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         )
         .route("/api/v1/servers/{id}/world/export", get(worlds::export))
         .route("/api/v1/servers/{id}/map", get(worlds::map))
+        .route("/api/v1/servers/{id}/terrain", get(worlds::terrain))
         .route("/api/v1/servers/{id}/profile/{name}", get(worlds::profile))
         .route(
             "/api/v1/servers/{id}/ender/{name}",
@@ -190,6 +205,14 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route(
             "/api/v1/servers/{id}/inventory/{name}",
             get(players::inventory::read).post(players::inventory::write),
+        )
+        .route(
+            "/api/v1/servers/{id}/offline-inventory/{name}",
+            get(players::offline_inventory::read).post(players::offline_inventory::write),
+        )
+        .route(
+            "/api/v1/servers/{id}/players/discipline",
+            post(players::discipline::apply),
         )
         .route("/api/v1/servers/{id}/players/kick", post(players::kick))
         .route("/api/v1/servers/{id}/players/{list}", post(players::add))
@@ -289,6 +312,10 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
         .route("/api/v1/ws/servers/{id}/console", get(console::connect))
         .route("/api/v1/minecraft/versions", get(minecraft::versions))
         .route("/api/v1/minecraft/players/{name}", get(minecraft::player))
+        .route(
+            "/api/v1/modrinth/optimization",
+            get(mods::optimization::options),
+        )
         .route("/api/v1/modrinth/modpacks", get(mods::modpack_search))
         .route(
             "/api/v1/modrinth/modpacks/{project_id}/versions",
@@ -321,5 +348,9 @@ pub fn router(state: SharedState, store: HashedStore) -> Router {
 }
 
 async fn health() -> Json<Value> {
-    Json(json!({ "status": "ok" }))
+    let version = option_env!("CRAFTD_BUILD_VERSION")
+        .map(|value| value.trim_start_matches('v'))
+        .filter(|value| crate::update::parse_version(value).is_some())
+        .unwrap_or(env!("CARGO_PKG_VERSION"));
+    Json(json!({ "status": "ok", "version": version }))
 }

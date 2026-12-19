@@ -1,5 +1,6 @@
 /** Everything the wizard does after the last step: create, import a world, schedule, start. */
 import { ApiError, apiFetch } from '@/api/client'
+import type { InstallResult } from '@/api/types/InstallResult'
 import type { DirListing } from '@/api/types/DirListing'
 import type { Server } from '@/api/types/Server'
 import { uploadFile } from '@/features/files/api'
@@ -9,11 +10,12 @@ import {
   buildRequest,
   hasLevelDat,
   onlyDir,
+  OPTIMIZATIONS,
   scheduleRequests,
   type WizardState,
 } from './wizard'
 
-export type Task = 'server' | 'world' | 'schedules' | 'start'
+export type Task = 'server' | 'world' | 'optimization' | 'schedules' | 'start'
 export type TaskStatus = 'pending' | 'active' | 'done' | 'failed'
 
 const ZIP = 'craftd-world.zip'
@@ -25,9 +27,10 @@ const WAIT_MS = 15 * 60 * 1000
 export function tasksFor(s: WizardState): Task[] {
   const tasks: Task[] = ['server']
   if (s.worldZip) tasks.push('world')
+  if (s.optimization.length) tasks.push('optimization')
   if (s.backup || s.restart) tasks.push('schedules')
   // A world is imported before the first start, so the wizard starts the server itself then.
-  if (s.worldZip && s.autostart) tasks.push('start')
+  if ((s.worldZip || s.optimization.length) && s.autostart) tasks.push('start')
   return tasks
 }
 
@@ -102,7 +105,7 @@ export async function createServer(
   const icon = blob ? await blobToBase64(blob) : undefined
   const server = await apiFetch<Server>('/api/v1/servers', {
     method: 'POST',
-    body: buildRequest(s, icon, { startNow: !s.worldZip }),
+    body: buildRequest(s, icon, { startNow: !s.worldZip && !s.optimization.length }),
   })
   onTask('server', 'done')
   const failed: Task[] = []
@@ -121,13 +124,23 @@ export async function createServer(
     const zip = s.worldZip
     await run('world', () => importWorld(server.id, zip, s.levelName.trim(), opts.onUpload))
   }
+  if (s.optimization.length) {
+    await run('optimization', async () => {
+      for (const { project, version_id } of s.optimization) {
+        const result = await post<InstallResult>(`/api/v1/servers/${server.id}/mods`, {
+          project_id: OPTIMIZATIONS[project], version_id,
+        })
+        if (result.unresolved.length) throw new ApiError(409, 'mod_dependencies_missing', project)
+      }
+    })
+  }
   const schedules = scheduleRequests(s, opts.timezone, opts.texts)
   if (schedules.length > 0) {
     await run('schedules', async () => {
       for (const request of schedules) await post(`/api/v1/servers/${server.id}/schedules`, request)
     })
   }
-  if (s.worldZip && s.autostart && !failed.includes('world')) {
+  if ((s.worldZip || s.optimization.length) && s.autostart && !failed.includes('world') && !failed.includes('optimization')) {
     await run('start', async () => {
       await waitForContainer(server.id, opts.signal)
       await post(`/api/v1/servers/${server.id}/start`, undefined)

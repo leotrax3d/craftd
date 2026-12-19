@@ -50,6 +50,9 @@ export function StepSummary({ s, set, problem, goTo }: StepProps & { goTo: (step
         </Group>
         <Group title={t('wizard.steps.software')} onEdit={() => goTo('software')}>
           <Row label={t('wizard.steps.software')}>{software}</Row>
+          {s.optimization.length > 0 && <Row label={t('wizard.optimization.title')}>
+            {s.optimization.map(item => t('wizard.optimization.' + item.project)).join(', ')}
+          </Row>}
         </Group>
         <Group title={t('wizard.steps.world')} onEdit={() => goTo('world')}>
           <Row label={t('wizard.world.levelName')}>{s.levelName.trim()}</Row>

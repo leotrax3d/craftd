@@ -129,6 +129,20 @@ pub fn effective(role: Role, is_owner: bool, granted: Permissions) -> Permission
     Permissions(perms.0 & cap.0)
 }
 
+pub fn effective_with_cap(
+    role: Role,
+    is_owner: bool,
+    granted: Permissions,
+    cap: Option<i64>,
+) -> Permissions {
+    if let Some(cap) = cap {
+        let eligible = effective(Role::Moderator, is_owner, granted);
+        Permissions(eligible.0 & Permissions::from_bits(cap).0)
+    } else {
+        effective(role, is_owner, granted)
+    }
+}
+
 fn server_not_found() -> ApiError {
     ApiError::not_found("server_not_found", "server not found")
 }
@@ -150,10 +164,11 @@ pub async fn require_server_permission(
         .await?
         .ok_or_else(server_not_found)?;
     let is_owner = access.owner_user_id == Some(user.id);
-    let perms = effective(
+    let perms = effective_with_cap(
         user.role,
         is_owner,
         Permissions::from_bits(access.granted.unwrap_or(0)),
+        db::users::role_cap(db, user.id).await?,
     );
     if perms.contains(permission) {
         Ok(perms)

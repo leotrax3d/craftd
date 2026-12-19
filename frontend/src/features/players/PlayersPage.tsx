@@ -1,3 +1,4 @@
+import { DisciplineDialog } from './DisciplineDialog'
 import { Inventory } from './Inventory'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, DoorOpen, ListMinus, ListPlus, Shield, ShieldOff, Trash2, UserPlus } from 'lucide-react'
@@ -38,6 +39,7 @@ function Players({ id }: { id: string }) {
   const add = useAddPlayer(id)
   const remove = useRemovePlayer(id)
   const kick = useKickPlayer(id)
+  const [offlineName, setOfflineName] = useState('')
 
   const server = servers.data?.find((s) => s.id === id)
   const status = live.data?.find((l) => l.id === id)?.status ?? server?.status
@@ -63,6 +65,8 @@ function Players({ id }: { id: string }) {
           {t('players.title', { name: server?.name ?? '' })}
         </h1>
         {status && <StatusBadge status={status} />}
+        {view && (status === 'running' || status === 'stopped') &&
+          <DisciplineDialog id={id} running={status === 'running'} />}
       </div>
 
       {error && (
@@ -121,12 +125,22 @@ function Players({ id }: { id: string }) {
                 : undefined
             }
           />
-          {!!view.recent?.length && <Section
+          <Section
             title={t('tools.recent')}
-            empty="—"
-            rows={view.recent.filter(name=>!hasName(view.online??[],name)).map(name=>({name}))}
-            action={row=><Inventory offline id={id} name={row.name} editable={false} />}
-          />}
+            empty={t('inventory.noRecent')}
+            rows={view.recent.filter(name => !hasName(view.online ?? [], name)).map(name => ({ name }))}
+            action={row => <Inventory offline ready={status === 'stopped'} id={id} name={row.name}
+              editable={server?.permissions.includes('console') ?? false} />}
+          >
+            {status === 'stopped' && <div className="flex items-end gap-2">
+              <label className="grid flex-1 gap-1 text-sm">
+                {t('inventory.offlinePlayer')}
+                <Input value={offlineName} onChange={event => setOfflineName(event.target.value)} />
+              </label>
+              {isValidPlayerName(offlineName.trim()) && <Inventory key={offlineName} offline ready id={id}
+                name={offlineName.trim()} editable={server?.permissions.includes('console') ?? false} />}
+            </div>}
+          </Section>
           <ListSection
             list="whitelist"
             rows={view.whitelist.map((w) => ({ ...w, badge: hasName(opNames, w.name) ? t('players.op') : null }))}
@@ -151,7 +165,11 @@ function Players({ id }: { id: string }) {
           <ListSection
             list="bans"
             suggestions={suggestions}
-            rows={view.bans.map((b) => ({ ...b, detail: b.reason }))}
+            rows={view.bans.map(b => ({
+              ...b,
+              detail: [b.reason, b.expires && b.expires !== 'forever' && t('discipline.expires', { date: b.expires })]
+                .filter(Boolean).join(' · '),
+            }))}
             method={method}
             busy={busy}
             withReason

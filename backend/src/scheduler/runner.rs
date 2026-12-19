@@ -16,7 +16,6 @@ use crate::{
     },
     db::{
         self,
-        backups::BackupKind,
         schedules::{RunStatus, ScheduleKind, ScheduleRow},
         servers::ServerRecord,
     },
@@ -63,7 +62,7 @@ pub async fn execute(state: &SharedState, row: &ScheduleRow) -> Outcome {
         }
     };
     match row.kind {
-        ScheduleKind::Backup => backup(state, id, &rec).await,
+        ScheduleKind::Backup => Outcome::Failed("internal"),
         ScheduleKind::Restart => restart(state, id, &rec).await,
         ScheduleKind::Command => match row.command.as_deref() {
             Some(command) => command_run(state, id, &rec, command).await,
@@ -72,17 +71,25 @@ pub async fn execute(state: &SharedState, row: &ScheduleRow) -> Outcome {
     }
 }
 
-async fn backup(state: &SharedState, id: Uuid, rec: &ServerRecord) -> Outcome {
+pub async fn start_backup(
+    state: &SharedState,
+    row: &ScheduleRow,
+) -> Result<tokio::task::JoinHandle<Outcome>, Outcome> {
+    let id = Uuid::parse_str(&row.server_id).map_err(|_| Outcome::Failed("internal"))?;
+    let rec = db::servers::find(&state.db, id)
+        .await
+        .map_err(|_| Outcome::Failed("internal"))?
+        .ok_or(Outcome::Failed("server_missing"))?;
     let who = Requester {
         user: None,
         ip: None,
     };
-    match job::start_backup(state, id, rec, BackupKind::Scheduled, who).await {
-        Ok(_) => Outcome::Success("backup_started"),
-        Err(BackupError::Busy | BackupError::ServerNotReady) => Outcome::Retry,
+    match job::start_backup(state, id, &rec, Some(row.id), who).await {
+        Ok((_, task)) => Ok(task),
+        Err(BackupError::Busy | BackupError::ServerNotReady) => Err(Outcome::Retry),
         Err(e) => {
             tracing::error!(server = %id, "scheduled backup failed to start: {e}");
-            Outcome::Failed(e.code())
+            Err(Outcome::Failed(e.code()))
         }
     }
 }
@@ -93,6 +100,7 @@ async fn awake(
     state: &SharedState,
     id: Uuid,
     rec: &ServerRecord,
+    allow_backup: bool,
 ) -> Result<(ServerStatus, Managed), Outcome> {
     let (status, managed) = live::resolve_status(state, id, rec).await;
     let skip = match status {
@@ -106,7 +114,7 @@ async fn awake(
     if let Some(code) = skip {
         return Err(Outcome::Skipped(code));
     }
-    if state.backups.job(id).is_some() {
+    if !allow_backup && state.backups.job(id).is_some() {
         return Err(Outcome::Skipped("server_busy"));
     }
     match managed {
@@ -116,7 +124,16 @@ async fn awake(
 }
 
 async fn restart(state: &SharedState, id: Uuid, rec: &ServerRecord) -> Outcome {
-    let (_, managed) = match awake(state, id, rec).await {
+    let _operation = state.operation(id).await;
+    if state.backups.job(id).is_some() {
+        return Outcome::Skipped("server_busy");
+    }
+    restart_awake(state, id, rec).await
+}
+
+/// Caller holds the operation lock and has checked for conflicting jobs.
+pub async fn restart_awake(state: &SharedState, id: Uuid, rec: &ServerRecord) -> Outcome {
+    let (_, managed) = match awake(state, id, rec, true).await {
         Ok(awake) => awake,
         Err(outcome) => return outcome,
     };
@@ -137,7 +154,7 @@ async fn restart(state: &SharedState, id: Uuid, rec: &ServerRecord) -> Outcome {
 }
 
 async fn command_run(state: &SharedState, id: Uuid, rec: &ServerRecord, command: &str) -> Outcome {
-    let (_, managed) = match awake(state, id, rec).await {
+    let (_, managed) = match awake(state, id, rec, false).await {
         Ok(awake) => awake,
         Err(outcome) => return outcome,
     };
@@ -190,7 +207,7 @@ pub async fn announce(state: &SharedState, row: &ScheduleRow, index: usize) {
     let Ok(Some(rec)) = db::servers::find(&state.db, id).await else {
         return;
     };
-    let Ok((_, managed)) = awake(state, id, &rec).await else {
+    let Ok((_, managed)) = awake(state, id, &rec, false).await else {
         return;
     };
     let command = super::announce::command(row, index);

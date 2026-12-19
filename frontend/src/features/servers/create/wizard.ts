@@ -31,6 +31,13 @@ export const STEPS = [
   'summary',
 ] as const
 export type Step = (typeof STEPS)[number]
+export const OPTIMIZATIONS = {
+  chunky: 'chunky',
+  spark: 'spark',
+  lithium: 'lithium',
+  ferrite_core: 'ferrite-core',
+} as const
+export type Optimization = keyof typeof OPTIMIZATIONS
 
 export const DESCRIPTION_MAX = 200
 export const SEED_MAX = 128
@@ -52,6 +59,7 @@ export interface WizardState {
   type: ServerType
   version: string
   modpack?: ModpackChoice
+  optimization: { project: Optimization; version_id: string }[]
 
   levelName: string
   seed: string
@@ -83,6 +91,7 @@ export interface WizardState {
   backup: boolean
   backupTime: string
   backupKeep: string
+  restartAfterBackup: boolean
   restart: boolean
   restartTime: string
   restartAnnounce: boolean
@@ -99,6 +108,7 @@ export function defaultState(usedPorts: readonly number[], icon: IconChoice = { 
     mode: 'software',
     type: 'PAPER',
     version: 'LATEST',
+    optimization: [],
     levelName: 'world',
     seed: '',
     worldType: 'normal',
@@ -125,6 +135,7 @@ export function defaultState(usedPorts: readonly number[], icon: IconChoice = { 
     backup: false,
     backupTime: '03:00',
     backupKeep: '7',
+    restartAfterBackup: false,
     restart: false,
     restartTime: '04:00',
     restartAnnounce: true,
@@ -318,7 +329,7 @@ export function scheduleRequests(
     if ('request' in result) out.push(result.request)
   }
   if (s.backup) {
-    add({ ...newForm('backup', timezone, texts), time: s.backupTime, keepLast: s.backupKeep })
+    add({ ...newForm('backup', timezone, texts), time: s.backupTime, keepLast: s.backupKeep, restartAfterBackup: s.restartAfterBackup })
   }
   if (s.restart) {
     add({ ...newForm('restart', timezone, texts), time: s.restartTime, announce: s.restartAnnounce })

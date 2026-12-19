@@ -32,6 +32,13 @@ pub struct SeriesQuery {
     range: Option<StatsRange>,
 }
 
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct SleepEvent {
+    pub ts: i64,
+    pub sleeping: bool,
+}
+
 /// Time series as parallel arrays; `ts[i]` is the start of point `i` and
 /// every other array has the same length. `null` marks no data.
 #[derive(Debug, Serialize, TS)]
@@ -64,6 +71,7 @@ pub struct StatsSeries {
     pub uptime: Vec<UptimeSegment>,
     /// Share of samples in which the container was up, 0 to 100.
     pub uptime_percent: Option<f64>,
+    pub sleep_events: Vec<SleepEvent>,
 }
 
 fn round(v: Option<f64>) -> Option<f64> {
@@ -94,6 +102,15 @@ async fn build(
     let end = plan.last_bucket(now) + plan.step;
     let rows = store::series(&state.db, id, plan.res, plan.step, start, end).await?;
     let grid = series::densify(rows, plan, now);
+    let transitions = sqlx::query_as::<_, (i64, bool)>(
+        "SELECT ts, sleeping FROM server_sleep_events
+         WHERE server_id=? AND ts>=? AND ts<=? ORDER BY ts DESC LIMIT 100",
+    )
+    .bind(id.to_string())
+    .bind(start)
+    .bind(now)
+    .fetch_all(&state.db)
+    .await?;
 
     let column = |f: fn(&store::Bucket) -> Option<f64>| -> Vec<Option<f64>> {
         grid.iter()
@@ -126,6 +143,10 @@ async fn build(
         rx: column(|b| b.rx_bps),
         tx: column(|b| b.tx_bps),
         disk: column(|b| b.disk_mb),
+        sleep_events: transitions
+            .into_iter()
+            .map(|(ts, sleeping)| SleepEvent { ts, sleeping })
+            .collect(),
         uptime: series::uptime_segments(&grid, start, plan.step),
         uptime_percent: round(series::uptime_percent(&grid)),
     })

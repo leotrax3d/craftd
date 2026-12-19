@@ -7,9 +7,44 @@ import unittest
 from unittest.mock import patch
 
 import install
+import docker_updater
 
 
 DIGEST = install.IMAGE + '@sha256:' + 'a' * 64
+
+
+class ComposeUpdaterTest(unittest.TestCase):
+    @patch.object(docker_updater, 'panel', return_value='sha256:' + 'b' * 64)
+    @patch.object(docker_updater, 'health', return_value='1.2.0')
+    @patch.object(install, 'latest', return_value=(1, 3, 0))
+    def test_signature_failure_keeps_panel_running(self, _latest, _health, _panel):
+        with patch.object(install, 'verified_ref', side_effect=ValueError('bad signature')), \
+                patch.object(docker_updater, 'compose') as compose:
+            phases = []
+            with self.assertRaisesRegex(ValueError, 'bad signature'):
+                docker_updater.apply((1, 3, 0), False, phases.append)
+            self.assertEqual(phases, ['verifying'])
+            compose.assert_not_called()
+
+    @patch.object(docker_updater, 'panel', return_value='sha256:' + 'b' * 64)
+    @patch.object(docker_updater, 'health', return_value='1.2.0')
+    @patch.object(install, 'latest', return_value=(1, 3, 0))
+    @patch.object(install, 'verified_ref', return_value=DIGEST)
+    def test_health_failure_rolls_back_and_clears_the_journal(self, _ref, _latest, _health, panel):
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(docker_updater, 'STATE', Path(tmp)), \
+                patch.object(docker_updater, 'compose'), \
+                patch.object(docker_updater, 'snapshot'), \
+                patch.object(docker_updater, 'restore') as restore, \
+                patch.object(docker_updater, 'redeploy') as redeploy, \
+                patch.object(docker_updater, 'wait_healthy', side_effect=[RuntimeError('unhealthy'), None]):
+            phases = []
+            with self.assertRaisesRegex(RuntimeError, 'unhealthy'):
+                docker_updater.apply((1, 3, 0), False, phases.append)
+            self.assertEqual(phases, ['verifying', 'snapshot', 'deploying', 'checking', 'rollback', 'rolled_back'])
+            self.assertEqual([call.args[0] for call in redeploy.call_args_list], [DIGEST, panel.return_value])
+            restore.assert_called_once()
+            self.assertEqual(list(Path(tmp).iterdir()), [])
 
 
 class InstallerTest(unittest.TestCase):

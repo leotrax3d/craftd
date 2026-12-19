@@ -13,8 +13,11 @@ interface MapData {
 export function ChunkMap({ id }: { id: string }) {
   const { t } = useTranslation()
   const [center, move] = useState([0, 0])
-  const [span, zoom] = useState(1024)
+  const [span, zoom] = useState(512)
+  const [terrain, setTerrain] = useState(true)
+  const [failedTerrain, setFailedTerrain] = useState<string>()
   const [x, z] = center
+  const image = `/api/v1/servers/${id}/terrain?x=${x}&z=${z}&span=${span}`
   const canvas = useRef<HTMLCanvasElement>(null)
   const map = useQuery({
     queryKey: ['chunks', id, x, z],
@@ -26,11 +29,14 @@ export function ChunkMap({ id }: { id: string }) {
     const ctx = canvas.current?.getContext('2d')
     if (!ctx) return
     const scale = 1024 / span
-    ctx.fillStyle = '#0c1522'
-    ctx.fillRect(0, 0, 1024, 640)
-    ctx.fillStyle = '#176050'
-    for (const [a, b] of map.data?.chunks ?? [])
-      ctx.fillRect(512 + (a - x) * scale, 320 + (b - z) * scale, 16 * scale - 1, 16 * scale - 1)
+    ctx.clearRect(0, 0, 1024, 640)
+    if (!terrain || failedTerrain === image) {
+      ctx.fillStyle = '#0c1522'
+      ctx.fillRect(0, 0, 1024, 640)
+      ctx.fillStyle = '#176050'
+      for (const [a, b] of map.data?.chunks ?? [])
+        ctx.fillRect(512 + (a - x) * scale, 320 + (b - z) * scale, 16 * scale - 1, 16 * scale - 1)
+    }
     ctx.fillStyle = '#ffffff33'
     for (let i = 0; i < 1024; i += 128) {
       ctx.fillRect(i, 0, 1, 640)
@@ -52,7 +58,7 @@ export function ChunkMap({ id }: { id: string }) {
       ctx.fillStyle = '#fff'
       ctx.fillText(p.name, a + 18, b)
     }
-  }, [x, z, span, map.data])
+  }, [x, z, span, map.data, terrain, failedTerrain, image])
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{t('tools.mapHint')}</p>
@@ -66,16 +72,27 @@ export function ChunkMap({ id }: { id: string }) {
         <Button size="sm" variant="outline" onClick={() => move([0, 0])}>
           {t('tools.origin')}
         </Button>
+        <Button size="sm" variant="outline" aria-pressed={terrain} onClick={() => {
+          setFailedTerrain(undefined)
+          setTerrain(value => !value)
+        }}>
+          {t(terrain ? 'tools.showChunks' : 'tools.showTerrain')}
+        </Button>
         <span className="font-mono text-xs">
           X {x} · Z {z} · {span} m
         </span>
       </div>
+      {terrain && failedTerrain === image && <p role="alert" className="text-sm">{t('tools.terrainUnavailable')}</p>}
+      <div className="relative overflow-hidden rounded-lg border bg-[#0c1522]">
+      {terrain && <img key={image} src={image} alt="" aria-hidden
+        className="pointer-events-none absolute inset-0 h-full w-full object-fill [image-rendering:pixelated]"
+        onError={() => setFailedTerrain(image)} />}
       <canvas
         ref={canvas}
         width={1024}
         height={640}
         aria-label={t('tools.map')}
-        className="w-full cursor-crosshair rounded-lg border"
+        className="relative w-full cursor-crosshair"
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect()
           move([
@@ -84,6 +101,7 @@ export function ChunkMap({ id }: { id: string }) {
           ])
         }}
       />
+      </div>
       {map.error && <p role="alert">{errorMessage(t, map.error)}</p>}
       <div className="flex flex-wrap gap-2">
         {map.data?.players.map(({ name, pos }) => (

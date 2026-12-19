@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO schedules (server_id, kind, enabled, frequency, minute_of_day, weekday,\n                                  interval_hours, cron_expr, timezone, keep_last, command,\n                                  announce, msg_10m, msg_1m, msg_10s, next_run_at,\n                                  created_at, updated_at, restart_after_backup)\n           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?17, ?18)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 18
+    },
+    "nullable": []
+  },
+  "hash": "522bd51653ecc8179dea341868732c6c8ad1aea1056e9ee8472bbe6acb5c7180"
+}

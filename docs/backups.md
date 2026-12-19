@@ -13,13 +13,15 @@ A backup is a `.tar.zst` archive of server files. Archives live in a per-server 
 
 ## Schedule and retention
 
-Backup schedules are one kind of schedule, managed on the server's **Backups** page (and on its **Schedules** page): daily at HH:MM, weekly on a day and time, every N hours, or a cron expression. Each schedule has an IANA time zone, so it follows daylight saving time. A server has one backup schedule. See [scheduling.md](scheduling.md) for time zones, missed runs and the run history. A schedule that cannot start (server busy or not ready) is retried after 5 minutes.
+Backup schedules are one kind of schedule, managed on the server's **Backups** page (and on its **Schedules** page): daily at HH:MM, weekly on a day and time, every N hours, or a cron expression. Each schedule has an IANA time zone, so it follows daylight saving time. A server can have several backup schedules. See [scheduling.md](scheduling.md) for time zones, missed runs and the run history. A schedule that cannot start (server busy or not ready) is retried after 5 minutes.
 
-**Keep last N** deletes the oldest scheduled backups beyond N after each scheduled backup. Manual backups are never deleted automatically. Failed backups do not count towards N. The `backups` permission also covers backup schedules.
+**Keep last N** applies to the archives produced by that schedule. Older scheduled archives are associated with the existing backup schedule when craftd upgrades. Deleting a schedule leaves its archives available for restore and manual deletion. Failed backups do not count toward the limit. Manual backups have no automatic expiry.
+
+Enable **Restart without announcement after a warning-free backup** to restart the running server after the archive has been saved. A server that was stopped or asleep stays that way. Run history shows the result of the backup and the restart. Managing the restart option requires both `backups` and `settings`.
 
 ### Scheduled backup exclusions
 
-On the server's **Backups** page, enter one path relative to the server directory per line. For example, `logs` skips that directory and its contents, and `cache/index.json` skips that exact file. Manual backups ignore these exclusions. Restoring a scheduled backup replaces the server directory with the files in the archive, so excluded files will be absent after the restore.
+The exclusion list applies to every schedule of the server. On the server's **Backups** page, enter one path relative to the server directory per line. For example, `logs` skips that directory and its contents, and `cache/index.json` skips that exact file. Manual backups ignore these exclusions. Restoring a scheduled backup replaces the server directory with the files in the archive, so excluded files will be absent after the restore.
 
 ## Restore
 

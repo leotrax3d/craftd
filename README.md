@@ -40,7 +40,8 @@ stay out of the way on anything from a Raspberry Pi to a small hosting box.
 - File manager: browse, edit, upload, download, delete and unzip, confined to the server's own directory ([docs](docs/files.md))
 
 **Backups and schedules**
-- Manual and scheduled `.tar.zst` backups with retention and one-click restore ([docs](docs/backups.md))
+- Manual and scheduled `.tar.zst` backups with per-schedule retention and one-click restore ([docs](docs/backups.md))
+- Complete server ZIP import, Chunky controls, rendered terrain and saved player inventory editing ([docs](docs/world-tools.md))
 - Per-server schedules for restarts, backups and RCON commands, with in-game announcements before restarts and automatic restarts after crashes, and automatic start after a restart ([docs](docs/scheduling.md))
 
 **Statistics**
@@ -87,7 +88,7 @@ From a trusted checkout on a fresh Linux Docker host with Compose v2 and Python 
 sudo python3 install.py --local
 ```
 
-Open http://localhost:8080 and create the administrator. This builds the checkout locally and gives the panel Docker socket access. For GitHub installations and automatic updates install Sigstore Cosign on the host. For a published signed stable release use `sudo python3 install.py` instead. Add `--auto` to opt into daily updates on systemd hosts. On systemd hosts admins can also update with one click in Settings; the host verifies the signed image and rolls back on failure. See [installation, release notifications and recovery](docs/updates.md).
+Open http://localhost:8080 and create the administrator. This builds the checkout locally and gives the panel Docker socket access. For GitHub installations and automatic updates install Sigstore Cosign on the host. For a published signed stable release use `sudo python3 install.py` instead. Add `--auto` to opt into daily updates on systemd hosts. Administrators can update with one click in Settings on systemd-managed installations and with the included Docker Compose worker. The update worker verifies the signed release and rolls back on failure. See [installation, release notifications and recovery](docs/updates.md).
 
 ## Quick start
 
